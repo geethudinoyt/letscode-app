@@ -1,11 +1,10 @@
 # Let's Code — Android app downloads
 
-**Landing page:** https://letscode-app.djalokyt27.workers.dev/
-**Download APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
-**Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
+**Download page:** https://letscode-app.djalokyt27.workers.dev/
+**Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
 
 Let's Code is the free Android companion app for HackNova 2026: handbook Q&A with page citations,
-natural voice calls, WhatsApp-style reminder and call notifications, an offline Gemma mode, and the
+natural voice calls, instant organizer reminders and calls, an offline Gemma mode, and the
 **AI Bridge** that turns a participant's phone into a local OpenAI-compatible endpoint for the app
 they are building.
 
@@ -16,11 +15,12 @@ they are building.
 - Requires: Android 8.0+ (minSdk 26)
 - SHA-256: `bc7126933b25f2fe289bfc23998366455d1b259e2b806df1f61c138383fbea5a`
 
-The APK is attached to the [v2.5.0 release](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.5.0).
+The APK is attached to the [v2.5.0 release](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.5.0)
+and served through the download page above.
 
 ## Install
 
-1. Download the APK on an Android phone from the landing page.
+1. Download the APK on an Android phone from the download page.
 2. Open it and allow installs from Chrome/Files if Android asks.
 3. Open Let's Code, finish onboarding, allow notifications and full-screen intents for calls.
 4. For the AI Bridge: **Home → AI Bridge for your app → Start bridge** (guest mode works
