@@ -3,7 +3,8 @@
 The official Android companion app and shared backend for **HackNite 2026** participants.
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
-> **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
+> **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
+> **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/  
 > **Current release:** [v2.7.0 — HackNite 2026](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.7.0)
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -49,7 +50,7 @@ adb install -r LetsCode-v2.7.0.apk
   protected by a per-install local key. Copy-paste agent prompt, cURL, JavaScript and ADB snippets
   are built into the app. Sign in with your own Kilo account via OAuth 2.1 device flow, or use
   guest mode on Kilo's anonymous free route.
-- **Control Room backend** — the organizer dashboard runs on a Cloudflare Worker, with a Durable
+- **Control Room backend** — the organizer dashboard at https://letscode-buddy.djalokyt27.workers.dev/ runs on a Cloudflare Worker, with a Durable
   Object room and WebSocket push (~1 s delivery) to every connected phone, plus cloud LLM and neural
   voice. The dashboard URL is intentionally not linked from participant surfaces.
 - **Offline mode** — optional on-device Gemma 4 E2B (LiteRT-LM) and Qwen 0.5B Lite models, with
