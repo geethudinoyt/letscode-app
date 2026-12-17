@@ -13,7 +13,7 @@ the app they are building.
 - APK: `LetsCode-v2.6.0.apk`
 - Size: 185.6 MB (194,570,098 bytes)
 - Requires: Android 8.0+ (minSdk 26)
-- SHA-256: `122c7d5c92240140f570536b9d39a16b6d515253abf742d08c6ea4cd5b6c3340`
+- SHA-256: `e4b1a31a51fc0bbcef69045ae1f3a44473e6268c9f90f5cbf9d9fd11496ab35a`
 
 This update removes all organizer/admin controls from the APK: no dashboard links, no Worker URL
 field, no sync/test/website buttons and no role picker. Every profile is locked to **Participant**
