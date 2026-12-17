@@ -86,6 +86,7 @@ import com.letscode.buddy.ui.components.PrimaryButton
 import com.letscode.buddy.ui.components.SectionHeader
 import com.letscode.buddy.ui.components.SurfaceCard
 import com.letscode.buddy.ui.components.TimeOfDayField
+import com.letscode.buddy.calls.HackathonPlanSync
 
 @Composable
 fun PlanScreen(
@@ -95,10 +96,13 @@ fun PlanScreen(
     schedules: List<ScheduledCallEntity>,
     callLogs: List<CallLogEntity>,
     extracting: Boolean,
+    autoPlan: Boolean,
     onToggleTask: (TaskEntity) -> Unit,
     onAddTask: (String, String) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onGenerateChecklist: () -> Unit,
+    onSetAutoPlan: (Boolean) -> Unit,
+    onRebuildPlan: () -> Unit,
     onSetScheduleEnabled: (Long, Boolean) -> Unit,
     onAddCustomCall: (String, String, Long) -> Unit,
     onDeleteSchedule: (Long) -> Unit,
@@ -134,6 +138,66 @@ fun PlanScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        // ------------------------------------------------------------ hackathon autopilot
+        item(key = "autopilot") {
+            val plannedAhead = schedules.count { it.key.startsWith(HackathonPlanSync.KEY_PREFIX) && it.enabled && it.triggerAt > now }
+            SurfaceCard(
+                padding = PaddingValues(16.dp),
+                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = if (autoPlan) 0.5f else 0.35f),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconTile(Icons.Rounded.AutoAwesome, tint = MaterialTheme.colorScheme.secondary, size = 44.dp)
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Hackathon autopilot", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Pill(
+                                text = if (autoPlan) "ON" else "OFF",
+                                tint = if (autoPlan) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                container = if (autoPlan) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "Auto-schedules stretch breaks, meals, hydration and milestone calls (team check-in, checkpoint, demo) across your event.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = autoPlan,
+                        onCheckedChange = onSetAutoPlan,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                        ),
+                    )
+                }
+                if (autoPlan) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "$plannedAhead planned call${if (plannedAhead == 1) "" else "s"} ahead",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "Rebuild plan",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onRebuildPlan)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -403,6 +467,9 @@ private fun ScheduleRow(
         CallReason.DEADLINE_30M -> MaterialTheme.colorScheme.error
         CallReason.DAILY_BRIEF -> MaterialTheme.colorScheme.tertiary
         CallReason.CLOUD_MESSAGE -> MaterialTheme.colorScheme.tertiary
+        CallReason.BREAK, CallReason.MEAL -> MaterialTheme.colorScheme.tertiary
+        CallReason.FOCUS -> MaterialTheme.colorScheme.primary
+        CallReason.AGENT, CallReason.MILESTONE -> MaterialTheme.colorScheme.secondary
         else -> MaterialTheme.colorScheme.secondary
     }
     val icon = when (reason) {
@@ -412,6 +479,10 @@ private fun ScheduleRow(
         CallReason.DAILY_BRIEF -> Icons.Rounded.Schedule
         CallReason.TEST -> Icons.Rounded.Alarm
         CallReason.CLOUD_MESSAGE -> Icons.Rounded.Notifications
+        CallReason.AGENT -> Icons.Rounded.Notifications
+        CallReason.BREAK, CallReason.MEAL -> Icons.Rounded.Schedule
+        CallReason.FOCUS -> Icons.Rounded.AutoAwesome
+        CallReason.MILESTONE -> Icons.Rounded.Alarm
         else -> Icons.Rounded.PhoneInTalk
     }
     val upcoming = call.triggerAt > now
@@ -446,7 +517,7 @@ private fun ScheduleRow(
                 )
             }
             when {
-                call.isTest || past || reason == CallReason.CUSTOM ||
+                call.isTest || past || reason == CallReason.CUSTOM || reason == CallReason.AGENT ||
                     reason == CallReason.CLOUD_CALL || reason == CallReason.CLOUD_MESSAGE -> CircleIconButton(
                     icon = Icons.Rounded.Delete,
                     contentDescription = "Delete call",

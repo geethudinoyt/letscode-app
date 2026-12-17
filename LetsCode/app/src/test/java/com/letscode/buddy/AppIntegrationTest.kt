@@ -9,6 +9,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.letscode.buddy.agent.AgentOutcome
+import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.BuddyEngine
 import com.letscode.buddy.ai.Llm
 import com.letscode.buddy.calls.CallNotifier
@@ -20,10 +22,14 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +77,20 @@ class AppIntegrationTest {
         assertTrue("Timed out waiting for: $label", condition())
     }
 
+    private fun runAgent(text: String): AgentOutcome? {
+        var result: AgentOutcome? = null
+        var finished = false
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                result = BuddyAgent.handle(text)
+            } finally {
+                finished = true
+            }
+        }
+        pumpUntil(15_000, "agent command: $text") { finished }
+        return result
+    }
+
     @Test
     fun fullAppFlowWorksOnRealAndroidApis() {
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -94,8 +114,12 @@ class AppIntegrationTest {
 
         vm.completeOnboarding("Ari", "Participant", "HackNite 2026", startAt, deadlineAt, true)
         pumpUntil(label = "onboarding saved") { vm.settings.value.onboardingDone }
-        pumpUntil(label = "built-in + hackathon-day calls scheduled") {
-            vm.schedules.value.map { it.key }.toSet() == baseKeys + setOf(day1Key, day2Key)
+        pumpUntil(label = "built-in + hackathon-day + autopilot calls scheduled") {
+            val keys = vm.schedules.value.map { it.key }.toSet()
+            keys.containsAll(baseKeys + setOf(day1Key, day2Key)) &&
+                keys.any { it.startsWith("plan_") } &&
+                vm.schedules.value.count { it.key.startsWith("plan_") } ==
+                com.letscode.buddy.core.HackathonPlan.generate(startAt, deadlineAt, System.currentTimeMillis()).size
         }
 
         // Auto-connect: the app ships pointed at the hackathon Control Room and mints its own
@@ -108,7 +132,20 @@ class AppIntegrationTest {
         assertEquals("Ari", s.name)
         assertEquals("Participant", s.role)
         val byKey = vm.schedules.value.associateBy { it.key }
-        assertEquals(baseKeys + setOf(day1Key, day2Key), byKey.keys)
+        assertEquals(baseKeys + setOf(day1Key, day2Key), byKey.keys.filterNot { it.startsWith("plan_") }.toSet())
+        // Hackathon autopilot is on by default: breaks, meals and milestones are planned across the window.
+        assertTrue(vm.settings.value.autoPlan)
+        val planRows = byKey.values.filter { it.key.startsWith("plan_") }
+        assertTrue("expected autopilot calls, got ${planRows.size}", planRows.size >= 10)
+        assertTrue(planRows.all { it.enabled && it.triggerAt > now && it.triggerAt < deadlineAt })
+        assertTrue(planRows.any { it.reason == CallReason.MEAL.key })
+        assertTrue(planRows.any { it.reason == CallReason.BREAK.key })
+        assertTrue(planRows.any { it.reason == CallReason.MILESTONE.key })
+        assertTrue(byKey.containsKey("plan_milestone_team"))
+        assertTrue(byKey.containsKey("plan_milestone_checkpoint"))
+        assertTrue(byKey.containsKey("plan_milestone_draft"))
+        assertTrue(byKey.containsKey("plan_milestone_demo"))
+        assertTrue(byKey.containsKey("plan_milestone_freeze"))
         assertTrue(byKey.getValue("event_start").enabled)
         assertEquals(startAt, byKey.getValue("event_start").triggerAt)
         assertTrue(byKey.getValue("deadline_2h").enabled)
@@ -366,6 +403,136 @@ class AppIntegrationTest {
         pumpUntil(label = "custom disabled") { !vm.schedules.value.first { it.id == custom.id }.enabled }
         vm.deleteSchedule(testCall.id)
         pumpUntil(label = "test call removed") { vm.schedules.value.none { it.isTest } }
+
+        // ---------------------------------------------------------------- Buddy Agent (chat + call actions)
+        assertNull(runAgent("What are the judging criteria?")) // falls through to Q&A
+        val remindAtBefore = System.currentTimeMillis()
+        val agentRem = runAgent("Remind me in 20 minutes to drink water")
+        assertNotNull(agentRem)
+        assertTrue(agentRem!!.reply.contains("Reminder set"))
+        assertTrue(agentRem.reply.contains("Drink water"))
+        pumpUntil(label = "agent reminder saved") { vm.schedules.value.any { it.key.startsWith("agent_rem_") } }
+        val remRow = vm.schedules.value.first { it.key.startsWith("agent_rem_") }
+        assertEquals("Drink water", remRow.title)
+        assertEquals(CallReason.AGENT.key, remRow.reason)
+        assertTrue(remRow.enabled)
+        assertTrue(remRow.triggerAt in (remindAtBefore + 19 * 60_000L)..(System.currentTimeMillis() + 21 * 60_000L))
+        assertTrue(remRow.note.contains("remind", ignoreCase = true))
+
+        // "What's next?" lists the reminder straight from the local database.
+        val listOut = runAgent("what's next?")
+        assertNotNull(listOut)
+        assertTrue(listOut!!.reply.contains("Drink water"))
+        assertTrue(listOut.reply.contains("open task"))
+
+        // Break and focus commands create the right schedule rows.
+        val breakOut = runAgent("break in 30 minutes")
+        assertNotNull(breakOut)
+        assertTrue(breakOut!!.reply.contains("Break scheduled"))
+        pumpUntil(label = "agent break saved") {
+            vm.schedules.value.any { it.key.startsWith("agent_break_") && it.reason == CallReason.BREAK.key }
+        }
+        val focusOut = runAgent("Start a 50-minute focus session")
+        assertNotNull(focusOut)
+        assertTrue(focusOut!!.reply.contains("Focus session started"))
+        pumpUntil(label = "focus calls saved") {
+            vm.schedules.value.count { it.key.startsWith("agent_focus_") } == 2
+        }
+        val focusRows = vm.schedules.value.filter { it.key.startsWith("agent_focus_") }.sortedBy { it.triggerAt }
+        assertEquals(10 * 60_000L, focusRows[1].triggerAt - focusRows[0].triggerAt)
+
+        // Checklist via chat: add, list, complete.
+        val addTaskOut = runAgent("add task: record the demo video")
+        assertNotNull(addTaskOut)
+        assertTrue(addTaskOut!!.reply.contains("Added to your checklist"))
+        pumpUntil(label = "agent task added") { vm.tasks.value.any { it.title == "Record the demo video" && it.source == "AGENT" } }
+        val tasksOut = runAgent("what's on my checklist?")
+        assertTrue(tasksOut!!.reply.contains("Record the demo video"))
+        val doneOut = runAgent("mark demo video as done")
+        assertNotNull(doneOut)
+        assertTrue(doneOut!!.reply.contains("Done"))
+        pumpUntil(label = "agent task completed") { vm.tasks.value.first { it.title == "Record the demo video" }.done }
+
+        // Chat without a handbook: agent commands still work and are persisted as agent messages.
+        val chatVm = com.letscode.buddy.ui.ChatViewModel(app)
+        chatVm.bind(0)
+        chatVm.send("Remind me in 10 minutes to stretch")
+        pumpUntil(label = "agent chat reply persisted") {
+            val msgs = chatVm.messages.value
+            msgs.size >= 2 && msgs.last().role == "assistant" && msgs.last().engine == "Buddy Agent" &&
+                msgs.last().content.contains("Reminder set")
+        }
+        chatVm.send("What are the judging criteria?")
+        pumpUntil(label = "no-handbook chat falls back to agent help") {
+            val msgs = chatVm.messages.value
+            msgs.size >= 4 && msgs.last().engine == "Buddy Agent" && msgs.last().content.contains("no handbook needed")
+        }
+        runBlocking { ServiceLocator.database.messageDao().clear(0L) }
+
+        // Cancel the next reminder (the 10-minute stretch reminder is earliest), then cancel all timers.
+        val cancelledOut = runAgent("cancel my next reminder")
+        assertNotNull(cancelledOut)
+        assertTrue("reply was: ${cancelledOut!!.reply}", cancelledOut.reply.contains("Cancelled"))
+        pumpUntil(label = "next reminder deleted") { vm.schedules.value.none { it.title == "Stretch" } }
+        val timersOut = runAgent("cancel my breaks")
+        assertNotNull(timersOut)
+        assertTrue(timersOut!!.reply.contains("Cleared"))
+        pumpUntil(label = "break/focus timers cleared") {
+            vm.schedules.value.none { it.key.startsWith("agent_break") || it.key.startsWith("agent_focus") }
+        }
+
+        // Autopilot toggle: cancel plan clears only `plan_` rows; rebuild restores them all.
+        val beforeCancel = vm.schedules.value.filter { it.key.startsWith("plan_") }.size
+        assertTrue(beforeCancel > 5)
+        val cancelPlanOut = runAgent("cancel my hackathon plan")
+        assertNotNull(cancelPlanOut)
+        assertTrue(cancelPlanOut!!.reply.contains("Hackathon autopilot off"))
+        pumpUntil(label = "plan cleared") { vm.schedules.value.none { it.key.startsWith("plan_") } }
+        pumpUntil(label = "autoPlan off") { !vm.settings.value.autoPlan }
+        // Built-ins and the agent reminder survive.
+        assertTrue(vm.schedules.value.any { it.key == "deadline_2h" })
+        assertTrue(vm.schedules.value.any { it.key.startsWith("agent_rem_") })
+
+        val rebuildOut = runAgent("Plan my hackathon")
+        assertNotNull(rebuildOut)
+        assertTrue(rebuildOut!!.reply.contains("Hackathon autopilot armed"))
+        pumpUntil(label = "plan rebuilt") { vm.schedules.value.count { it.key.startsWith("plan_") } == beforeCancel }
+        assertTrue(vm.settings.value.autoPlan)
+
+        // Removing one planned call sticks across syncs until an explicit rebuild.
+        val dropRow = vm.schedules.value.first { it.key == "plan_milestone_team" }
+        vm.deleteSchedule(dropRow.id)
+        pumpUntil(label = "planned call dismissed") {
+            vm.schedules.value.none { it.key == "plan_milestone_team" } &&
+                vm.settings.value.dismissedPlanKeys.contains("plan_milestone_team")
+        }
+        vm.setDailyBriefTime(8 * 60)
+        pumpUntil(label = "brief time unchanged") {
+            vm.schedules.value.none { it.key == "plan_milestone_team" }
+        }
+        val rebuild2 = runAgent("rebuild my hackathon plan")
+        assertNotNull(rebuild2)
+        pumpUntil(label = "dismissed planned call restored") {
+            vm.schedules.value.any { it.key == "plan_milestone_team" } && vm.settings.value.dismissedPlanKeys.isEmpty()
+        }
+
+        // Toggling the autopilot off/on from Plan UI.
+        vm.setAutoPlan(false)
+        pumpUntil(label = "autopilot toggled off") { !vm.settings.value.autoPlan && vm.schedules.value.none { it.key.startsWith("plan_") } }
+        vm.setAutoPlan(true)
+        pumpUntil(label = "autopilot toggled on") { vm.settings.value.autoPlan && vm.schedules.value.count { it.key.startsWith("plan_") } == beforeCancel }
+
+        // Countdown / status uses local settings, no model needed.
+        val statusOut = runAgent("how long until the deadline?")
+        assertNotNull(statusOut)
+        assertTrue(statusOut!!.reply.contains("Submission deadline"))
+        assertTrue(statusOut.reply.contains("Open tasks"))
+        val helpOut = runAgent("what can you do?")
+        assertTrue(helpOut!!.reply.contains("Plan my hackathon"))
+        val focusRunOut = runAgent("pomodoro")
+        assertTrue(focusRunOut!!.reply.contains("Focus session started \u2014 25 min"))
+        runAgent("cancel my focus session")
+        pumpUntil(label = "pomodoro timers cleared") { vm.schedules.value.none { it.key.startsWith("agent_focus") } }
 
         val daily = vm.schedules.value.first { it.key == "daily_brief" }
         vm.setScheduleEnabled(daily.id, true)

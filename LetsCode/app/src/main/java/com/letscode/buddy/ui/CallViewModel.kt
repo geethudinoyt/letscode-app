@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.letscode.buddy.BuildConfig
 import com.letscode.buddy.ServiceLocator
+import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.Prompting
 import com.letscode.buddy.calls.CallCoordinator
 import com.letscode.buddy.calls.CallNotifier
@@ -234,8 +235,13 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 return
             }
 
-            // Cloud calls already carry their message in the greeting, so they go straight to listening.
-            if (request.reason != CallReason.VOICE_ASK && request.reason != CallReason.CLOUD_CALL) {
+            // Only the built-in hackathon calls get an AI handbook briefing after the greeting.
+            // Reminders, breaks, meals and agent calls just speak their own message and listen.
+            val wantsBriefing = when (request.reason) {
+                CallReason.EVENT_START, CallReason.DEADLINE_2H, CallReason.DEADLINE_30M, CallReason.DAILY_BRIEF -> true
+                else -> false
+            }
+            if (wantsBriefing) {
                 val aiOk = ServiceLocator.buddy.aiAvailable()
                 if (doc != null && aiOk) {
                     setPhase(CallPhase.THINKING)
@@ -290,6 +296,8 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 "${TimeFmt.greeting()} $name! Buddy here with your $event brief for today."
             CallReason.CUSTOM ->
                 "Hey $name, Buddy here with a reminder: ${request.title}. ${request.subtitle}".trim()
+            CallReason.AGENT, CallReason.BREAK, CallReason.FOCUS, CallReason.MEAL, CallReason.MILESTONE ->
+                "Hey $name, Buddy here \u2014 ${request.title}. ${request.note.ifBlank { request.subtitle }}".trim()
             CallReason.CLOUD_CALL -> {
                 val msg = request.note.ifBlank { request.subtitle }.trim()
                 if (msg.isBlank()) "Hey $name, it's Buddy calling — just checking in. What can I do for you?"
@@ -372,9 +380,20 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(buddyDraft = "") }
                 val s = settingsStore.get()
                 val doc = activeDoc(s)
+                // Agent commands work during a live call too: "remind me in 10 minutes to
+                // push my branch", "break in 20 minutes", "plan my hackathon"...
+                val agentReply: String? = try {
+                    BuddyAgent.handle(question)?.let { Prompting.stripForSpeech(it.reply) }?.takeIf { it.isNotBlank() }
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Throwable) {
+                    null
+                }
                 val response: String = when {
+                    agentReply != null -> agentReply
                     doc == null ->
-                        "I don't have a handbook loaded yet. Import a PDF or text file in the Library tab, then call me back and I'll know every rule and deadline."
+                        "I don't have a handbook loaded yet, but I can still set reminders, plan your hackathon and run focus timers. " +
+                            "Try: remind me in twenty minutes to stretch. Import a handbook in the Library tab and I'll know every rule and deadline."
                     !ServiceLocator.buddy.aiAvailable() ->
                         "I don't have a brain available yet. Open Settings to check your connection or download an offline model, then call me back and I'll quote your handbook."
                     else -> {

@@ -7,14 +7,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.letscode.buddy.BuildConfig
 import com.letscode.buddy.ServiceLocator
+import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.BuddyModels
 import com.letscode.buddy.ai.Chunker
 import com.letscode.buddy.ai.ModelManager
 import com.letscode.buddy.ai.ModelState
+import com.letscode.buddy.ai.Prompting
 import com.letscode.buddy.bridge.AiBridgeState
 import com.letscode.buddy.calls.AppVisibility
 import com.letscode.buddy.calls.CallCoordinator
 import com.letscode.buddy.calls.CloudLinkService
+import com.letscode.buddy.calls.HackathonPlanSync
 import com.letscode.buddy.core.CallReason
 import com.letscode.buddy.core.CallRequest
 import com.letscode.buddy.core.RuntimePrefs
@@ -45,6 +48,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.security.SecureRandom
@@ -184,6 +189,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     startAt = startAt,
                     deadlineAt = deadlineAt,
                     wakeOnStart = wakeOnStart,
+                    autoPlan = true,
+                    dismissedPlanKeys = emptyList(),
                 )
             }
             syncSchedules()
@@ -200,6 +207,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         scope.launch {
             settingsStore.update {
+                val windowMoved = it.startAt != startAt || it.deadlineAt != deadlineAt
                 it.copy(
                     onboardingDone = true,
                     name = name.trim().ifBlank { it.name.ifBlank { "Hacker" } },
@@ -208,6 +216,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     startAt = startAt,
                     deadlineAt = deadlineAt,
                     wakeOnStart = wakeOnStart,
+                    // A moved event window gets the full autopilot plan back; same window keeps dismissals.
+                    dismissedPlanKeys = if (windowMoved) emptyList() else it.dismissedPlanKeys,
                 )
             }
             syncSchedules()
@@ -217,7 +227,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------------ schedules
 
-    private suspend fun syncSchedules() {
+    /** Serializes schedule syncs so overlapping triggers can never duplicate rows. */
+    private val scheduleSyncMutex = Mutex()
+
+    private suspend fun syncSchedules() = scheduleSyncMutex.withLock {
         val s = settingsStore.get()
         val dao = db.scheduleDao()
         val scheduler = ServiceLocator.scheduler
@@ -340,6 +353,68 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+
+        // Hackathon autopilot: stretch breaks, meals, hydration and milestone calls across the event.
+        runCatching { HackathonPlanSync.sync(dao, scheduler, settingsStore, now) }
+        Unit
+    }
+
+    /**
+     * Explicit "Plan my hackathon": turns the autopilot back on, restores any removed planned
+     * calls and returns how many are upcoming.
+     */
+    fun applyHackathonPlan() {
+        scope.launch {
+            val s = settingsStore.get()
+            if (s.startAt <= 0L || s.deadlineAt <= s.startAt) {
+                toast("Set your hackathon start and deadline in Settings \u2192 Your profile first.")
+                return@launch
+            }
+            val planned = HackathonPlanSync.enableAndSync(db.scheduleDao(), ServiceLocator.scheduler, settingsStore)
+            val now = System.currentTimeMillis()
+            toast(
+                if (planned.isNotEmpty()) "Hackathon plan armed \u2014 ${planned.size} breaks, meals and milestone calls scheduled."
+                else "Nothing left to plan in this event window \u2014 it may already be over.",
+            )
+        }
+    }
+
+    /** Plan screen switch: enable (and rebuild) or disable the hackathon autopilot. */
+    fun setAutoPlan(enabled: Boolean) {
+        scope.launch {
+            if (enabled) {
+                val s = settingsStore.get()
+                if (s.startAt <= 0L || s.deadlineAt <= s.startAt) {
+                    toast("Set your hackathon start and deadline in Settings \u2192 Your profile first.")
+                    return@launch
+                }
+                val planned = HackathonPlanSync.enableAndSync(db.scheduleDao(), ServiceLocator.scheduler, settingsStore)
+                toast(if (planned.isNotEmpty()) "Hackathon autopilot on \u2014 ${planned.size} breaks, meals and milestone calls armed." else "Autopilot is on, but there's nothing left to plan in this event window.")
+            } else {
+                val removed = HackathonPlanSync.disable(db.scheduleDao(), ServiceLocator.scheduler, settingsStore)
+                toast("Hackathon autopilot off \u2014 cleared $removed planned calls.")
+            }
+        }
+    }
+
+    /** Runs a canned agent command from Home/Chat quick actions and toasts its first line. */
+    fun runAgentCommand(text: String) {
+        scope.launch {
+            val reply = try {
+                BuddyAgent.handle(text)?.reply
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Throwable) {
+                null
+            }
+            val line = reply
+                ?.lineSequence()
+                ?.firstOrNull { it.isNotBlank() }
+                ?.let { Prompting.stripForSpeech(it) }
+                ?.trim()
+                ?.trim('*')
+            toast(line?.take(180) ?: "I couldn't do that one \u2014 try it from Chat.")
+        }
     }
 
     fun setScheduleEnabled(id: Long, enabled: Boolean) {
@@ -412,6 +487,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val dao = db.scheduleDao()
             val row = dao.get(id)
             ServiceLocator.scheduler.cancel(id)
+            if (row != null && row.key.startsWith(HackathonPlanSync.KEY_PREFIX)) {
+                // Remember the removal so the autopilot doesn't re-add it on the next sync.
+                settingsStore.update { it.copy(dismissedPlanKeys = (it.dismissedPlanKeys + row.key).distinct()) }
+            }
             if (row != null && row.key.startsWith("cloud_")) {
                 // Control Room items are broadcasts, so deleting here only drops it from THIS
                 // phone (and marks it locally cancelled so the next sync doesn't re-arm it).

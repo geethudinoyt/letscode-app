@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.letscode.buddy.ServiceLocator
+import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.ModelNotReadyException
 import com.letscode.buddy.ai.Prompting
 import com.letscode.buddy.data.db.MessageEntity
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,11 +27,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val db = ServiceLocator.database
     private val engine = ServiceLocator.buddy
 
-    private val _docId = MutableStateFlow(-1L)
+    /** Document conversation id; `0` is the handbook-free agent thread. */
+    private val _docId = MutableStateFlow(0L)
     val docId: StateFlow<Long> = _docId.asStateFlow()
 
     val messages: StateFlow<List<MessageEntity>> = _docId
-        .flatMapLatest { id -> if (id <= 0) flowOf(emptyList()) else db.messageDao().observe(id) }
+        .flatMapLatest { id -> db.messageDao().observe(if (id > 0) id else 0L) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     data class GenState(
@@ -53,7 +54,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var discardPartialOnCancel = false
 
     fun bind(id: Long) {
-        val next = if (id > 0) id else -1L
+        val next = if (id > 0) id else 0L
         if (_docId.value != next) {
             runId++
             discardPartialOnCancel = true
@@ -79,24 +80,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun newChat() {
         val id = _docId.value
-        if (id <= 0) return
         runId++
         discardPartialOnCancel = true
         job?.cancel()
         _gen.value = GenState()
-        viewModelScope.launch { db.messageDao().clear(id) }
+        viewModelScope.launch { db.messageDao().clear(if (id > 0) id else 0L) }
     }
 
+    /**
+     * Sends a chat message. Agent commands ("remind me in 20 minutes…", "plan my hackathon",
+     * "add task…") are handled locally first — no handbook or model required. Everything else
+     * goes to the grounded handbook Q&A engine when a document is active.
+     */
     fun send(raw: String) {
         val text = raw.trim()
         val currentDocId = _docId.value
-        if (text.isEmpty() || currentDocId <= 0 || _gen.value.generating) return
+        if (text.isEmpty() || _gen.value.generating) return
 
         val myRun = ++runId
         discardPartialOnCancel = false
         job = viewModelScope.launch {
-            val doc = db.documentDao().get(currentDocId)
-            if (doc == null) {
+            val doc = if (currentDocId > 0) db.documentDao().get(currentDocId) else null
+            if (currentDocId > 0 && doc == null) {
                 if (runId == myRun) _gen.value = GenState(error = "That document is no longer in your library.")
                 return@launch
             }
@@ -106,6 +111,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     MessageEntity(docId = currentDocId, role = "user", content = text, createdAt = System.currentTimeMillis()),
                 )
                 if (runId == myRun) _gen.value = GenState(generating = true, streamingText = "")
+
+                // 1) Buddy Agent: deterministic actions on this phone (reminders, breaks, focus,
+                //    tasks, autopilot, schedule/countdown questions, help).
+                val agentReply: String? = try {
+                    BuddyAgent.handle(text)?.reply
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Throwable) {
+                    null
+                }
+                if (agentReply != null) {
+                    db.messageDao().insert(
+                        MessageEntity(
+                            docId = currentDocId,
+                            role = "assistant",
+                            content = agentReply,
+                            createdAt = System.currentTimeMillis(),
+                            engine = "Buddy Agent",
+                        ),
+                    )
+                    if (runId == myRun) _gen.value = GenState()
+                    return@launch
+                }
+
+                // 2) No handbook loaded: still answer as an agent so the chat never dead-ends.
+                if (doc == null) {
+                    val reply = "I can set reminders, schedule breaks and focus sessions, auto-plan your hackathon " +
+                        "and track tasks \u2014 no handbook needed. Try **Plan my hackathon** or **Remind me in 20 minutes to stretch**." +
+                        "\n\nFor page-cited handbook answers, load a handbook in the **Docs** tab."
+                    db.messageDao().insert(
+                        MessageEntity(
+                            docId = currentDocId,
+                            role = "assistant",
+                            content = reply,
+                            createdAt = System.currentTimeMillis(),
+                            engine = "Buddy Agent",
+                        ),
+                    )
+                    if (runId == myRun) _gen.value = GenState()
+                    return@launch
+                }
+
+                // 3) Grounded handbook Q&A (cloud or on-device model) with streaming + citations.
                 val answer = engine.ask(doc, text, history) { delta ->
                     if (runId == myRun) {
                         _gen.update { st ->
@@ -139,7 +187,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 MessageEntity(
                                     docId = currentDocId,
                                     role = "assistant",
-                                    content = "$partial …",
+                                    content = "$partial \u2026",
                                     citations = Prompting.citationsIn(partial).joinToString(","),
                                     createdAt = System.currentTimeMillis(),
                                 ),

@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.BuddyModels
 import com.letscode.buddy.ai.BuddyEngine
 import com.letscode.buddy.ai.ModelState
@@ -70,7 +71,7 @@ import com.letscode.buddy.ui.components.BuddyMarkdown
 import com.letscode.buddy.ui.components.BuddyOrb
 import com.letscode.buddy.ui.components.BuddyTextField
 import com.letscode.buddy.ui.components.CircleIconButton
-import com.letscode.buddy.ui.components.EmptyState
+import com.letscode.buddy.ui.components.GhostButton
 import com.letscode.buddy.ui.components.OrbMode
 import com.letscode.buddy.ui.components.Overline
 import com.letscode.buddy.ui.components.Pill
@@ -113,7 +114,7 @@ fun ChatScreen(
 
     fun submit(text: String) {
         val clean = text.trim()
-        if (clean.isEmpty() || doc == null || gen.generating) return
+        if (clean.isEmpty() || gen.generating) return
         draft = ""
         keyboard?.hide()
         chatVm.send(clean)
@@ -127,10 +128,10 @@ fun ChatScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Overline("Ask Buddy", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Overline("Ask Buddy \u00b7 Agent", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = doc?.title ?: "No handbook loaded",
+                    text = doc?.title ?: "Buddy Agent",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -200,16 +201,7 @@ fun ChatScreen(
 
         // ------------------------------------------------------------ messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (doc == null) {
-                EmptyState(
-                    icon = Icons.Rounded.MenuBook,
-                    title = "Bring a handbook first",
-                    body = "Buddy only answers from documents you add. Import your hackathon PDF or TXT — or try the sample HackNite handbook — and every answer will cite the page.",
-                    actionLabel = "Open Library",
-                    onAction = onOpenDocs,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            } else if (messages.isEmpty() && !gen.generating) {
+            if (messages.isEmpty() && !gen.generating) {
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -218,14 +210,18 @@ fun ChatScreen(
                     BuddyOrb(size = 104.dp, mode = OrbMode.IDLE)
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "What do you want to know?",
+                        if (doc == null) "Ask anything \u2014 or put me to work" else "What do you want to know?",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "I read “${doc.title.take(42)}” and answer with page citations. No internet needed.",
+                        if (doc == null) {
+                            "I set reminders and alarms, plan your hackathon day with breaks and meals, run focus timers and track tasks. Load a handbook and I'll answer from it with page citations."
+                        } else {
+                            "I read \u201c${doc.title.take(42)}\u201d and answer with page citations \u2014 or ask me to set reminders, breaks and focus sessions."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -235,9 +231,22 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        BuddyEngine.suggestions(doc.title).forEach { q ->
+                        BuddyAgent.suggestions.forEach { q ->
                             SuggestionChip(q) { submit(q) }
                         }
+                        if (doc != null) {
+                            BuddyEngine.suggestions(doc.title).take(3).forEach { q ->
+                                SuggestionChip(q) { submit(q) }
+                            }
+                        }
+                    }
+                    if (doc == null) {
+                        Spacer(Modifier.height(14.dp))
+                        GhostButton(
+                            text = "Load a handbook for cited answers",
+                            onClick = onOpenDocs,
+                            icon = Icons.Rounded.MenuBook,
+                        )
                     }
                 }
             } else {
@@ -250,7 +259,16 @@ fun ChatScreen(
                     items(messages, key = { it.id }) { msg ->
                         if (msg.role == "user") UserBubble(msg.content) else AssistantBubble(message = msg)
                     }
-                    if (gen.generating) {
+                    if (gen.generating && gen.streamingText.isEmpty()) {
+                        item(key = "agent-thinking") {
+                            AssistantBubble(
+                                streamingText = "",
+                                streaming = true,
+                                onStop = { chatVm.stop() },
+                            )
+                        }
+                    }
+                    if (gen.generating && gen.streamingText.isNotEmpty()) {
                         item(key = "streaming") {
                             val streaming = TextGuard.trim(Prompting.cleanOutput(gen.streamingText)).trim()
                             AssistantBubble(
@@ -278,51 +296,49 @@ fun ChatScreen(
         }
 
         // ------------------------------------------------------------ composer
-        if (doc != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BuddyTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(400) },
-                    modifier = Modifier.weight(1f),
-                    placeholder = "Ask about deadlines, rules, prizes…",
-                    maxLines = 4,
-                    shape = RoundedCornerShape(22.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { submit(draft) }),
-                )
-                val active = draft.isNotBlank() && !gen.generating
-                val busy = gen.generating
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                busy -> MaterialTheme.colorScheme.error
-                                active -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        )
-                        .clickable(enabled = active || busy) {
-                            if (busy) chatVm.stop() else submit(draft)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BuddyTextField(
+                value = draft,
+                onValueChange = { draft = it.take(400) },
+                modifier = Modifier.weight(1f),
+                placeholder = "Ask anything or give a command\u2026",
+                maxLines = 4,
+                shape = RoundedCornerShape(22.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submit(draft) }),
+            )
+            val active = draft.isNotBlank() && !gen.generating
+            val busy = gen.generating
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            busy -> MaterialTheme.colorScheme.error
+                            active -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (busy) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
-                        contentDescription = if (busy) "Stop" else "Send",
-                        tint = when {
-                            busy -> MaterialTheme.colorScheme.onError
-                            active -> MaterialTheme.colorScheme.onPrimary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(24.dp),
                     )
-                }
+                    .clickable(enabled = active || busy) {
+                        if (busy) chatVm.stop() else submit(draft)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (busy) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                    contentDescription = if (busy) "Stop" else "Send",
+                    tint = when {
+                        busy -> MaterialTheme.colorScheme.onError
+                        active -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
     }
@@ -424,8 +440,12 @@ private fun AssistantBubble(
             }
             AnimatedVisibility(visible = !streaming && message != null) {
                 Text(
-                    if (message != null && message.engine.isNotBlank()) "Answer by ${message.engine} · citations verified"
-                    else "On-device answer · grounded in your document",
+                    when {
+                        message == null -> ""
+                        message.engine == "Buddy Agent" -> "Buddy Agent \u00b7 done on this phone"
+                        message.engine.isNotBlank() -> "Answer by ${message.engine} \u00b7 citations verified"
+                        else -> "On-device answer \u00b7 grounded in your document"
+                    },
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.3.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     modifier = Modifier.padding(start = 6.dp, top = 5.dp),

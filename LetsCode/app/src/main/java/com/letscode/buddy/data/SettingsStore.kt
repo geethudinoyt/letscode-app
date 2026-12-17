@@ -46,6 +46,13 @@ data class AppSettings(
      * broadcasts arrive within about a second even when the app is closed.
      */
     val backgroundLink: Boolean = true,
+    /**
+     * Hackathon autopilot: automatically schedule stretch breaks, meals, hydration and milestone
+     * calls (team check-in, checkpoint, working draft, feature freeze, demo video) across the event.
+     */
+    val autoPlan: Boolean = true,
+    /** Planned-call keys the participant removed on purpose so the autopilot doesn't re-add them. */
+    val dismissedPlanKeys: List<String> = emptyList(),
 )
 
 class SettingsStore(private val context: Context) {

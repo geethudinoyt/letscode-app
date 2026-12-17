@@ -124,11 +124,12 @@ class UiSmokeTest {
 
         // ---------------------------------------------------------------- chat tab: ask via the composer
         clickTab("Chat")
-        waitText("ASK BUDDY")
+        waitText("ASK BUDDY \u00b7 AGENT")
         waitText("What do you want to know?")
+        assertTrue(showsText("Plan my hackathon"))
         assertTrue(showsText("What is the submission deadline?"))
         val composer = rule.onAllNodes(hasSetTextAction()).onFirst()
-        composer.performTextInput("When is the submission deadline?")
+        composer.performTextInput("How are projects judged?")
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Send").performClick()
         shadowOf(Looper.getMainLooper()).idle()
@@ -136,15 +137,28 @@ class UiSmokeTest {
         // The app is auto-connected to the Control Room, but in this offline sandbox neither the
         // cloud Worker nor an on-device model is reachable -> graceful inline error, not a crash.
         waitText("no on-device model is installed", substring = true, timeoutMs = 10_000)
-        assertTrue(showsText("When is the submission deadline?"))
+        assertTrue(showsText("How are projects judged?"))
         // Dismiss error.
         rule.onAllNodes(hasContentDescription("Dismiss")).onFirst().performClick()
         shadowOf(Looper.getMainLooper()).idle()
         rule.waitForIdle()
 
+        // Buddy Agent in chat: a natural-language reminder is scheduled locally, no model needed.
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Remind me in 30 minutes to stretch")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Send").performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        rule.waitForIdle()
+        pump(10_000, "agent reminder reply") { showsText("Reminder set", substring = true) }
+        assertTrue(showsText("Reminder set", substring = true))
+        assertTrue(showsText("Buddy Agent", substring = true))
+
         // ---------------------------------------------------------------- plan tab
         clickTab("Plan")
         waitText("Stay ahead of the clock")
+        waitText("Hackathon autopilot")
+        assertTrue(showsText("Rebuild plan"))
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("AI action plan"))
         waitText("AI action plan")
         assertTrue(showsText("Generate my checklist"))
         // The plan is a LazyColumn: scroll each section into composition before checking it.
@@ -152,6 +166,11 @@ class UiSmokeTest {
         planList.performScrollToNode(hasText("Scheduled calls"))
         assertTrue(showsText("Scheduled calls"))
         assertTrue(showsText("Ring in 10s"))
+        // The autopilot schedules breaks, meals and milestone calls into the same list.
+        planList.performScrollToNode(hasText("Team check-in"))
+        assertTrue(showsText("Team check-in"))
+        planList.performScrollToNode(hasText("Stretch & hydrate break"))
+        assertTrue(showsText("Stretch & hydrate break"))
         planList.performScrollToNode(hasText("Hackathon starts now"))
         assertTrue(showsText("Hackathon starts now"))
         planList.performScrollToNode(hasText("2 hours to submit"))
@@ -213,7 +232,7 @@ class UiSmokeTest {
         pump(10_000, "call overlay dismissed") { !showsText("Tap answer to hear your brief") && !showsText("INCOMING CALL", substring = true) }
 
         // ---------------------------------------------------------------- "Call me now": active call -> end -> summary
-        clickText("Call me now")
+        clickText("Call me now", scrollFirst = true)
         pump(15_000, "active call screen") {
             // The app auto-joins the Control Room, so the header shows the hybrid brain pill.
             (showsText("BUDDY · CLOUD + ON-DEVICE") || showsText("BUDDY · ON-DEVICE")) && showsText("Buddy · Voice call")

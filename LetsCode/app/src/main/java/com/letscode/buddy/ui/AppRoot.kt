@@ -179,6 +179,9 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onOpenBridge = { bridgeOpen = true },
                                         bridgeRunning = bridgeState.running,
                                         bridgeSignedIn = bridgeState.signedIn,
+                                        autoPlan = settings.autoPlan,
+                                        onAutoPlan = { appVm.applyHackathonPlan() },
+                                        onAgentCommand = { cmd -> appVm.runAgentCommand(cmd) },
                                     )
                                 }
 
@@ -219,10 +222,13 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         schedules = schedules,
                                         callLogs = callLogs,
                                         extracting = extracting,
+                                        autoPlan = settings.autoPlan,
                                         onToggleTask = { appVm.toggleTask(it) },
                                         onAddTask = { title, detail -> appVm.addTask(title, detail) },
                                         onDeleteTask = { appVm.deleteTask(it) },
                                         onGenerateChecklist = { appVm.generateChecklist() },
+                                        onSetAutoPlan = { enabled -> appVm.setAutoPlan(enabled) },
+                                        onRebuildPlan = { appVm.applyHackathonPlan() },
                                         onSetScheduleEnabled = { id, enabled -> appVm.setScheduleEnabled(id, enabled) },
                                         onAddCustomCall = { title, note, at -> appVm.addCustomCall(title, note, at) },
                                         onDeleteSchedule = { appVm.deleteSchedule(it) },

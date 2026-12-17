@@ -3,34 +3,53 @@
 The official Android companion app and shared backend for **HackNite 2026** participants.
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
-> **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
-> **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/  
-> **Current release:** [v2.7.0 — HackNite 2026](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.7.0)
+> **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
+> **Current release:** [v2.8.0 — Buddy Agent + Hackathon Autopilot](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.8.0)  
+> **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
 Workers. It answers questions from the HackNite handbook with page citations, rings participants
-for kickoff/deadlines and organizer announcements, works offline with an on-device Gemma model,
-and includes **AI Bridge** — a local OpenAI-compatible endpoint for the app each participant is
-building.
+for kickoff/deadlines, breaks, meals and organizer announcements, works offline with an on-device
+Gemma model, includes **Buddy Agent** that turns chat and live calls into scheduled calls and
+tasks, and ships **AI Bridge** — a local OpenAI-compatible endpoint for the app each participant
+is building.
 
-## Download v2.7.0
+## Download v2.8.0
 
 | | |
 | --- | --- |
-| File | `LetsCode-v2.7.0.apk` (attached to the GitHub Release) |
-| Size | 185.6 MB (194,570,098 bytes) |
+| File | `LetsCode-v2.8.0.apk` (attached to the GitHub Release) |
+| Size | 185.8 MB (194,850,489 bytes) |
 | Requires | Android 8.0+ (minSdk 26) |
-| Version | 2.7.0, build 9 (versionCode 9) |
-| SHA-256 | `f13d4193ad8356b02af08fdc4de8b6b052ae54d98c768617d88681e4e88f7878` |
+| Version | 2.8.0, build 10 (versionCode 10) |
+| SHA-256 | `9a0f5226910d84c246db3322c17938ad83501b96a5307a9d1d4f854baf421293` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v2.7.0.apk
+adb install -r LetsCode-v2.8.0.apk
 ```
 
 ## Features
 
+- **Buddy Agent in Chat and live calls** — built-in deterministic natural-language agent, no
+  model or handbook required. It schedules full-screen Buddy calls from sentences like
+  “Remind me in 25 minutes to push my branch”, “Wake me up at 7:30 am”, “Call me at 4 pm to
+  review the demo” (one-shot or daily), “Break in 45 minutes”, “Break every 90 minutes”,
+  “Take a 10-minute break” and “Start a 50-minute focus session” / “Pomodoro”. It also manages
+  checklist tasks (“Add task: record the demo video”, “My tasks”, “Mark demo video as done”),
+  answers “What's next?” and “How long until the deadline?”, and cancels reminders
+  (“Cancel my next reminder”, “Cancel my breaks”, “Cancel all my reminders”,
+  “Cancel my hackathon plan”). The same agent runs on spoken or typed input during a live
+  call and confirms out loud.
+- **Hackathon Autopilot (on by default)** — from just your kickoff and deadline it
+  auto-schedules stretch & hydration breaks (10:00, 16:00, 22:00 local), breakfast (08:10),
+  lunch, dinner, midnight fuel, and milestone calls (team check-in, mid-sprint checkpoint,
+  working draft, feature freeze, 3-minute demo video). Collision-aware and limited to the
+  event window. Toggle or delete any planned call in **Plan → Scheduled calls**; deletions
+  stick until an explicit **Rebuild plan** / “Plan my hackathon”. A **Buddy Agent** card on
+  Home shows the autopilot status with one-tap **Rebuild hackathon plan**, **Focus 50 min**
+  and **Break in 30m**.
 - **Participant-only edition** — every profile is locked to Participant. No organizer/admin
   controls, dashboard links, Worker URL field, role picker, sync/test buttons or Website button
   exist in the APK. Old profiles migrate automatically.
@@ -60,7 +79,7 @@ adb install -r LetsCode-v2.7.0.apk
 
 ```text
 LetsCode/                 Android app (Kotlin, Jetpack Compose, Gradle)
-  app/src/main/           UI, AI engine, calls, speech, Room DB, AI Bridge, assets
+  app/src/main/           UI, AI engine, calls, speech, agent, Room DB, AI Bridge, assets
   app/src/test/           Unit + Robolectric integration/UI tests
   app/build.gradle.kts    Application config, dependencies, versioning
 letscode-worker/          Cloudflare Worker: Control Room dashboard, Durable Object room,
@@ -83,7 +102,9 @@ Output: `LetsCode/app/build/outputs/apk/debug/app-debug.apk`.
 
 Tests cover the handbook/chunker/prompt pipeline, schedules, text guard, AI Bridge loopback server
 (auth, CORS, JSON proxying, SSE streaming, model alias rewrite), grouped/ongoing/missed-call
-notifications, and Robolectric UI/integration flows. Current result: **43 tests, 0 failures**.
+notifications, the Buddy Agent parser (50+ phrasings), the hackathon autopilot timeline generator,
+the agent lifecycle in chat/calls, and Robolectric UI/integration flows. Current result:
+**59 tests, 0 failures**.
 
 ## Deploy the Workers
 
@@ -111,14 +132,14 @@ npx wrangler deploy
 ```
 
 Live at https://letscode-app.djalokyt27.workers.dev/. The Worker serves the landing page and
-redirects `/download/LetsCode.apk` to the GitHub Release APK asset (the 194 MB APK cannot fit
+redirects `/download/LetsCode.apk` to the GitHub Release APK asset (the 195 MB APK cannot fit
 Cloudflare's 25 MiB per-asset limit). Update `RELEASE` in `src/index.js` and the version/checksum
 text in `public/index.html` when publishing a new APK.
 
 ## Publishing a release
 
 1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
-2. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v2.7.0.apk`).
+2. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v2.8.0.apk`).
 3. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
    download links in `letscode-app-site/public/index.html`; deploy the site Worker.
 4. Verify the branded download redirects to the asset and the full downloaded file matches the
@@ -128,6 +149,8 @@ text in `public/index.html` when publishing a new APK.
 
 - Documents, chats and call transcripts are stored in the app's private storage. No account, ads or
   analytics inside the app.
+- Agent commands (reminders, breaks, focus sessions, tasks, autopilot) are processed entirely on
+  the phone; nothing about them leaves the device.
 - Cloud answers send only the retrieved handbook excerpts to the Control Room Worker. AI Bridge
   requests go directly from the phone to Kilo AI Gateway using the participant's OAuth session (or
   anonymous guest route).

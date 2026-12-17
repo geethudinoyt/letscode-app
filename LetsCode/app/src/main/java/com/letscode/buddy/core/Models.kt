@@ -13,7 +13,22 @@ enum class CallReason(val key: String) {
     CLOUD_CALL("cloud_call"),
 
     /** Scheduled reminder message sent from the control-room website (delivered as a notification). */
-    CLOUD_MESSAGE("cloud_message");
+    CLOUD_MESSAGE("cloud_message"),
+
+    /** Reminder created by the participant talking/typing to Buddy Agent. */
+    AGENT("agent"),
+
+    /** Stretch / hydration break call (autopilot or "break in 30 minutes"). */
+    BREAK("break"),
+
+    /** Focus / pomodoro session check-in calls. */
+    FOCUS("focus"),
+
+    /** Breakfast, lunch, dinner or midnight fuel call from the autopilot. */
+    MEAL("meal"),
+
+    /** Milestone call from the hackathon autopilot (team check-in, checkpoint, demo, ...). */
+    MILESTONE("milestone");
 
     companion object {
         fun fromKey(key: String?): CallReason = entries.firstOrNull { it.key == key } ?: VOICE_ASK

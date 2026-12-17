@@ -88,6 +88,9 @@ fun HomeScreen(
     onOpenBridge: () -> Unit,
     bridgeRunning: Boolean,
     bridgeSignedIn: Boolean,
+    autoPlan: Boolean,
+    onAutoPlan: () -> Unit,
+    onAgentCommand: (String) -> Unit,
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -133,6 +136,71 @@ fun HomeScreen(
 
         // ---------------------------------------------------------------- countdown hero
         CountdownHero(settings = settings, now = now, onOpenPlan = onOpenPlan)
+
+        Spacer(Modifier.height(16.dp))
+
+        // ---------------------------------------------------------------- Buddy Agent / autopilot
+        val planned = schedules.filter { it.key.startsWith("plan_") && it.enabled && it.triggerAt > now }
+        val nextPlanned = planned.minByOrNull { it.triggerAt }
+        SurfaceCard(
+            padding = PaddingValues(16.dp),
+            borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = if (autoPlan) 0.55f else 0.35f),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconTile(Icons.Rounded.AutoAwesome, tint = MaterialTheme.colorScheme.secondary, size = 44.dp)
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Buddy Agent", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Pill(
+                            text = if (autoPlan) "AUTOPILOT ON" else "AGENT READY",
+                            tint = if (autoPlan) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary,
+                            container = if (autoPlan) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        when {
+                            autoPlan && planned.isNotEmpty() ->
+                                "Breaks, meals, hydration and milestone calls are auto-scheduled \u2014 ${planned.size} ahead. Next: ${nextPlanned?.title?.take(34)} ${nextPlanned?.let { TimeFmt.relative(it.triggerAt, now) }.orEmpty()}."
+                            autoPlan -> "Autopilot is on, but there's nothing left to plan in this event window."
+                            else -> "Reminders, breaks, focus sessions and a full hackathon autopilot \u2014 turn it on to schedule breaks, meals and milestones automatically."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = if (autoPlan) "Rebuild hackathon plan" else "Turn on hackathon autopilot",
+                onClick = onAutoPlan,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.AutoAwesome,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(
+                    text = "Focus 50 min",
+                    onClick = { onAgentCommand("Start a 50-minute focus session") },
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Schedule,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+                GhostButton(
+                    text = "Break in 30m",
+                    onClick = { onAgentCommand("Break in 30 minutes") },
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Alarm,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Or just ask in Chat or on a call: \u201cRemind me in 20 minutes to stretch\u201d.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
@@ -618,17 +686,26 @@ private fun QuickAction(
 
 @Composable
 fun UpcomingRow(call: ScheduledCallEntity, now: Long, modifier: Modifier = Modifier) {
-    val tint = when (CallReason.fromKey(call.reason)) {
+    val reason = CallReason.fromKey(call.reason)
+    val tint = when (reason) {
         CallReason.EVENT_START -> MaterialTheme.colorScheme.primary
         CallReason.DEADLINE_2H -> MaterialTheme.colorScheme.secondary
         CallReason.DEADLINE_30M -> MaterialTheme.colorScheme.error
         CallReason.DAILY_BRIEF -> MaterialTheme.colorScheme.tertiary
-        CallReason.CUSTOM -> MaterialTheme.colorScheme.secondary
+        CallReason.CUSTOM, CallReason.AGENT, CallReason.MILESTONE -> MaterialTheme.colorScheme.secondary
+        CallReason.BREAK, CallReason.MEAL -> MaterialTheme.colorScheme.tertiary
+        CallReason.FOCUS -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.primary
+    }
+    val icon = when (reason) {
+        CallReason.CUSTOM, CallReason.AGENT -> Icons.Rounded.Alarm
+        CallReason.BREAK, CallReason.MEAL -> Icons.Rounded.Schedule
+        CallReason.FOCUS, CallReason.MILESTONE -> Icons.Rounded.AutoAwesome
+        else -> if (call.repeatDaily) Icons.Rounded.Schedule else Icons.Rounded.PhoneInTalk
     }
     SurfaceCard(modifier = modifier, padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(if (call.repeatDaily) Icons.Rounded.Schedule else Icons.Rounded.PhoneInTalk, tint = tint, size = 40.dp)
+            IconTile(icon, tint = tint, size = 40.dp)
             Column(Modifier.weight(1f)) {
                 Text(call.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(1.dp))

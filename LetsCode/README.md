@@ -2,9 +2,23 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v2.7.0 — HackNite 2026 + reliable call voice & typing.** Microphone permission is requested automatically when a call starts. Speech recognition now uses the phone language and allows the online recognizer (the forced offline-only flag that broke voice even with permission granted was removed), and start/listen calls are marshalled to the main looper. When speech recognition is unavailable or you prefer typing, the Type box opens automatically with the keyboard: send a typed question, Buddy answers out loud, and the keyboard returns for the next question. The hackathon was renamed from HackNova to **HackNite 2026** across the app, sample handbook, onboarding, tests, download page and organizer control panel; existing profiles migrate automatically.
+**New in v2.8.0 — Buddy Agent + Hackathon Autopilot.** Chat and live Buddy calls now share a deterministic agent that turns natural language into real actions on the phone — no handbook or model required:
 
-**Participant Edition (v2.6.0).** — Participant Edition.** This APK is for participants only. All organizer/admin controls were removed: no dashboard links, no Worker URL field, no sync/test/website buttons, and no role picker. Profiles are locked to **Participant** (older Mentor / Organizer / Judge profiles migrate automatically). Organizer alerts, WhatsApp-style calls, cloud/offline AI and the AI Bridge all keep working automatically.
+- **Reminders & wake-ups:** “Remind me in 25 minutes to push my branch”, “Wake me up at 7:30 am”, “Call me at 4 pm to review the demo” → a full-screen Buddy call (one-shot or daily). Titles are extracted from the sentence; missing titles get sensible defaults; missing times get a friendly clarification.
+- **Breaks:** “Break in 45 minutes”, “Break every 90 minutes”, “Take a 10-minute break” → stretch/hydration break calls, recurring breaks, or a break timer that calls you back to work.
+- **Focus / pomodoro:** “Start a 50-minute focus session”, “Pomodoro” → focus-complete + back-to-work calls (default 50/10, pomodoro 25/5; custom durations parsed).
+- **Hackathon autopilot:** “Plan my hackathon” (or the Home/Plan buttons) rebuilds the full smart timeline — stretch & hydration breaks at 10:00/16:00/22:00, breakfast (08:10, clear of the 08:00 brief), lunch, dinner, midnight fuel, and milestones at team check-in (+90m), mid-sprint checkpoint (+27h), working draft (+29.5h), feature freeze (deadline −12h) and demo video (deadline −6h), all collision-aware and inside the event window.
+- **Checklist & status by chat:** “Add task: record the demo video”, “My tasks”, “Mark demo video as done”, “What's next?”, “How long until the deadline?” and “Help” — all answered locally.
+- **Cancellation:** “Cancel my next reminder”, “Cancel my breaks / focus session”, “Cancel all my reminders”, “Cancel my hackathon plan” / “Turn off autopilot”.
+- **Works on live calls:** the same agent runs on spoken or typed input during a Buddy call; the confirmation is read out loud and the call is scheduled.
+
+**Hackathon autopilot behaviour:** on by default (`AppSettings.autoPlan = true`). `HackathonPlanSync` keeps `plan_*` rows in sync with the event window, preserves manual off-toggles while a planned moment hasn't moved, remembers deleted planned calls in `dismissedPlanKeys` until an explicit rebuild, and serializes syncs with a mutex so overlapping syncs never duplicate rows. Home shows a **Buddy Agent** card with **Rebuild hackathon plan**, **Focus 50 min** and **Break in 30m**; Plan shows the autopilot switch, live count and **Rebuild plan**; every planned call is a normal scheduled call with its own Switch/Delete in Plan. Built-in kickoff/deadline calls, morning briefs and organizer alerts are untouched.
+
+**Verification (v2.8.0):** 59 unit + Robolectric tests pass (new `AgentParserTest` covering 50+ phrasings, `HackathonPlanTest` covering the sample 39h window, 47h window, short overnight fallback and past/invalid windows, and the `AppIntegrationTest` agent lifecycle). Live-verified on the Android 15 emulator: Home Agent card shows "AUTOPILOT ON · 15 ahead"; chat chip "Plan my hackathon" returns the scheduled plan; typed "remind me in 20 minutes to drink water" → "Reminder set — Drink water"; "whats next" lists it first; during a live Buddy call, typed "remind me in 15 minutes to stretch" → "Reminder set — Stretch" spoken back, and the "Stretch" call appears in Plan. APK: `LetsCode-v2.8.0.apk` (194,850,489 bytes, SHA-256 `9a0f5226910d84c246db3322c17938ad83501b96a5307a9d1d4f854baf421293`), version 2.8.0 / versionCode 10.
+
+**v2.7.0 — HackNite 2026 + reliable call voice & typing.** Microphone permission is requested automatically when a call starts. Speech recognition now uses the phone language and allows the online recognizer (the forced offline-only flag that broke voice even with permission granted was removed), and start/listen calls are marshalled to the main looper. When speech recognition is unavailable or you prefer typing, the Type box opens automatically with the keyboard: send a typed question, Buddy answers out loud, and the keyboard returns for the next question. The hackathon was renamed from HackNova to **HackNite 2026** across the app, sample handbook, onboarding, tests, download page and organizer control panel; existing profiles migrate automatically.
+
+**Participant Edition (v2.6.0).** This APK is for participants only. All organizer/admin controls were removed: no dashboard links, no Worker URL field, no sync/test/website buttons, and no role picker. Profiles are locked to **Participant** (older Mentor / Organizer / Judge profiles migrate automatically). Organizer alerts, WhatsApp-style calls, cloud/offline AI and the AI Bridge all keep working automatically.
 
 **WhatsApp-style reminders and calls (v2.5.0).** — WhatsApp-style reminder and call notifications.** Control Room reminders now arrive as a grouped, chat-like stack with a summary and a **Mark as read** action. Calls ring as a full-screen incoming call over the lock screen, then show an **ongoing call** notification with a live timer and **Hang up** action when you leave the app. A ring that times out leaves a **Missed call** card with **Call back**. The background Control Room card now reliably shows “Connected” instead of getting stuck on “Connecting…”. See [Notifications & calls](#whatsapp-style-notifications--calls) below.
 
@@ -57,10 +71,39 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v2.7.0.apk`)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v2.8.0.apk` · v2.8.0 build 10)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
+
+---
+
+## Buddy Agent & Hackathon Autopilot (v2.8.0)
+
+```text
+core/AgentParser.kt          Pure NL → AgentIntent parser (reminders, breaks, focus, tasks, autopilot, status, cancel)
+core/HackathonPlan.kt        Pure timeline generator (breaks, meals, milestones) from kickoff + deadline
+agent/BuddyAgent.kt          Executor: schedules calls, updates tasks, builds replies (shared by Chat + Calls)
+calls/HackathonPlanSync.kt   Mutex-serialized sync of plan_* rows with autoPlan/dismissedPlanKeys settings
+ui/ChatViewModel.kt          Agent-first chat: works with docId 0 (no handbook), falls back to grounded Q&A
+ui/CallViewModel.kt          Agent runs on spoken/typed call input; built-in briefings only for built-in calls
+ui/screens/HomeScreen.kt     Buddy Agent card: autopilot status, Rebuild plan, Focus 50 min, Break in 30m
+ui/screens/PlanScreen.kt     Hackathon autopilot switch + live count + Rebuild plan
+```
+
+**What the autopilot schedules** (only future moments inside the event window, starting no earlier than kickoff − 10 min and stopping 5 min before the deadline):
+
+| Kind | When | Call |
+| --- | --- | --- |
+| Milestones | kickoff + 1h30 · +27h · +29h30 · deadline −12h · deadline −6h | Team check-in · Mid-sprint checkpoint · Upload a working draft · Feature freeze · Record your 3-minute demo (later ones skipped if they collide within 25 min) |
+| Meals | 08:10 breakfast, 13:00 lunch, 20:00 dinner (20:30 on kickoff day), 00:30 midnight fuel on later days | Breakfast break · Lunch break · Dinner break · Midnight fuel |
+| Breaks | 10:00, 16:00, 22:00 local time each event day, skipped near other calls | Stretch & hydrate break (short overnight events fall back to start+60 min, then every 90 min) |
+
+Each row gets a stable `plan_*` key (date-stamped for meals/breaks) and its own `CallReason` (`MILESTONE`, `MEAL`, `BREAK`, `FOCUS`, `AGENT`) so Plan/Home can style it, CallViewModel can speak its note directly without an AI briefing, and toggling/deleting works like any other scheduled call. Deleted `plan_*` rows are recorded in `dismissedPlanKeys`; changing the event window or pressing **Rebuild plan** / saying “plan my hackathon” clears that list and recreates the full plan.
+
+**Agent phrasing examples covered by `AgentParserTest`:** “in 2 hours remind me to push my branch”, “remind me to stretch in 45 min”, “remind me in an hour and a half to eat”, “remind me in 2 hrs 15 mins to check logs”, “wake me up at 7:30 am”, “set an alarm for 7 pm to call mom”, “remind me at 9” (nearest 9am/9pm), “remind me at 16:30 about the demo”, “remind me tomorrow at 8am to submit the video”, “remind me tomorrow to push”, “remind me every day at 7am to take meds” (daily repeat), “remind me 30 minutes from now to stretch”, “call me in 10 minutes”, “break every hour”, “take 3 breaks every 45 minutes”, “schedule a break at 4pm”, “take a 10-minute break”, “pomodoro”, “focus for 90 minutes with a 15 minute break”, “add finish README to my checklist”, “add a task to my checklist: push final build”, “todo: buy chargers”, “mark record the demo video as done”, “check off push final build”, “what's on my checklist?”, “my tasks”, “what's next?”, “show my reminders”, “how long until the deadline?”, “What is the submission deadline?”, “time left”, “cancel my next reminder”, “delete my last alarm”, “cancel all my reminders”, “clear my schedule”, “cancel my hackathon plan”, “turn off autopilot”, “cancel my focus session”, “cancel my breaks”, “help”, “what can you do?”. Handbook-style questions (“What are the judging criteria?”, “How long until lunch?”, “What breaks are allowed in the schedule?”) return `null` so Q&A answers them.
+
+**Matching completed tasks:** “mark … as done” matches open tasks by exact title, containment, or token overlap (stop-words ignored) and falls back to listing open tasks if nothing matches.
 
 ---
 
