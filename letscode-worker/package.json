@@ -1,0 +1,14 @@
+{
+  "name": "letscode-buddy-control-room",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker + control-room website + Workers AI for the Let's Code Android app",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:temporary": "wrangler deploy --temporary"
+  },
+  "devDependencies": {
+    "wrangler": "^4.102.0"
+  }
+}

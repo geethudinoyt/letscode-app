@@ -1,0 +1,637 @@
+# Let's Code — your hackathon buddy
+
+A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
+
+**New in v2.7.0 — HackNite 2026 + reliable call voice & typing.** Microphone permission is requested automatically when a call starts. Speech recognition now uses the phone language and allows the online recognizer (the forced offline-only flag that broke voice even with permission granted was removed), and start/listen calls are marshalled to the main looper. When speech recognition is unavailable or you prefer typing, the Type box opens automatically with the keyboard: send a typed question, Buddy answers out loud, and the keyboard returns for the next question. The hackathon was renamed from HackNova to **HackNite 2026** across the app, sample handbook, onboarding, tests, download page and organizer control panel; existing profiles migrate automatically.
+
+**Participant Edition (v2.6.0).** — Participant Edition.** This APK is for participants only. All organizer/admin controls were removed: no dashboard links, no Worker URL field, no sync/test/website buttons, and no role picker. Profiles are locked to **Participant** (older Mentor / Organizer / Judge profiles migrate automatically). Organizer alerts, WhatsApp-style calls, cloud/offline AI and the AI Bridge all keep working automatically.
+
+**WhatsApp-style reminders and calls (v2.5.0).** — WhatsApp-style reminder and call notifications.** Control Room reminders now arrive as a grouped, chat-like stack with a summary and a **Mark as read** action. Calls ring as a full-screen incoming call over the lock screen, then show an **ongoing call** notification with a live timer and **Hang up** action when you leave the app. A ring that times out leaves a **Missed call** card with **Call back**. The background Control Room card now reliably shows “Connected” instead of getting stuck on “Connecting…”. See [Notifications & calls](#whatsapp-style-notifications--calls) below.
+
+**AI Bridge for the apps teams are building (v2.4.0).** The Home screen now has an **AI Bridge for your app** card. One participant can turn their phone into a local OpenAI-compatible endpoint, connect their own Kilo account (or use Kilo's anonymous guest route), and copy the base URL, key, code snippets, and a ready-to-paste agent prompt. See [AI Bridge](#ai-bridge-for-participants-apps) below. This is separate from Buddy's coding/agent features and does not run the Kilo CLI.
+
+Buddy ingests your hackathon handbook (PDF / TXT), answers questions with **page citations**, and
+literally **rings you like a phone call** at kickoff, on every hackathon day, two hours and 30 minutes
+before the deadline, or whenever you tell it to. Answer the call and Buddy briefs you out loud with a
+natural neural voice, then answers your questions from your handbook.
+
+**v2.3 — zero-setup fleet control that works even when the app is closed:** every phone joins the Control Room by itself, and a quiet background link (foreground service + WebSocket push) keeps it reachable so broadcasts arrive in ~1 second with the app closed, swiped away or the screen off.
+
+| Brain | Where it runs | Default model | Notes |
+| --- | --- | --- | --- |
+| **On-device (SMART)** | Phone CPU via **LiteRT-LM** (Google's production on-device runtime) | **Gemma 4 E2B Instruct** — Gemma-class, 2B effective parameters, mixed 2/4/8-bit mobile quantization, 2.5 GB | Native system prompt, configurable thinking (off for fast grounded answers), 3072-token window, Apache 2.0, ungated. Answers grounded Q&A, full multi-item lists, rubrics and to-do extraction offline. |
+| **On-device (LITE)** | MediaPipe LLM Inference | **Qwen2.5 0.5B Instruct** (INT8, 521 MB) | Tiny fallback for 4 GB phones. |
+| **Cloud AI** (online) | Your own **Cloudflare Worker → Workers AI** | **Llama 3.3 70B Instruct** (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) | Streams grounded, cited answers in ~0.6–0.9 s. Fallback chain: Mistral Small 3.1 24B, Llama 4 Scout 17B, Gemma-family SEA-LION 27B. Model ids are plain vars in `wrangler.jsonc`. |
+| **Voice** | Worker → **Deepgram Aura** neural TTS | `@cf/deepgram/aura-1`, voice *asteria* | Played in calls through `MediaPlayer` (voice-communication audio); MeloTTS fallback on the Worker. Offline → the device's own TTS with paced captions. |
+
+A **Cloudflare Worker + website ("Buddy Control Room")** is bundled in [`../letscode-worker`](../letscode-worker)
+and **deployed on your Cloudflare account at `https://letscode-buddy.djalokyt27.workers.dev`**. The app
+**ships pointed at that Worker and joins the room automatically** — no sync code, no URL to paste, no
+manual pairing. On first launch it mints its own device id (`D…`), and on every 15-second foreground
+sync (plus a background WorkManager job) it heartbeats its presence and picks up everything addressed
+to it. The website shows **every connected phone** (name · role · event · app version · online/last
+seen) and lets the organizer:
+
+- **broadcast a reminder notification or a Buddy call to every connected phone at once** (ring all
+  phones simultaneously — each answers and hears the message in the natural neural voice, then can ask
+  handbook questions),
+- or **target a single phone** ("Send only to this phone"),
+- now / in 10 minutes / in 1 hour / at a picked date & time, with **cancel** (allowed only until the
+  first phone receives it) and **delete**,
+- and watch **per-phone delivery receipts** live in the queue ("✓ Ari · 9:44 AM", "✓ Ravi · 9:44 AM",
+  "Delivered to all 2 phones", "Partial 1/2", "Scheduled", "Cancelled").
+
+The same Worker also powers the cloud LLM and neural voice, and `/api/room` is the single source of
+truth for the dashboard. The legacy per-code inbox endpoints still exist for older app builds.
+
+**Closed app? Still instant.** When the "Stay reachable when closed" switch is on (the default), a
+low-priority foreground service (`CloudLinkService`, with a quiet ongoing *"Let's Code is connected"*
+notification) holds a **WebSocket** to the Worker's room. The moment the organizer sends something, the
+Worker pushes it down every matching phone's socket and the app delivers a notification, a full-screen
+incoming call or a locally armed alarm — **about a second, with the app closed, swiped from Recents or
+the screen off**. If the socket drops it reconnects with backoff and reconciles over HTTP, and it
+re-syncs every 60 s as a safety net. Phones with a live socket show as *online* on the website.
+
+The app works fully offline as well: with no network (or in airplane mode) it falls back to the
+on-device Gemma model automatically. Documents, chats and call transcripts stay in the app's private
+storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
+AI is enabled. No account inside the app, no analytics, no third-party inference.
+
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v2.7.0.apk`)
+**Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
+**Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
+**Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
+
+---
+
+## WhatsApp-style notifications & calls
+
+Added in v2.5.0 on top of the Control Room WebSocket push pipeline:
+
+- **Grouped reminders:** Control Room messages use a stable notification id keyed by item id, are grouped under `com.letscode.buddy.REMINDERS`, and get an InboxStyle summary ("Let's Code updates · N notifications") that updates as items arrive or are dismissed. Only child notifications alert; the summary stays quiet.
+- **Mark as read:** each reminder has a **Mark as read** action that cancels that card and refreshes/removes the group summary. Swiping a card also refreshes the summary.
+- **Full-screen incoming call:** high-priority `CATEGORY_CALL` notification with Answer/Decline and `fullScreenIntent`; verified waking the lock screen and showing the Compose call screen.
+- **Ongoing call card:** after Answer, `CallNotifier.showOngoingCall` posts a silent ongoing notification on `ongoing_calls` with a live chronometer, the call title, tap-to-return and a **Hang up** action. It is removed when the call ends/declines or the ViewModel is cleared; **Hang up** broadcasts `END_ACTIVE_CALL`, which reaches `CallViewModel` through `CallCoordinator.endRequests` and ends the call.
+- **Missed call + Call back:** if an incoming Buddy call times out unanswered, the app cancels the ringing notification and posts a `missed_call` notification with a **Call back** action that rings the same call again. Explicit declines are logged without showing a missed-call card.
+- **Background status fix:** `CloudLinkService` previously reset its foreground notification to "Connecting…" whenever the app re-started the already-running service. It now tracks socket health and preserves "Connected — organizer reminders & calls arrive instantly" until the socket actually drops.
+
+Verified live against the deployed Worker on the Android 15 emulator:
+
+- Targeted reminder to the emulator device → child notification plus grouped summary; second reminder updated the summary to 2 notifications.
+- Expanded group → **MARK AS READ** → tapped it → both the child and the empty summary disappeared.
+- Sent a call while the app was backgrounded → high-priority incoming-call notification; with the screen locked, the full-screen call UI woke the screen and showed Answer/Decline.
+- Ring timeout → **Missed call from Demo Day briefing** with **CALL BACK**; tapping Call back opened the incoming-call UI again.
+- Answered a call → `Buddy call in progress` ongoing notification with chronometer and **HANG UP**. Pressing Home kept it in the shade; expanding it and tapping **HANG UP** removed the notification and ended the call.
+- Unit tests `CallNotifierTest` cover grouped reminders + summary refresh + mark-read cleanup, ongoing-call notification shape, missed-call notification shape, and cancellation.
+
+---
+
+## AI Bridge for participants' apps
+
+**Where:** Home → **AI Bridge for your app** card. When the endpoint is running, the card shows `LIVE · KILO ACCOUNT` or `LIVE · GUEST`.
+
+**What it does:** runs a loopback-only (`127.0.0.1:8787`) OpenAI-compatible HTTP bridge in a foreground service (`AiBridgeService`) while the Let's Code app is installed. Each participant uses their own app and their own connection; nothing is pooled between teammates' accounts.
+
+### Participant flow
+
+1. Open the **AI Bridge** card on Home.
+2. Optional: tap **Sign in with Kilo**. The app shows a one-time code and opens Kilo's official device sign-in page. After approval, the bridge uses that participant's own Kilo account token (`kilo-gateway:inference` scope).
+3. Tap **Start bridge** (guest mode works immediately with no sign-in, using Kilo's anonymous free route).
+4. Copy the **Base URL**, **API key** and **Model** (`kilo-auto/free`), or switch to **Use it in your app** for the agent prompt, `cURL`, JavaScript and `adb forward` snippets.
+5. Tap **Send test request** to exercise the whole path from inside the app.
+
+```text
+Base URL: http://127.0.0.1:8787/v1
+API key:  lc_bridge_<per-install random key shown in the app>
+Model:    kilo-auto/free
+```
+
+### Endpoints exposed locally
+
+| Method & path | Behaviour |
+| --- | --- |
+| `GET /health` | Public status (no local key): running, port, auth mode, request count |
+| `GET /v1/models` | OpenAI model list (requires local key) — advertises `kilo-auto/free` |
+| `POST /v1/chat/completions` | OpenAI Chat Completions, streaming SSE and non-streaming |
+| `POST /v1/responses` | Passed through to Kilo's OpenAI Responses-compatible endpoint |
+| `POST /v1/messages` | Passed through to Kilo's Anthropic Messages-compatible endpoint (local key accepted as `Authorization: Bearer` or `x-api-key`) |
+| `OPTIONS *` | CORS preflight (`Access-Control-Allow-Origin: *`, allows `Authorization`, `Content-Type`, `x-api-key`) |
+
+Any `/v1/*` POST path except `/v1/models` is proxied to `https://ai-gateway.kilo.ai/api/v1/...`. Requests with a missing model or the alias `ai-bridge` / `hackathon-free` / `bridge` / `default` are rewritten to `kilo-auto/free`; other model IDs pass through. Streaming responses are re-chunked immediately; upstream 429/5xx status, body, `Retry-After` and `x-should-retry` are relayed. Local errors use OpenAI-shaped JSON.
+
+### Authentication and security
+
+- **Loopback only:** socket binds `127.0.0.1`; other devices on the network cannot reach it. For a laptop-side app during development, run `adb forward tcp:8787 tcp:8787` (the app's snippet includes the command).
+- **Per-install local key:** random 24-byte key, required on every `/v1` request. CORS does not expose it; arbitrary web pages cannot use the bridge without it.
+- **OAuth 2.1 device flow:** Client ID Metadata Document is hosted at `https://letscode-buddy.djalokyt27.workers.dev/api/oauth/client.json` (served by the Worker in `../letscode-worker`). No client secret. The app never sees the Kilo password.
+- **Token storage:** access + rotating refresh tokens are stored encrypted with AES-256-GCM under an Android Keystore key (`SecureTokenStore`). Refreshes are serialized; the rotated refresh token is persisted before the new access token is used.
+- **Sign out:** clears local tokens first and asks Kilo's `/revoke` endpoint to revoke the refresh token.
+- **Upstream auth:** sends `Authorization: Bearer <access token>` when signed in; guest mode sends no Authorization header and calls Kilo's anonymous free route.
+- **Fallback:** if a signed-in request gets HTTP 401 and the session cannot be refreshed, one retry is attempted in guest mode so the bridge stays usable.
+- **New source files:** `bridge/SecureTokenStore.kt`, `bridge/KiloAuthManager.kt`, `bridge/AiBridgeServer.kt`, `bridge/AiBridgeService.kt`, `bridge/AiBridgeController.kt`, `ui/screens/BridgeScreen.kt`, `ui/AiBridgeNavigation.kt`, `res/xml/network_security_config.xml` (cleartext allowed only for `127.0.0.1` / `localhost`; all internet traffic is HTTPS). `HomeScreen`, `AppRoot`, `AppViewModel`, `ServiceLocator`, `MainActivity` and `AndroidManifest.xml` were updated. Version code 9 / version name 2.7.0.
+
+### Verified on the Android 15 emulator
+
+- Installed over v2.3.0 and launched directly into the Bridge screen; also installed and started on the Android 14 emulator.
+- Debug log on the Android 15 emulator: `KiloAuth: Android Keystore AES-GCM round trip: true` (the encrypted session store really encrypts/decrypts with Android Keystore).
+- Started the bridge from the UI; foreground service (`AiBridgeService`, id 6201, `specialUse`) appears in `dumpsys` with notification *“Let's Code AI Bridge is live”*.
+- `adb forward tcp:8787 tcp:8787` then from Windows:
+  - `GET /health` → `200`, `auth_mode=guest-anonymous-free`.
+  - `GET /v1/models` without a key → `401` OpenAI-shaped error; with key → `200` and `kilo-auto/free`.
+  - `POST /v1/chat/completions` through the emulator → real Kilo Gateway → `200`, content `4`, resolved `nvidia/nemotron-3.5-super-vl:free`, mode `guest`.
+  - Streaming SSE (`stream: true`) → `text/event-stream`, `Transfer-Encoding: chunked`, first byte in ~0.66 s, 56 SSE lines ending in `[DONE]`.
+  - Three concurrent requests (one using alias `ai-bridge`) → all `200` in ~4.1 s, content `7`, `Paris`, `81`.
+- In-app **Send test request** → `HTTP 200 · nvidia/nemotron-3.5-super-vl:free · mode=guest — 4`.
+- OAuth device flow started against the live Kilo auth service with the Worker-hosted metadata document: one-time code displayed (e.g. `VNKS-KGJF`), **Open Kilo sign-in** opened the system browser, **Cancel sign-in** cleared it cleanly. Full account approval/refresh needs the participant's own Kilo sign-in and passkey; the app uses Kilo's documented device-code and rotating-refresh contract.
+- Pressed Home (app backgrounded): foreground service and notification remain; `/health` and `/v1/models` still answer through the forwarded port.
+- Stop bridge → service removed, endpoint stops answering; Start bridge → live again; Back → Home card shows `LIVE · GUEST`.
+- Unit tests: `AiBridgeServerTest` (loopback server vs mock upstream) and the existing suite pass via `gradlew testDebugUnitTest`.
+
+**Important:** free models can change or be rate-limited; prompt/response content may be logged or used by upstream providers. Do not send personal, confidential, or proprietary data. Guest mode uses Kilo's anonymous free route; signed-in mode uses that participant's own Kilo account. The app is not affiliated with or endorsed by Kilo Code / Anaconda. Native Android client apps calling `127.0.0.1` must allow cleartext traffic for localhost in debug builds (the agent prompt says this).
+
+---
+
+## Verified on real Android emulators (not just compiled)
+
+The app was installed on **two emulators at once** — a visible x86_64 Android 15 (API 35) AVD as
+"**Ari · Mentor**" and a second Android 14 (API 34) AVD as "**Ravi · Participant**" — and driven end
+to end; the Worker is live on Cloudflare and was exercised from the Control Room website in a real
+Chromium browser. Highlights from the **v2.2 multi-phone run**:
+
+| Area | Verified behaviour on the emulators / live website |
+| --- | --- |
+| **Closed app + screen off → reminder in 0.7 s** | Put Ravi's app in the background and **swiped it out of Recents** (launcher on top, task gone) and turned the **screen off**. The foreground service stayed alive (`CloudLinkService … isForeground=true`, process `fg-service` adj 200) with its silent *"Let's Code is connected"* notification, and the room still showed *live=True*. Sent *"Closed-app test: snacks"* from the website to all phones → the website showed **DELIVERED · ✓ Ari · 10:18 AM · ✓ Ravi · 10:18 AM within 744 ms of the click**, Ravi's phone had the heads-up notification in its shade while asleep (`dumpsys notification` + screenshot), and the app UI was never opened. |
+| **Closed app + screen off → full-screen Buddy call wakes the phone** | Sent *"Buddy · Closed-app call"* to all phones while Ravi was still swiped away and asleep: logcat `push received: call 'Buddy · Closed-app call'`; the device **woke up** (`mWakefulness=Awake`) and `MainActivity` came to the front showing the full-screen **INCOMING CALL · Call from your Control Room · Buddy · Closed-app call** overlay over the lock screen. Tapped **Answer** → neural greeting played (`cloud neural voice played=true bytes=64104`) → **End call** → *"Call ended · Duration 00:22"* → dashboard **Delivered 2/2** (Ari, whose app was open, rang in-app at the same time). |
+| **Background-link switch** | Settings → Control Room → **Stay reachable when closed**: switched OFF → `CloudLinkService` stopped (no service record), the ongoing notification disappeared and the room showed `live=False`; switched back ON → service restarted, logcat `live socket open for DFCGV8V4B27F6`, room `live=True` again. The service is re-armed after boot/app update (`BootReceiver`) and the 15-minute WorkManager job remains as a last-resort fallback. |
+| **Zero-setup auto-join (two phones)** | Fresh Android 14 emulator: installed the APK, completed onboarding as "Ravi · Participant" → **nothing else**. Within seconds the Control Room website listed **2 online phones** — *Ravi · Participant · HackNite 2026 · v2.2.0 · online now* and *Ari · Mentor · HackNite 2026 · v2.2.0 · online now* — with phone logs *"Connected · 2 of 2 phones online"*. Phone 1 (existing install) migrated from the old pairing flow automatically: the retired code was dropped, its 1.5B/old cloud rows swept, a device id `D3YSHC3DMZ2WH` minted, and it appeared in the room without any input. |
+| **Broadcast reminder to ALL phones** | Website → **All connected phones (2)** → template *Reminder message* → **Send reminder to all phones now** → *"→ ALL PHONES · QUEUED"* instantly, toast *"Reminder queued for all 2 phones"*. Both emulators posted the `buddy_reminders` notification *"Lunch is served"* within the 15 s poll (`dumpsys notification` checked on both) and the queue flipped to **DELIVERED · ✓ Ravi · 9:44 AM · ✓ Ari · 9:44 AM · Delivered to all 2 phones · last at 9:44 AM**. |
+| **Broadcast Buddy CALL to ALL phones** | Switched to **☎ Buddy call**, *"Buddy · Mentor meetup"*, **Call all phones now** → the queue showed *"→ ALL PHONES · QUEUED"*; **both phones rang full-screen at once** (*"INCOMING CALL · Call from your Control Room · Buddy · Mentor meetup"* on Ari and Ravi). Answered on Ravi → neural greeting played (`cloud neural voice played=true bytes=57521`), typed *"what is the submission deadline"* in the call → cloud answer spoken (`bytes=48744`), ended → summary saved; the dashboard showed **Delivered 2/2** with a receipt chip per phone for every call and message. |
+| **Targeted phone control** | Picked **Ravi** in *Send to* → button became *"Send Ravi a reminder now"* → item showed **"→ RAVI"**; the notification *"Ravi only: pitch slot"* appeared **only on Ravi's phone** (`dumpsys notification` on Ari: absent) and the card showed *"✓ Ravi · 9:49 AM · 1/1 Delivered"*. |
+| **Scheduled broadcast → Cancel on all phones** | *"Dinner is at 8 PM"* with **In 10 minutes** → **SCHEDULED · Today at 9:59 AM · in 10 minutes**; both phones logged `delivered=0 scheduled=1` (alarm armed locally). **Cancel** on the website → **CANCELLED · Cancelled · was set for today at 9:59 AM**, both phones dropped the armed alarm on their next sync (alarm references 23→21 and 19→17; the row disappeared from Ravi's Plan). The Worker also refuses to cancel an item once any phone has a receipt (HTTP 409). |
+| **Website + second phone full feature check** | Lighthouse on the new fleet page: **Accessibility 1.0 · Best Practices 1.0 · SEO 1.0** (0 failures, zero console errors). Ravi's phone (fresh install, no on-device model) loaded the sample handbook and answered *"What is the submission deadline"* via the cloud model (764 ms, *"Answer by Llama 3.3 70B · Cloudflare Workers AI · citations verified"*), proving a brand-new phone is fully useful with just the APK. |
+| **Worker room API** | Scripted checks: two devices join → `room:{online:2,total:2}`; broadcast to all → both feeds carry the item; ack from A → dashboard `delivered=1/2` with receipt `Test Ari`; ack from B → `2/2`; targeted item → only B's feed; cancel allowed before delivery, refused (`409`) after; delete removes item + receipts; `forget` removes an offline device. Requests are serialized per Durable Object so concurrent joins/acks/broadcasts cannot lose updates. |
+
+Highlights from the previous v2.1 on-device verification run (same emulator, airplane mode):
+
+| Area | Verified behaviour on the emulator |
+| --- | --- |
+| **On-device Gemma 4 E2B download** | Settings → On-device brain lists **Gemma 4 E2B Instruct** (SELECTED, *2B effective params · Gemma 4 · Mixed 2/4/8-bit · LiteRT-LM · 2.5 GB · needs 6 GB+ RAM*) above **Qwen2.5 0.5B Instruct** (Lite). Tapped **Download 2.5 GB** → resumable download finished at exactly **2,481,831,936 bytes**. The retired 1.5B Qwen model file and its 1.5 GB XNNPACK cache are swept automatically on start. |
+| **On-device Gemma 4 E2B answers** (airplane mode, no cloud, no network) | Footer **"Answer by Gemma 4 E2B · on-device · citations verified"** on every grounded answer. *"What is the submission deadline"* → *"The submission portal closes on Sunday at 09:00 (9:00 AM) sharp [p.1]. Late submissions are not judged [p.1]."* (≈10 s after the model is loaded). *"What do I need to submit"* → all **five** required items with the page-4 descriptions and the Team-Lead rule `[p.3]` (≈14 s). *"How are projects judged"* → the full 100-point rubric: three judges, average score, tie-break rule and all four criteria with points `[p.4]` (≈23 s). *"What prizes can I win"* → overall winner, runner-up, five track winners, three special awards with INR amounts and payout rule `[p.6]` (≈13 s). *"What are the team rules"* → all eight rules `[p.2]` (≈13 s). *"What should I do in the last hour before the deadline"* → the 7-step pre-submission checklist `[p.7]` (≈10 s). *"Who won the football world cup"* → honest *"I couldn't find that in my copy of the handbook…"* with no LLM call. No repetition loops, no invented facts. |
+| **On-device checklist** | Plan → Re-scan handbook while offline → Gemma 4 E2B extracted **7 tasks** in the strict `Action \| When \| Detail` format ("Register your team · Friday at 19:30 · 2 to 4 members registered on the portal", "Select a primary track", "Submit the 100-word description", "Push the full source code with the four README sections", "Upload a demo video under 3 minutes", "Attach an APK or clear run instructions", "Grant judge access to your repository"), shown with `EXTRACTED BY BUDDY` pills and a 0/7 progress bar. |
+| **On-device call Q&A** | Home → **Call me now** → greeting caption → typed *"what is the submission deadline"* → Gemma answered *"The submission portal closes on Sunday at 09:00 (9:00 AM) sharp. Late submissions are not judged."* in the call captions (`BUDDY · ON-DEVICE`). |
+| **Control Room auto-connect (live Worker)** | The app ships pointed at `https://letscode-buddy.djalokyt27.workers.dev` (a real Cloudflare account, no expiry) and joins with its own device id; Settings → Control Room shows *"THIS PHONE IN THE ROOM — Ari · Mentor · HackNite 2026 · Auto-joined as D… · AUTO"* with *"Text: Llama 3.3 70B · Voice: Deepgram Aura · synced just now"*. |
+| **Cloud chat** | *"What is the submission deadline"* with cloud AI on → *"The submission portal closes on Sunday at 09:00 (9:00 AM) sharp [p.1]."*, footer **"Answer by Llama 3.3 70B · Cloudflare Workers AI · citations verified"** (logcat: `CLOUD answer model=@cf/meta/llama-3.3-70b-instruct-fp8-fast ms=589`). |
+| **Control Room website — live end-to-end in a real browser** | Opened `https://letscode-buddy.djalokyt27.workers.dev/` in Chromium (the site the Worker serves on your Cloudflare account): status pill *"Worker online · Llama 3.3 70B · Aura neural voice"*, zero console errors. Typed `cnu-z8y` → normalized to **CNUZ8Y** (a previously saved `CNU-Z8Y` also migrates on reload) → **Connect** → *"Connected to phone code CNUZ8Y"*. Clicked the **Demo video rules** template → **Send reminder now** → toast *"Reminder queued for CNUZ8Y"*, item appeared instantly; on the phone the `buddy_reminders` notification *"Demo video rules"* arrived within the 15 s poll (`dumpsys notification` verified), and the queue auto-refreshed to **DELIVERED · Delivered today at 8:42 AM**. |
+| **Scheduled Buddy call created from the website** | Switched to **☎ Buddy call**, titled *"Buddy · Expo floor call"*, picked **Pick date & time… → 8:45 AM** (button label *"Call my phone at the chosen time"*) → item showed **SCHEDULED · Today at 8:45 AM · in 1 minute**. The phone armed a local alarm; at **08:45:03** the full-screen overlay *"Call from your Control Room · Buddy · Expo floor call"* appeared, **Answer** played the neural greeting (`cloud neural voice played=true bytes=49841`), **End call** saved the transcript summary (*Duration 00:29*), and the website flipped to **DELIVERED · Delivered today at 8:45 AM** (ack from the alarm receiver). |
+| **Scheduled reminder → Cancel → Delete** | Sent *"Warm-up session"* with **In 10 minutes** → **SCHEDULED · Today at 8:56 AM · in 10 minutes** on the site and armed on the phone. **Cancel** on the website → **CANCELLED · Cancelled · was set for today at 8:56 AM**, the phone's next sync removed the armed row from Plan (confirmed absent), and **Delete** removed it from the queue. Cancelling an already-delivered item is refused by the Worker (`cancelled:false`, stays Delivered). |
+| **Website UX checks** | **Copy link** copies `…/?code=CNUZ8Y` (with a readable fallback toast when the browser blocks clipboard writes); **Change code** clears the paired code, local storage, queue and stops polling (stays *"Nothing here yet"* after 9 s); reload restores the saved code and inbox. Lighthouse on the live site: **Accessibility 1.0 · Best Practices 1.0 · SEO 1.0** (0 failures). |
+| **Reminder message from the website API** | `POST /api/reminders {kind:"message", title:"Pitch clinic starts soon", body:"Pitch clinic at the Demo Stage starts in 10 minutes…"}` → delivered to the phone within the 15 s poll as a notification on the `buddy_reminders` channel (title/body verified via `dumpsys notification`) and acked (`deliveredAt` set on the Worker). |
+| **Buddy call from the Control Room** | `POST /api/reminders {kind:"call", title:"Buddy · Demo Day reminder", body:"The expo floor opens at 5 PM in Hall B…"}` → full-screen incoming-call overlay appeared **6 s after the request** → **Answer** → greeting spoken with the neural voice (logcat: `cloud neural voice played=true bytes=63321`). Typed *"what is the submission deadline"* → cloud answer in 888 ms → second neural reply `bytes=25704` → **End call** → summary and Call history. |
+| **Worker health & endpoints** | `GET /api/health` → v2.0.0 with `llama-3.3-70b-instruct-fp8-fast` + Aura TTS and `features:{ai:true,durableInbox:true,assets:true}`; `POST /api/ai/answer` grounded answer in **875 ms**; `POST /api/tts` 30,250-byte MP3 in 512 ms; Control Room website served (45 KB, `Cache-Control: no-cache` via `_headers`). A concurrency test (6 parallel reminder adds + 3 parallel acks + cleanup) confirmed the serialized Durable Object inbox loses nothing. |
+| Build & stability | Room DB migrated 1→2 with all data intact (profile "Ari", Mentor, HackNite 2026, handbook 49 chunks, Gemma 4 E2B model kept); **no `FATAL EXCEPTION`** across the sessions on either emulator; v2.2.0 installed over v2.1.0 (Ari) and fresh-installed (Ravi), both auto-rejoined after reinstall. |
+
+**Not covered by the AOSP emulator image:** there is no Google TTS engine and no speech-recognition
+service installed, and the emulator runs without host audio, so nothing was *heard*. What was verified
+is the real audio pipeline: the Worker's Aura MP3 bytes were downloaded and **decoded/played to
+completion by Android `MediaPlayer`** (call greeting + Q&A reply), and the call state machine waits for
+playback to finish before moving on. Offline TTS falls back silently with paced captions; missing STT
+switches the call to typed questions. A phone with Google Speech/TTS services exercises the audible
+local paths.
+
+---
+
+## Feature tour
+
+| Area | What it does |
+| --- | --- |
+| **Onboarding** | 3-step setup: welcome, name / role / event name, kickoff + deadline pickers, wake-at-kickoff toggle. Defaults = the upcoming Friday 18:00 kickoff and that Sunday 09:00 deadline. Nothing to configure for the Control Room — the app is already connected. |
+| **Home** | Time-of-day greeting, live D/H/M/S countdown to kickoff (then to the submission deadline, then a "wrapped" state) with an event progress bar, quick actions (*Ask Buddy*, *Call me now*, *Ring in 10s*), **"Control Room auto-connected"** card (organizers can send reminders & calls from the website · cloud model + neural voice · offline fallback), "Up next" scheduled calls, action-plan preview, active handbook card. |
+| **Chat** | Grounded RAG chat over the active document. Streamed cloud answers (~0.7 s) with automatic on-device fallback, streamed on-device Gemma answers, stop button (keeps partial answer), suggestion chips, numbered/bulleted markdown rendering, `p.N` citation pills, per-document history in Room, per-answer **engine footer** (*"Answer by Llama 3.3 70B · Cloudflare Workers AI · citations verified"* or *"Answer by Gemma 4 E2B · on-device · citations verified"*), repetition guard on streamed tokens, new-chat. Grounded, citation-verified answers; honest "couldn't find" instead of guessing. |
+| **Library** | Import PDF (selectable text) or TXT/MD via the system file picker, paste raw text, or load the bundled *HackNite 2026 Handbook*. Documents are paginated → paragraph-focused chunks → indexed into SQLite. Set active, delete (cascades chunks + chats). |
+| **Plan** | AI action-plan extraction (cloud when connected, on-device Gemma otherwise), manual to-dos, progress bar, **scheduled calls on hackathon days**: kickoff, a **Day N morning brief** for every event day at the daily-brief time, deadline −2 h / −30 min, plus the opt-in repeating daily brief — each with a switch; custom call scheduler (title, note, Material 3 date + time pickers); daily brief time picker; "Ring in 10s" test; "Preview call"; **reliability check** (notifications, full-screen intent, exact alarms, microphone — live status + one-tap fix); cloud-sourced rows (`CLOUD_CALL` / `CLOUD_MESSAGE`) with Delete (also cancels the item on the Worker); call history with transcripts. |
+| **Incoming call UI** | Full-screen Compose overlay that mimics a real phone call: dark ink backdrop, animated ringing orb with sonar rings, caller title/subtitle, pulsing Answer / Decline buttons. Delivered through a high-priority `CATEGORY_CALL` notification with `fullScreenIntent`, ringtone channel, vibration and Answer / Decline notification actions when the app is in the background. Cloud calls show *"Call from your Control Room"* and the sender's title/body. |
+| **Active call** | Live timer, orb modes (connecting → thinking → speaking → listening), captions (turns + streaming draft + STT partials), waveform bars, controls for Mute / Speaker / Type / End, in-call microphone prompt, typed-question fallback with auto-hiding keyboard, auto-end for test calls, end-of-call transcript summary saved to history. Greeting and answers use the **neural cloud voice** when connected, else device TTS / paced captions. Cloud calls use the sender's message as Buddy's briefing (skipping a handbook lookup) and accept follow-up questions. Header pill reads *BUDDY · CLOUD + ON-DEVICE* when a Control Room is configured, else *BUDDY · ON-DEVICE*. |
+| **Scheduling** | `AlarmManager` exact alarms (`setExactAndAllowWhileIdle` when `canScheduleExactAlarms()`, graceful `setAndAllowWhileIdle` fallback + `SecurityException` fallback). Repeating daily calls advance themselves; one-shots disable after firing; test calls delete themselves; Boot / app-update / time-change receiver re-arms everything; expired one-shot rows are dropped instead of ringing late. Moving kickoff/deadline in Settings re-plans the hackathon-day briefs while preserving your on/off choices. |
+| **Control Room (Settings)** | **Auto-join identity block** ("THIS PHONE IN THE ROOM" — *Ari · Mentor · HackNite 2026*, *Auto-joined as D…*, AUTO pill — nothing to pair or type), Worker URL field pre-filled with the bundled hackathon Worker (blank snaps back; change only for your own deployment), **Cloud AI brain**, **Natural neural voice** and **Stay reachable when closed** switches (background link: foreground service + WebSocket push, on by default), **Save & connect** / **Sync now**, **Website** (opens the fleet dashboard), **Test connection**, live status line (*"Connected · 2 of 2 phones online"*) + model names + last-sync time. |
+| **On-device brain (Settings)** | Two model rows — **Gemma 4 E2B Instruct** (smart default, Gemma-class, LiteRT-LM, 2.5 GB, 6 GB+ RAM) and **Qwen2.5 0.5B Instruct** (Lite, MediaPipe, 521 MB, 3 GB+) — with live state (SELECTED / ACTIVE / INSTALLED / Downloading % / Paused-Error), resumable download with free-space check and Pause, switch active model, Delete to free space. Only the active model is loaded; switching releases the previous runtime. |
+| **Settings (rest)** | Profile (name, role, event, start/deadline, wake-at-kickoff) with reschedule on save, speech-rate slider + **Hear a sample** (uses the neural voice when connected), haptics toggle (controls ring vibration), theme (System / Dark / Light), wallpaper dynamic color on Android 12+, about, replay setup. |
+
+### Design
+
+An original "midnight ink + acid lime + soft violet" identity built from scratch:
+
+- Dark ink canvas `#08090C` with blurred brand glows and a faint dot grid; rounded surface cards with hairline borders. Light theme uses warm paper `#F4F3EC` with deep-green accents; dynamic-color variants on Android 12+.
+- Typography: **Space Grotesk** (display/UI labels), **JetBrains Mono** (overlines, timers, citations, captions, device ids), system sans for body.
+- The **`</>` orb** is the brand mark and emotional centre of every call state — drawn on a Compose `Canvas` with sweep-gradient arcs, sonar rings and a breathing core.
+- Custom adaptive launcher icon (vector foreground/monochrome) and a monochrome notification icon.
+- The call surface always stays dark like a real dialer, and system bars/icons switch appropriately.
+
+---
+
+## How it works
+
+```
+                                ┌─────────────────────── your Cloudflare Worker ───────────────────────┐
+ Control Room website ──POST──► │ ControlRoom DO: phone roster · broadcasts · receipts (serialized)     │
+ (reminders + calls)            │ Workers AI: Llama 3.3 70B (→ Mistral / Llama 4 Scout / Gemma SEA-LION)│
+                                │ Deepgram Aura-1 neural TTS (→ MeloTTS)                                │
+                                └───────────────▲───────────────────────────┬──────────────────────────┘
+                                  poll 15 s /   │ /api/ai/answer            │ /api/tts (MP3)
+                                  WorkManager   │ /api/reminders /api/ack   ▼
+ PDF / TXT ──► DocumentImporter ──► Chunker (pseudo-pages → paragraph chunks ≤420 chars) ──► Room
+ question / voice / call ──► Retriever.rank (stemmed tf-idf + domain expansions + lead bonus + bigrams)
+                                     │ section continuation (numbered lists / rubrics)
+                                     ▼
+                       Cloud AI on? ──yes──► POST Worker /api/ai/answer (top-5 excerpts, 3400 chars)
+                            │ no / unreachable         │ stream text ─► finalizeAnswer
+                            ▼                          ▼
+              LlmEngine ── .litertlm ─► LiteRT-LM Engine + Conversation (Gemma 4 E2B, CPU + XNNPACK)
+                        └─ .task     ─► MediaPipe LlmInferenceSession (Qwen2.5 0.5B Lite, CPU)
+                            │ stream deltas ─► TextGuard loop guard ─► finalizeAnswer
+                            ▼
+             clean ─► verify/remap citations ─► grounding check ─► citations + engine label
+```
+
+### Hybrid AI
+
+- **`BuddyEngine.ask`** first runs retrieval (pure on-device). Zero matching terms → honest *"I couldn't
+  find it in my copy of the handbook…"* immediately, no LLM call.
+- If `RuntimePrefs.cloudAiEnabled()` and a Worker URL is saved, it sends the grounded prompt to
+  `POST /api/ai/answer` (`topK 5`, 3400 chars of excerpts). On success the answer is streamed into the
+  chat and labelled `"<pretty model> · Cloudflare Workers AI"`.
+- On any cloud failure (offline, Worker down, timeout, bad URL) it logs `CLOUD ask failed: …` and falls
+  through to the **on-device model** if one is installed; if none is installed it surfaces a clear
+  message telling you to check the connection or download a model.
+- Local answers use `topK 4`, 2600 chars of excerpts, section continuation up to 7 following chunks, and
+  are labelled `"Gemma 4 E2B · on-device"` (or `"Qwen2.5 0.5B · on-device"`).
+- Briefings, the call greeting and checklist extraction follow the same cloud-first / local-fallback rule.
+- **`TextGuard`** watches streamed text for repetition loops (repeated sentences/lines, repeated
+  phrases, long repeated blocks) and trims trailing duplicates in the UI; inside `LlmEngine` a detected
+  loop cancels generation (`cancelGenerateResponseAsync()` / `cancelProcess()`) so a small model can
+  never ramble in circles.
+
+### On-device models
+
+| Id | Model | Runtime / file | Size | Min RAM | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `gemma4e2b` (default) | [`litert-community/gemma-4-E2B-it-litert-lm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) (base: `google/gemma-4-E2B-it`, Apache 2.0) | **LiteRT-LM** `gemma-4-E2B-it.litertlm` | 2,481,831,936 bytes (2.5 GB) | 6 GB+ | 2B effective params, mixed 2/4/8-bit Gemma-4 mobile quantization, native system prompt, thinking disabled for fast grounded answers, 3072-token window, CPU + XNNPACK |
+| `qwen0.5b` | [`litert-community/Qwen2.5-0.5B-Instruct`](https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct) (Apache 2.0) | **MediaPipe** `Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task` | 546,660,344 bytes (521 MB) | 3 GB+ | INT8 `.task`, 1280-token KV window — the small Lite fallback |
+
+- Downloaded on demand into `filesDir/models/<fileName>`, resumable with HTTP `Range` (`.part` file),
+  free-space check, Pause, Delete. The active model is loaded lazily the first time it is needed.
+- **LiteRT-LM runtime** (`com.google.ai.edge.litertlm:litertlm-android:0.20.1`, Kotlin API): a single
+  `Engine` per loaded model with `EngineConfig(modelPath, backend = Backend.CPU(threadCount 2–4),
+  maxNumTokens = 3072, cacheDir = cacheDir/litertlm-gemma-4-e2b-it)`. Every request runs in a fresh
+  `Conversation` with a native **system instruction** (concise, cite `[p.N]`, copy dates/times
+  verbatim, answer only from excerpts), `SamplerConfig(topK 30, topP 0.90, temperature 0.55, seed 42)`,
+  `maxOutputToken 420`, `ThinkingConfig(enableThinking = false)`. Streaming uses `sendMessageAsync`
+  (`MessageCallback`); a detected repetition loop calls `cancelProcess()` and keeps the clean prefix;
+  conversations are closed off the JNI callback thread. Loading the first time compiles an XNNPACK cache
+  (~790 MB under `cacheDir`) so later loads are faster.
+- **MediaPipe runtime** (`com.google.mediapipe:tasks-genai:0.10.35`) stays for the `.task` Lite model:
+  fresh `LlmInferenceSession` per request, temperature 0.55, topK 30, topP 0.90, seed 42; the `.task`
+  bundle embeds the Qwen ChatML template so a plain user prompt is passed.
+- **Only one model in memory:** `LlmEngine` closes the other runtime when the active model changes.
+  Retired model ids (like the old `qwen1.5b`) fall back to Gemma 4 E2B; `ModelManager` deletes retired
+  model files and their XNNPACK caches on start so storage is returned.
+- **Why not Gemma on MediaPipe?** Gemma `.task` bundles on Hugging Face are license-gated (HTTP 401),
+  while the LiteRT-LM `.litertlm` Gemma 4 E2B release is ungated, newer and stronger. (The cloud brain
+  additionally offers a Gemma-family Workers AI fallback: `@cf/aisingapore/gemma-sea-lion-v4-27b-it`.)
+
+### Retrieval, grounding and citations
+
+- **Chunking**: plain-text pages are grouped into ~2200-char pseudo-pages (PDF pages keep their real page
+  numbers). Each page becomes focused chunks: a paragraph is one chunk, a short numbered/ALL-CAPS heading
+  is glued to the paragraph after it, and only oversized paragraphs are split (at sentence boundaries);
+  no chunk exceeds 420 chars.
+- **Retrieval**: `Retriever.rank` tokenizes with a consistent light stemmer (`closes/closed/close → clos`),
+  scores tf-idf with lower-weighted domain expansions (deadline → closes/locks/due; submit →
+  submission/upload/portal; judged → rubric/scores/points; prizes → awards/winners/INR; rules →
+  allowed/disqualification/eligible; team → members/roster), adds a topic-sentence/heading bonus and
+  bigram matches, and returns the best chunks within the char budget.
+- **Section continuation**: when a top-ranked chunk opens a numbered section or ends with `:`, Buddy
+  pulls in the following chunks in reading order so the model sees the actual list items/rubric.
+- **Citation verification & grounding** (`BuddyEngine.finalizeAnswer`): output is cleaned (stop markers,
+  literal `\n`, stray `[20]` artifacts, `[Label]` unwrapping) and repetition-trimmed; cited pages that
+  were not supplied are remapped to the best-overlapping excerpt; a citation is added if none was given.
+  Uncited answers need ≥ 55 % of their content words grounded in the excerpts on-device (cloud answers
+  need a retrieval hit), otherwise the honest "couldn't find" fallback is returned.
+
+### Cloudflare Worker — "Buddy Control Room"
+
+`../letscode-worker` is a single Cloudflare Worker (`src/index.js`) that serves the static dashboard
+(`public/index.html`) and the API. It is **deployed on the account signed in to Wrangler on this machine
+at `https://letscode-buddy.djalokyt27.workers.dev`** (permanent, not a temporary preview). Bindings in
+`wrangler.jsonc`:
+
+| Binding | Type | Purpose |
+| --- | --- | --- |
+| `AI` | Workers AI | LLM answers + TTS |
+| `ROOM` | Durable Object `ControlRoom` (SQLite, migration `v2`) | **The shared fleet room** (one instance, `main`): phone roster (`devices` with name/role/event/app version/last seen), broadcast queue (`items`, 3-day TTL, max 80) and per-phone delivery receipts (`rcpt:<itemId>`). Requests are serialized so concurrent joins/acks/broadcasts can never overwrite each other. |
+| `INBOX` | Durable Object `CodeInbox` (SQLite, migration `v1`) | Legacy per-code inbox, kept for older app builds. |
+| `ASSETS` | Static assets (`./public`, `run_worker_first: ["/api/*"]`) | The Control Room website |
+| `AI_TEXT_MODEL` | var | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| `AI_TEXT_FALLBACK` | var | first fallback `@cf/mistralai/mistral-small-3.1-24b-instruct` (built-in chain also tries Llama 4 Scout 17B, Gemma-family SEA-LION 27B, `gemma-3-12b-it` if the account allows it) |
+| `TTS_MODEL`, `TTS_VOICE` | vars | `@cf/deepgram/aura-1`, `asteria` |
+
+API:
+
+| Method & path | Body / query | Result |
+| --- | --- | --- |
+| `GET /api/health` | — | `{ok, service: "letscode-buddy-control-room", version: "2.3.0", models:{…}, features:{ai, durableInbox, room, assets}}` |
+| `GET /api/room/ws?deviceId=…&name=…` | WebSocket upgrade (query carries the phone's profile) | **Live push channel** for phones holding a socket (background service): the DO sends `{type:"hello", room}`, then `{type:"item", item}` the instant a matching broadcast is created and `{type:"cancel", id}` when a scheduled one is cancelled. Hibernatable WebSockets (`ctx.acceptWebSocket`); replies `{type:"pong"}` to `{"type":"ping"}` |
+| `POST /api/room/join` | `{deviceId, name, role, event, appVersion, platform}` | **Phone poll + heartbeat:** registers/updates the phone, returns everything addressed to it (`items` for all phones + items targeted at this `deviceId`, each with this phone's `deliveredAt`) and `room:{online, total}` |
+| `POST /api/room/ack` | `{deviceId, id}` | delivery receipt for one phone → `{ok, deliveredAt}` |
+| `GET /api/room` | — | **Dashboard snapshot:** `{devices:[…online,live,lastSeen…], items:[… receipts, deliveredCount, targetCount, targetIds], stats:{online,total}, time}` — a phone is *online* if it holds a live socket **or** heartbeated in the last 50 s |
+| `POST /api/room/broadcast` | `{kind:"message"\|"call", title, body, at?, to?:"all"\|deviceId}` | creates a broadcast (or single-phone item) |
+| `POST /api/room/cancel` · `/delete` | `{id}` | cancels only while no phone has a receipt (else `409`) / removes item + receipts |
+| `POST /api/room/forget` | `{deviceId}` | removes an (offline) phone from the roster |
+| `POST /api/ai/answer` | `{code, system?, prompt, maxTokens?, temperature?}` | `{ok, text, model, ms}` — tries the primary model, then the fallback chain (`code` = the phone's device id, used only for validation) |
+| `POST /api/tts` | `{code, text, voice?}` | raw `audio/mpeg` bytes (`x-tts-model` header), Aura → MeloTTS fallback |
+| `GET /api/ai/probe?models=…` | — | diagnostic: which models the account can call |
+| Legacy (`/api/inbox?code=`, `/api/reminders`, `/api/reminders/cancel\|delete`, `/api/ack` with `code`) | — | old per-code inbox, still supported for older builds |
+
+The **website** (`public/index.html`) is a polished dark ink/lime/violet **fleet dashboard** — nothing
+to pair, it opens straight into the room: status pill (*"Worker online · Llama 3.3 70B · Aura neural
+voice"*), **Phones in the room** card (online/joined pills, each phone's name · role, event · app
+version · *online now* / *last seen 3m ago*, and a **Send only to this phone** button; offline phones
+get **Remove**), **Broadcast** composer (target chips *All connected phones (N)* + one chip per phone;
+*Reminder message* / *Buddy call*; title/message; quick templates; Now / 10 min / 1 h / Pick date &
+time; the send button names the action, e.g. *"Call all phones now"* or *"Send Ravi a reminder now"*),
+and the **Broadcasts & receipts** queue (target badge *→ ALL PHONES* / *→ RAVI*, state badge
+Scheduled / Queued / Delivered / Partial x/y / Cancelled, a receipt chip per phone with time,
+*"Delivered to all 2 phones · last at 9:44 AM"*, Cancel only before the first receipt, Delete,
+auto-refresh every 5 s and right after actions). `public/_headers` sets `Cache-Control: no-cache`,
+`X-Content-Type-Options: nosniff` and `Referrer-Policy`. Lighthouse on the live page:
+**Accessibility 1.0, Best Practices 1.0, SEO 1.0**.
+
+#### Deploying / changing the Worker
+
+The Worker is already live on your Cloudflare account with Wrangler logged in on this machine:
+
+```powershell
+cd D:\games\hackthonapps\letscode-worker
+npx wrangler deploy          # redeploys https://letscode-buddy.djalokyt27.workers.dev
+npx wrangler login           # only if the Wrangler session has expired
+npx wrangler deploy --temporary   # alternative: 60-minute preview account + claim URL, no login
+```
+
+To change models, edit `AI_TEXT_MODEL` / `TTS_MODEL` in `wrangler.jsonc` and redeploy; check what your
+account can call with `https://letscode-buddy.djalokyt27.workers.dev/api/ai/probe`. The app's built-in
+Worker URL comes from `buildConfigField DEFAULT_WORKER_URL` in `app/build.gradle.kts`; to point a custom
+build at another deployment, change that value (or paste the URL in **Settings → Control Room → Worker
+URL** → **Save & connect**). Every phone connects with the same room — there is nothing to type on the
+website.
+
+### Auto-connect, broadcasts, calls and receipts
+
+- **Identity:** on first launch the app generates a stable device id (`D` + 12 letters/digits) and
+  stores it with the settings (`AppSettings.deviceId`, mirrored in `RuntimePrefs`). Installs upgraded
+  from the old pairing-code builds drop their old cloud rows, mint a device id, and switch a blank
+  Worker URL to the built-in Worker (`BuildConfig.DEFAULT_WORKER_URL`).
+- **`CloudSync.syncNow()`** = one `POST /api/room/join` round-trip carrying this phone's device id,
+  name, role, event, app version and platform. That registers/heartbeats the phone (online = seen in
+  the last 50 s) and returns every item addressed to it — broadcasts (`to: "all"`) plus items targeted
+  at this phone — with this phone's delivery receipt already merged in (`deliveredAt`). Each item is
+  recorded in Room's `cloud_events` table (`pending / scheduled / delivered / cancelled`) so the same
+  item is never delivered twice, even if the server forgot or the phone re-syncs.
+- A due `message` → notification on channel `buddy_reminders` (title + body) + `POST /api/room/ack`.
+- A due `call` → `CallCoordinator.ring(CallReason.CLOUD_CALL)` full-screen incoming call when the app is
+  in the foreground, or a high-priority incoming-call notification with full-screen intent otherwise.
+  The message becomes Buddy's spoken briefing; follow-up questions are answered from the handbook.
+- Future items are armed with `AlarmManager` (`ScheduledCallEntity.key = "cloud_<id>"`); when the alarm
+  fires (`CallAlarmReceiver`) the row is removed and the receipt is posted. A cancelled item makes the
+  next sync remove the armed alarm. Deleting a cloud row in Plan only removes it from *this* phone
+  (broadcasts stay for everyone else); the Worker refuses to cancel an item once any phone has a
+  receipt.
+- **Background link (closed app):** `CloudLinkService` — a `specialUse` foreground service with a
+  silent, ongoing *"Let's Code is connected"* notification (channel `buddy_link`, low importance) —
+  holds a WebSocket to `/api/room/ws` (OkHttp, 15 s ping frames). On `{type:"item"}` it calls
+  `CloudSync.handleStreamedItem(item)` (same mutex-guarded, idempotent `processItem` pipeline: Room
+  `cloud_events` `pending → delivered`, receipt ack; a due call goes through `CallNotifier.showIncoming`
+  with a full-screen intent, which wakes the screen and shows the incoming-call overlay over the lock
+  screen); on `{type:"cancel"}` it calls `handleCancel(id)` to disarm the local alarm. While connected
+  it reconciles over HTTP every 60 s; if the socket drops it reconnects with backoff and reconciles
+  first. `START_STICKY`, nothing in `onTaskRemoved` → survives swiping the app from Recents; started
+  when the app opens and from `BootReceiver` after reboot/app update; stopped/started by the
+  **Stay reachable when closed** switch. The Worker treats a phone with an open socket as *online*.
+- Polling: every 15 s while the app is resumed, plus a 15-minute periodic `CloudSyncWorker`
+  (WorkManager, unique name `buddy-cloud-sync`) enqueued at app start as a last-resort fallback.
+  Manual **Sync now** is in Settings.
+
+### Voice
+
+- **Cloud neural voice** (`CloudVoicePlayer`): when `cloudVoice` is on, a Worker is configured and the
+  device is online, `CallViewModel.speakSuspending` posts the line to `/api/tts`, receives MP3 bytes and
+  plays them with `MediaPlayer` on `USAGE_VOICE_COMMUNICATION`, waiting (with a timeout) for completion
+  before moving to the next call phase. `TtsSpeaker` is only used if the cloud voice fails or is off.
+- **Device voice** (`TtsSpeaker`): Android `TextToSpeech`, US English with locale fallback,
+  voice-communication audio attributes, 2-second init timeout → **paced silent fallback**
+  (`estimateSpeechMs`, ~2.7 words/s) so a missing TTS engine can never hang a call.
+- **Listening**: `SpeechRecognizerManager` (partial results, offline preference); missing service or
+  repeated errors switch the call to typed questions automatically.
+- **Call state machine** (`CallViewModel`): `INCOMING → CONNECTING → SPEAKING (greeting) → THINKING
+  (briefing) → SPEAKING → LISTENING ⇄ THINKING → … → ENDED`. `RingtonePlayer` loops the default ringtone
+  with vibration while ringing (honouring the haptics setting). Audio routes to speakerphone via
+  `MODE_IN_COMMUNICATION` + `setCommunicationDevice` and is restored on hang-up.
+
+### Persistence & runtime config
+
+- **Room 2.8** (version 2, migration `1→2` adds `messages.engine` and the `cloud_events` table):
+  documents, chunks, messages, tasks, scheduled calls, cloud events, call logs.
+- **DataStore Preferences**: one JSON-encoded `AppSettings` blob — `modelId` (default `gemma4e2b`),
+  `workerUrl`, `pairCode` (auto-generated 6-char code from an unambiguous alphabet), `cloudAi`,
+  `cloudVoice`.
+- **`RuntimePrefs`** (SharedPreferences `buddy_runtime`): synchronous mirror of those fields so the
+  call/alarm receivers can check cloud voice/AI and the Worker config without suspending.
+
+### Project layout
+
+```
+LetsCode/app/src/main/java/com/letscode/buddy/
+├─ MainActivity.kt, LetsCodeApp.kt (WorkManager enqueue), ServiceLocator.kt (engine/cloud/voice singletons)
+├─ ai/        LlmEngine (LiteRT-LM + MediaPipe backends, streaming, loop cancel), ModelManager (BuddyModels,
+│             multi-model download, retired-model sweep), BuddyEngine (hybrid cloud/local RAG, citations,
+│             grounding, checklist), TextGuard, TextPipeline (Chunker, Retriever), Prompting
+├─ net/       CloudClient (health, inbox, ack, cancel, aiAnswer, tts, prettyModelName)
+├─ calls/     CallScheduler, CallAlarmReceiver (incl. cloud rows), CallActionReceiver, BootReceiver,
+│             CallNotifier (call + reminder channels), CallCoordinator, CloudSync, CloudSyncWorker, AppVisibility
+├─ core/      Models (CallReason incl. CLOUD_CALL/CLOUD_MESSAGE), RuntimePrefs (ModelIds: GEMMA_4_E2B, QWEN_0_5B),
+│             TimeFmt/Countdown, ScheduleCalc, PermissionChecks
+├─ data/      SettingsStore, db/ (AppDatabase v2 + MIGRATION_1_2, Entities, Daos)
+├─ docs/      DocumentImporter (PDFBox-Android / TXT / paste / sample asset)
+├─ voice/     CloudVoicePlayer (MediaPlayer), TtsSpeaker (init timeout + paced fallback),
+│             SpeechRecognizerManager, RingtonePlayer
+└─ ui/        AppRoot + ViewModels (AppViewModel incl. hackathon-day briefs, cloud config/sync; CallViewModel;
+              ChatViewModel), theme/, components/ (BuddyOrb, BuddyKit, BuddyMarkdown, DateTimeField),
+              onboarding/, screens/ (Home, Chat, Docs, Plan, Settings), call/CallScreen
+app/src/main/assets/sample_handbook.txt       Evergreen fictional "HackNite 2026" handbook (weekday times, no fixed dates)
+app/src/test/java/com/letscode/buddy/         36 tests (below)
+../letscode-worker/                           Cloudflare Worker (src/index.js), Control Room site (public/index.html), wrangler.jsonc
+../screenshots/                               emulator screenshots incl. the v2.1 Gemma verification run
+```
+
+---
+
+## Building
+
+Toolchain used for the verified build (all local, under `../tools/`):
+
+- JDK 21 (`tools/jdk/jdk-21.0.13.1+2`)
+- Android SDK with platform `android-36`, build-tools `36.0.0`, platform-tools (`tools/android-sdk`); `local.properties` → `sdk.dir`
+- Gradle 8.14.3 (`tools/gradle/gradle-8.14.3`) + generated Gradle wrapper — AGP 8.13.2, **Kotlin 2.3.21**
+  (Compose + serialization plugins at the same version), **KSP 2.3.16**, Compose BOM 2025.12.01, Room 2.8.4,
+  DataStore 1.1.7, `tasks-genai 0.10.35` (MediaPipe), **`litertlm-android 0.20.1`** (LiteRT-LM; needs
+  Kotlin 2.3+ metadata, hence the Kotlin 2.3.21 toolchain), **okhttp 4.12.0** (live WebSocket link),
+  pdfbox-android 2.0.27.0, work-runtime-ktx 2.10.1
+- Worker: Node 26 + Wrangler 4.x (`letscode-worker/package.json`; `npm install` first if `node_modules` is missing)
+- App version 2.3.0 (versionCode 5); the APK is ~194 MB because it ships the native runtimes for both
+  LiteRT-LM and MediaPipe (arm64-v8a + x86_64).
+
+From PowerShell:
+
+```powershell
+$env:JAVA_HOME = "D:\games\hackthonapps\tools\jdk\jdk-21.0.13.1+2"
+$env:ANDROID_HOME = "D:\games\hackthonapps\tools\android-sdk"
+& "D:\games\hackthonapps\tools\gradle\gradle-8.14.3\bin\gradle.bat" -p D:\games\hackthonapps\LetsCode assembleDebug
+```
+
+Unit tests (first run downloads Robolectric's Android runtime jars — internet needed once):
+
+```powershell
+& "D:\games\hackthonapps\tools\gradle\gradle-8.14.3\bin\gradle.bat" -p D:\games\hackthonapps\LetsCode testDebugUnitTest
+```
+
+Lint: `… lintDebug` (0 errors; warnings are dependency-update notices and a few deprecation/inlined-API notices).
+
+Output APK: `app/build/outputs/apk/debug/app-debug.apk` (also copied to `../LetsCode-debug.apk`).
+
+Running on a device or emulator:
+
+```powershell
+adb install -r D:\games\hackthonapps\LetsCode-debug.apk
+adb shell am start -n com.letscode.buddy/.MainActivity
+```
+
+> The first launch needs internet for the model download you choose (2.5 GB for Gemma 4 E2B, 521 MB
+> for the Lite model) and, if you use the cloud features, to reach your Worker. After that, airplane
+> mode is fine (on-device mode). On this machine the emulator SDK lives at `C:\Tools\android-sdk`; the
+> verification AVD `oc-test35` (API 35) runs with `-memory 8192` for Gemma 4 E2B.
+
+Deploying the Worker:
+
+```powershell
+cd D:\games\hackthonapps\letscode-worker
+npm install
+npx wrangler deploy          # uses the signed-in account → https://letscode-buddy.djalokyt27.workers.dev
+```
+
+---
+
+## Demo script
+
+1. **Phones** → install the APK on one or more phones and finish onboarding (name, role, event; defaults =
+   kickoff Friday 18:00, deadline Sunday 09:00; allow notifications). **That's the whole setup** — each
+   phone joins the Control Room on its own and shows up on the website within seconds, with no code to
+   type or paste.
+2. **Website** → open `https://letscode-buddy.djalokyt27.workers.dev` → *Phones in the room* lists every
+   connected phone (online/last seen) → keep **All connected phones (N)** selected → send a **Reminder
+   message** (e.g. the *Lunch is served* style template) → every phone posts the notification within
+   ~15 s and the card fills with *"✓ Ari · 9:44 AM · ✓ Ravi · 9:44 AM"*. Switch to **☎ Buddy call** → **Call
+   all phones now** → all phones ring full-screen at once; answer on each → neural voice → ask a
+   follow-up → **End**. Or pick one phone chip / *Send only to this phone* to message a single phone.
+   Try **In 10 minutes** → *Scheduled*, then **Cancel** before any phone receives it.
+3. **Home** → **Load sample**. Optionally **On-device brain → Download 2.5 GB** for Gemma 4 E2B offline
+   (the Lite 0.5B model is there for small phones).
+4. **Chat** → ask *"What is the submission deadline?"*, *"What do I need to submit?"*, *"How are projects
+   judged?"*, *"What prizes can I win?"*, *"What are the team rules?"* → streamed answers with page
+   citations and the engine footer. Ask *"Who won the football world cup?"* → honest "couldn't find"
+   without an LLM call. Turn on airplane mode and ask again → **Gemma 4 E2B on-device** takes over.
+5. **Plan** → **Generate my checklist** (or Re-scan) → tasks extracted by the model; check the Reliability
+   card; see the hackathon-day **Day 2 / Day 3 morning brief** calls; schedule a custom call; **Ring in
+   10s** → lock the phone → Buddy rings. Answer → greeting → voice or typed Q&A → **End** → Call history.
+6. **Settings** → *Control Room* shows this phone auto-joined in the room (name · role · device id),
+   **Sync now**, **Website**, the Cloud AI / neural voice switches; switch on-device model / download /
+   pause / delete, speech rate + **Hear a sample**, theme, profile save + reschedule.
+
+---
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Model downloads, your Control Room Worker (cloud AI, neural voice, reminders/calls inbox). |
+| `POST_NOTIFICATIONS` | Incoming-call notification and reminder messages (requested after onboarding; status shown in Plan). |
+| `USE_FULL_SCREEN_INTENT` | Incoming-call screen over the lock screen (Android 14+ user toggle; status shown in Plan). |
+| `SCHEDULE_EXACT_ALARM` | Ring exactly at kickoff/deadline/hackathon-day calls (`canScheduleExactAlarms` checked; on Android 14+ user grants via the Alarms & reminders page linked from Plan; inexact fallback otherwise). |
+| `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Hands-free voice Q&A, in-call audio routing (typed input fallback always available). |
+| `VIBRATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | Ringing vibration, screen wake, re-arming alarms after reboot/update/time change. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | `CloudLinkService` — the quiet always-on background link ("Stay reachable when closed") that receives pushed reminders/calls while the app is closed. Shows a low-priority ongoing notification; can be switched off in Settings → Control Room. |
+
+---
+
+## Tests & verification status
+
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **36/36 passing** · `lintDebug` ✅ 0 errors · installed & exercised on the Android 15 emulator ✅ (table at the top) · Worker live on Cloudflare and exercised via the app ✅.
+
+| Suite | Tests | What it proves |
+| --- | --- | --- |
+| `TextPipelineTest` (pure JVM) | 9 | Paragraph pagination keeps order; oversized paragraphs split at sentence boundaries; paragraphs stay separate and headings glue to their body; chunk bounds/ordering/page numbers; retrieval ranks the direct-answer chunk first and respects the context char budget; stopword/empty queries. |
+| `PromptingTest` (pure JVM) | 8 | Plain user prompts keep instruction → excerpts → history → question order and never contain ChatML role tokens; stop-marker cleanup incl. literal `\n`; citations in `[p.N]` / `(p.N)` / `page N`; speech stripping; strict pipe-task parser; loose numbered-list parser with heading/detail splitting and day/time detection. |
+| `ScheduleCalcTest` (pure JVM) | 7 | Next daily occurrence (later today, exact-minute rollover, midnight, clamping) and advancing repeating calls after they fire / after missed time. |
+| `TextGuardTest` (pure JVM) | 7 | Normal cited answers are untouched; repeated sentences / lines / phrases / long blocks are detected and trimmed; cloud + TTS model ids get friendly names; Worker URL normalisation and device-id / code normalisation (` cnu-z8y ` → `CNUZ8Y`). |
+| `ModelCatalogTest` (pure JVM) | 3 | Default on-device model is **Gemma 4 E2B Instruct** on **LiteRT-LM** (`gemma4e2b`, `.litertlm`, exact 2,481,831,936 bytes, 2.5 GB); the retired `qwen1.5b` id falls back to it; the Lite model stays on MediaPipe (`.task`, `qwen0.5b`) and the catalog is exactly those two options. |
+| `AppIntegrationTest` (Robolectric, Android 15 SDK 35 sandbox) | 1 | End-to-end with real Android APIs: **auto-connect defaults** (Worker URL = `BuildConfig.DEFAULT_WORKER_URL` = `https://letscode-buddy.djalokyt27.workers.dev`, a `D…` device id is minted on first launch); onboarding → 4 built-in calls + a `Day N morning brief` for each hackathon day inserted and armed in `AlarmManager`; moving the deadline re-plans the hackathon-day briefs while preserving a disabled kickoff call; sample handbook import (49 chunks); a real PDF parsed page-by-page; pasted-text import; delete cascades; RAG `ask` against a fake streaming LLM asserts plain prompt without ChatML, correct excerpt ranked first, citations `[p.1]`, invented `[p.99]` remapped, missing citation auto-added, stray `[20]` removed, ungrounded answers rejected as not-found, section lead-in pulls in the list items, `answer.engine` label; briefing; checklist; tasks; custom + test call rows; daily brief toggle/time; profile reschedule; DataStore round-trip; call notification shape. |
+| `UiSmokeTest` (Robolectric + Compose, real `MainActivity`, SDK 34 sandbox) | 1 | Renders the actual app and clicks through: splash → onboarding → Home → sample handbook → Docs → Chat (offline sandbox, no cloud and no model → graceful inline error) → Plan (scheduled calls, reliability card, call history) → Settings (profile, **Control Room** auto-join card, **On-device brain** with Gemma 4 E2B "Download 2.5 GB" + Qwen Lite, voice, appearance, about) → Home → incoming call overlay → Decline → "Call me now" (`BUDDY · CLOUD + ON-DEVICE`, greeting caption) → End → "Call ended" → Done. (Robolectric tests never hit the network: `CloudClient` fails fast under the Robolectric runtime.) |
+
+The Worker's endpoints were additionally probed with HTTP requests: `/api/health` (v2.2.0,
+`features.room: true`), `/api/ai/answer` (grounded answer with `[p.1]` in 875 ms), `/api/tts`
+(30,250-byte MP3 in 512 ms), the room API (`/api/room/join`, `/api/room`, `/api/room/broadcast`,
+`/api/room/ack`, `/api/room/cancel`, `/api/room/delete`, `/api/room/forget`) including a scripted
+two-device join → broadcast → ack → receipt → cancel/refuse/delete run, the legacy per-code inbox with a
+6-way concurrent add + 3-way concurrent ack stress test (no lost items), and the end-to-end two-phone
+broadcast / notification / call / neural-voice flow described in the table at the top.
+
+### Honest caveats
+
+- **Audio was not heard on the emulator:** the AOSP Android 15 image has no TTS / speech-recognition
+  engine and nothing is routed to host speakers. Neural voice playback, `MediaPlayer` decoding and call
+  pacing were verified through logs and state; microphone listening and local device TTS execute on
+  hardware.
+- **Gemma 4 E2B size & speed:** 2.5 GB download and roughly 0.8 GB weights + memory-mapped embeddings
+  when loaded; the emulator ran with 8 GB AVD RAM. On the emulator's software CPU, short answers take
+  ~10 s and long list/rubric answers 14–23 s after the model is loaded (real phone CPUs and GPU/NPU
+  backends are faster; the engine is already configured for CPU + XNNPACK with up to 4 threads). After a
+  download, expect ~1.9 GB free on a 5.8 GB data partition (model + ~790 MB XNNPACK cache). Cloud mode
+  needs no on-device model at all, and the 521 MB Lite model is there for small phones.
+- **Cloud mode is not offline:** answers, briefings and neural voice need network access to your Worker;
+  offline, Buddy falls back to the installed on-device model and device TTS (or paced captions).
+- **Delivery when the app is closed:** with **Stay reachable when closed** on (default) a foreground
+  service holds a WebSocket, so "Now" broadcasts arrive in ~1 s with the app swiped away or the screen
+  off, and the phone shows *online* the whole time. If that switch is turned off (or the phone kills
+  the service), delivery falls back to foreground polling every 15 s while the app is open, the
+  15-minute WorkManager window and locally armed alarms for scheduled items. **Force-stopping** the app
+  from Android Settings kills the service and nothing (without Firebase Cloud Messaging) can wake it
+  until the app is opened again; some aggressive OEM battery managers can also stop background
+  services — exempt the app from battery optimisation for a hackathon day. The call overlay
+  auto-times-out after ~30 s of unanswered ringing, leaving a missed-call entry. There is no FCM push
+  (that would need a Firebase project).
+- **Workers AI model availability** varies by account and changes over time — the Worker falls back
+  automatically through its chain, and `/api/ai/probe` lists what the account can call.
+
+## Known limitations
+
+- The bundled HackNite sample handbook is fictional and uses weekday-based times (Friday 18:00 kickoff,
+  Sunday 09:00 deadline) with no calendar dates, so it stays evergreen and lines up with onboarding defaults.
+- Scanned/image-only PDFs have no selectable text and are rejected with a hint to paste the text instead.
+- Voice recognition depends on the phone's speech service; if it is missing or keeps failing, calls switch
+  to typed questions automatically. Likewise, if TTS and cloud voice are both unavailable, the call
+  proceeds silently with captions.
+- Android 14+ does not grant exact alarms or full-screen intents by default; the in-app Plan → Reliability
+  check card links straight to the needed system toggles. Without exact alarms, Buddy falls back to inexact
+  alarms, and without full-screen intent permission Android shows a heads-up notification you can tap to answer.
+- **The room is open to anyone who has the Worker URL** (kept simple for a hackathon: phones join with
+  just a device id, no account or token). Anyone with the site link can see connected phones' names and
+  send them broadcasts, so share the link only with organizers. To lock it down, put Cloudflare Access
+  in front of the Worker or add a shared admin key; items older than 3 days and phones unseen for 30
+  days are pruned automatically, and the queue is capped at 80 items.

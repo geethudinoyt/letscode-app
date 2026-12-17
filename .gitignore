@@ -1,0 +1,31 @@
+# Android / Gradle
+LetsCode/.gradle/
+LetsCode/.kotlin/
+LetsCode/.idea/
+LetsCode/build/
+LetsCode/app/build/
+LetsCode/local.properties
+LetsCode/*.iml
+LetsCode/app/*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.keystore
+*.jks
+
+# Node / Wrangler
+**/node_modules/
+**/.wrangler/
+**/.dev.vars
+**/.env
+**/.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+*.code-workspace

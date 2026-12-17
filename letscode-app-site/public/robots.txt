@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://letscode-app.djalokyt27.workers.dev/sitemap.xml

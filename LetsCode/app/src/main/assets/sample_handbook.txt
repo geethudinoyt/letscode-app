@@ -1,0 +1,102 @@
+HACKNITE 2026 — PARTICIPANT HANDBOOK
+The official terms, schedule and everything-in-between for HackNite 2026
+
+1. WELCOME TO HACKNITE
+HackNite is a 36-hour build sprint for students, indie developers and early-career designers who want to ship something real in one weekend. In 2026 the theme is "Software that shows up for people" — tools that are private, fast and genuinely useful in everyday life. You do not need a winning idea before you arrive. You need curiosity, a laptop and the willingness to finish.
+
+This handbook is the single source of truth for the event. If a mentor, a poster or a group chat says something that conflicts with this document, this document wins. Read it once before you arrive, and keep it handy during the sprint.
+
+2. KEY DATES AND TIMES
+Kickoff and opening ceremony: Friday at 18:00 (6:00 PM) in the Aurora Hall, Innovation Block. Doors open at 17:15. Hacking officially begins when the opening ceremony ends at 18:45. Any code written before 18:45 on Friday is considered pre-existing and must be disclosed.
+
+Check-in and team formation deadline: Friday at 19:30. Every participant must have a wristband, and every team must have 2 to 4 members registered on the portal by this time. Solo participants can join the matchmaking circle in Room B12 between 18:45 and 19:30.
+
+Mentorship office hours: Saturday 09:00 to 13:00 and 15:00 to 19:00. Book a 15-minute slot with a mentor on the portal. Walk-ins are welcome if a slot is free. Mentors can advise on product, design, AI, Android and pitching, but they cannot write code for your project.
+
+Mid-sprint checkpoint (optional): Saturday at 21:00. Teams that submit a one-page progress note on the portal by then get written feedback from a mentor within two hours. It is not graded and it is not mandatory, but teams that attend the checkpoint historically score higher on the "Completeness" criterion.
+
+Submission portal closes: Sunday at 09:00 (9:00 AM) sharp. The portal locks automatically. There is no grace period and no email exceptions. Late submissions are not judged. We strongly recommend uploading a working draft by Saturday midnight.
+
+Judging and demo showcase: Sunday from 10:00 to 12:30. Each team gets a 3-minute live demo plus 2 minutes of questions from the judges. The top six teams are announced at 13:00.
+
+Closing ceremony and awards: Sunday at 14:00 in Aurora Hall. You are expected to be packed and checked out of the venue by 15:00.
+
+3. TEAMS AND ELIGIBILITY
+Teams must have between 2 and 4 members. Cross-college and cross-city teams are allowed. A participant may belong to only one team. Every member must be at least 16 years old and must register with a valid photo ID at check-in. Teams can add or remove a member until the check-in deadline on Friday at 19:30, after which the roster is locked.
+
+Every team must name one Team Lead who is responsible for submission and communication with organizers. The Team Lead is the only person who can submit the final project on the portal. Changing the Team Lead after Friday 19:30 requires a written request to the organizers and is only approved in exceptional cases.
+
+Pre-existing projects are not allowed. All code, designs, assets and content must be created during the hacking window from Friday 18:45 to Sunday 09:00. Open-source libraries, APIs, pre-trained AI models and public datasets are allowed, but they must be listed in the "Resources and Licenses" section of your README with the license name. Using a pre-trained model is fine; submitting a project that was built before the event is not.
+
+4. TRACKS AND SPECIAL AWARDS
+Every project must choose one primary track at submission. The five tracks are:
+
+(a) On-Device AI — applications that run machine learning models locally on a phone, laptop or edge device, with a strong focus on privacy and offline reliability.
+(b) Developer Tools — anything that makes programmers faster, safer or happier, from CLI utilities and IDE plugins to testing and observability tools.
+(c) Health and Wellbeing — tools that help people sleep better, move more, manage stress, remember medication or access care with dignity.
+(d) Civic and Community — projects that strengthen local communities, improve public information, support accessibility or help volunteers organize.
+(e) Open Innovation — anything brilliant that does not fit the four tracks above. Previously, Open Innovation winners have included hardware gadgets, games with a purpose and sustainability dashboards.
+
+Special awards are judged independently of the track prizes. The Best Use of On-Device AI award (one prize of 15,000 INR) goes to the team that best demonstrates a machine learning model running entirely offline with a model under 1 billion parameters. The Best First Hack award celebrates the strongest team in which at least half of the members are attending their first hackathon. The Community Choice award is decided by audience voting during the closing ceremony.
+
+5. WHAT YOU MUST SUBMIT
+The Team Lead must submit all five items on the portal before Sunday 09:00:
+
+1) Project title and a short description (maximum 100 words) written in plain language.
+2) A public or judge-accessible code repository link (GitHub, GitLab or similar) containing the complete, runnable source code and a README. Private repositories must grant read access to the judge account "hacknite-judges" before the deadline.
+3) A demo video of no more than 3 minutes (MP4, 1080p recommended, maximum 250 MB) uploaded to YouTube as unlisted or attached directly to the portal submission. The video must show the working software, not slides.
+4) The README with four required sections: Problem, Solution, How to run, and Resources and Licenses. The README is where you disclose every third-party library, API, dataset and pre-trained model you used.
+5) A working build or installation path. For Android apps, attach a debug APK (maximum 150 MB) or provide one-line build instructions. For web apps, provide the deployed URL or clear local setup steps.
+
+If any of the five items is missing at the deadline, the submission is marked incomplete and is not scored. Emails or messages to organizers asking for extra time will not be accepted.
+
+6. JUDGING CRITERIA AND SCORING
+Each project is scored by a panel of three judges on a 100-point rubric. The score is the average of the three judges, and ties are broken by the highest Design and Polish score.
+
+Impact and Usefulness (25 points): Does this solve a real problem for a real person? Is the benefit clear within the first minute of the demo? Would someone actually use it again next week?
+
+Technical Execution (25 points): Does the thing work? Is the engineering thoughtful and honest? Team-made components are valued more than glue over generated boilerplate. Working software beats an ambitious plan that does not run.
+
+Design and Polish (20 points): Is the interface clear, intentional and pleasant to use? Are edge cases, error states and empty states considered? Is the visual identity coherent, or does it look like default components? Accessibility — readable contrast, large touch targets and screen-reader labels — counts here.
+
+Feasibility and Integrity (15 points): Is the scope realistic and well managed? Are limitations stated honestly? Is privacy handled responsibly, and are licenses respected? Pre-existing work or undisclosed resources result in disqualification.
+
+Pitch and Demo (15 points): Can the team explain the problem and the product clearly in three minutes? Does the live demo work under pressure? Judges penalize reading slide decks aloud.
+
+7. RULES, TOOLS AND HONESTY
+Be honest about what you built. Judges may ask to see commit history, model files or usage logs. Disclosing your tools is always safe; hiding them is not. Using AI coding assistants is allowed and encouraged, but you must understand and be able to explain every part of your submission during questions.
+
+The following will lead to disqualification: copying another team's work, using pre-built project code from before the hacking window, faking a live demo with a video recording, harassing any participant or volunteer, or tampering with venue equipment, the network or the submission portal.
+
+Network and hardware: the venue provides Wi-Fi (network "HackNite-Guest", password shared at check-in) with a 25 Mbps share per team. Power strips are available in every hall; bring your own charger and extension cord. Two LAN ports, a 3D printer and a soldering station are available in the Maker Room on a first-come basis. Hardware kits can be borrowed from the hardware desk with a student ID as deposit and must be returned before 13:00 on Sunday.
+
+8. VENUE, FOOD AND WELLBEING
+The venue stays open through the night on Friday and Saturday. Quiet rooms for sleeping are on the second floor in rooms 204 and 206, available from 01:00 to 07:00. Showers are open from 06:00 to 08:00 on Saturday and Sunday.
+
+Meals are provided free for all registered participants: dinner on Friday at 20:30, breakfast on Saturday at 08:00, lunch at 13:00, dinner at 20:00, and breakfast on Sunday at 08:00. Midnight snacks and unlimited tea and coffee are available at the food counter on the ground floor from 23:00 to 03:00. Vegetarian, vegan and Jain options are labeled at every meal; mention allergies in the registration form at least 48 hours before kickoff.
+
+Participants must carry their wristband at all times inside the venue. Outside food is allowed in the atrium only. Smoking and alcohol are strictly prohibited anywhere on campus. Organizers are not responsible for lost devices; lockers are available at the help desk.
+
+9. SUPPORT AND CONTACTS
+The help desk is next to Aurora Hall and is staffed 24 hours during the event. Reach the organizers on the portal chat or call the volunteer hotline listed on your wristband. For medical emergencies, contact any volunteer wearing a red vest or go to the first-aid room on the ground floor.
+
+Technical emergencies: if the submission portal is unreachable, the portal automatically emails a backup upload link to every Team Lead. Do not ask for extensions by direct message; always use the help desk so your issue is logged.
+
+10. PRIZES
+Overall Winner: 1,00,000 INR cash prize, incubation mentorship for three months and the HackNite trophy.
+
+First Runner-up: 50,000 INR and six months of cloud credits.
+
+Track Winners (one per track, five in total): 25,000 INR each and a featured profile on the HackNite website.
+
+Special Awards: Best Use of On-Device AI (15,000 INR), Best First Hack (10,000 INR) and Community Choice (10,000 INR). Prizes are split equally among the registered team members, and prize money is transferred within 30 days of the closing ceremony.
+
+11. AFTER THE EVENT
+All submissions remain the intellectual property of the teams that built them. By submitting, you grant HackNite a non-exclusive license to feature your project name, screenshots and demo video in showcase and promotional material. If your project uses personal data, you must delete any data collected during judging within seven days of the event.
+
+Teams that complete the event receive a verified participation certificate by email within two weeks. Winners must provide bank and tax details to the finance desk before the closing ceremony ends. Feedback from judges is shared with each Team Lead within ten days of the event.
+
+12. QUICK CHECKLIST
+Before the deadline, make sure you have: registered your 2 to 4 person team by Friday 19:30; selected one primary track; submitted the 100-word description; pushed the full source code with the four README sections; uploaded a demo video under 3 minutes; attached an APK or clear run instructions; and granted judge access to your repository.
+
+That is everything. Build something you are proud of, get some sleep, and show up for your demo on time. Good luck — we cannot wait to see what you make.

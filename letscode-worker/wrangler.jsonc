@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "letscode-buddy",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "INBOX", "class_name": "CodeInbox" },
+      { "name": "ROOM", "class_name": "ControlRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CodeInbox"] },
+    { "tag": "v2", "new_sqlite_classes": ["ControlRoom"] }
+  ],
+  "vars": {
+    "AI_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "AI_TEXT_FALLBACK": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    "TTS_MODEL": "@cf/deepgram/aura-1",
+    "TTS_VOICE": "asteria"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

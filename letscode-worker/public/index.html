@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>HackNite 2026 · Let's Code Buddy Control Room</title>
+<meta name="description" content="HackNite 2026 — control every phone running Let's Code at once: send reminder notifications and Buddy calls to all connected phones, or just one, with live per-phone delivery status." />
+<meta property="og:title" content="HackNite 2026 · Let's Code Buddy Control Room" />
+<meta property="og:description" content="Broadcast reminders and Buddy calls to every connected phone — with live delivery receipts." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d0f15' stroke='%23c9f73a' stroke-width='3'/%3E%3Ctext x='32' y='40' font-family='monospace' font-weight='700' font-size='21' text-anchor='middle' fill='%23c9f73a'%3E%3C/%3E%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #08090c;
+    --surface: #11131a;
+    --surface-hi: #191c26;
+    --surface-higher: #202433;
+    --outline: #2b3040;
+    --text: #f4f6ef;
+    --dim: #a3aabb;
+    --faint: #8a92a5;
+    --lime: #c9f73a;
+    --lime-ink: #101600;
+    --violet: #8e7cff;
+    --mint: #3ee0b0;
+    --coral: #ff6b5e;
+    --amber: #ffb454;
+    --display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    --body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(60% 45% at 8% 0%, rgba(142, 124, 255, 0.20), transparent 70%),
+      radial-gradient(55% 50% at 100% 35%, rgba(201, 247, 58, 0.10), transparent 70%),
+      radial-gradient(45% 40% at 50% 110%, rgba(62, 224, 176, 0.08), transparent 70%),
+      radial-gradient(rgba(244, 246, 239, 0.075) 1px, transparent 1.4px);
+    background-size: auto, auto, auto, 30px 30px;
+  }
+  .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 26px 22px 56px; }
+
+  /* header */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 26px; }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .orb {
+    width: 58px; height: 58px; border-radius: 50%;
+    display: grid; place-items: center; flex: none;
+    background: radial-gradient(circle at 32% 30%, #262b3a, #0d0f15 70%);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    position: relative;
+    box-shadow: 0 0 0 1px rgba(201,247,58,.45), 0 0 28px rgba(201,247,58,.22), inset 0 0 18px rgba(0,0,0,.6);
+  }
+  .orb::before {
+    content: ""; position: absolute; inset: -4px; border-radius: 50%;
+    background: conic-gradient(from 210deg, var(--lime), var(--violet), var(--mint), var(--lime));
+    z-index: -1; opacity: .85; filter: blur(.3px);
+    animation: spin 14s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .orb span { font-family: var(--mono); font-weight: 700; color: var(--lime); font-size: 19px; letter-spacing: -1px; }
+  .brand h1 { font-family: var(--display); font-size: 25px; line-height: 1.1; letter-spacing: -0.5px; margin: 0; font-weight: 700; }
+  .brand .kicker { font-family: var(--mono); font-size: 10.5px; letter-spacing: 1.8px; color: var(--dim); text-transform: uppercase; margin-bottom: 4px; }
+  .status-pill {
+    margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .4px;
+    padding: 8px 13px; border-radius: 999px; border: 1px solid var(--outline);
+    background: rgba(17,19,26,.8); color: var(--dim); white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px currentColor; flex: none; }
+  .dot.ok { background: var(--mint); }
+  .dot.off { background: var(--faint); box-shadow: none; }
+  .dot.err { background: var(--coral); }
+
+  /* layout */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+  .card {
+    background: linear-gradient(180deg, rgba(25,28,38,.86), rgba(17,19,26,.92));
+    border: 1px solid rgba(43,48,64,.75);
+    border-radius: 26px;
+    padding: 22px;
+    backdrop-filter: blur(8px);
+  }
+  .card.lime-edge { border-color: rgba(201,247,58,.34); box-shadow: 0 0 44px rgba(201,247,58,.06); }
+  .overline { font-family: var(--mono); font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--lime); margin: 0 0 6px; }
+  .overline.violet { color: var(--violet); }
+  .overline.mint { color: var(--mint); }
+  .overline.dim { color: var(--dim); }
+  h2 { font-family: var(--display); font-size: 22px; line-height: 1.2; letter-spacing: -0.3px; margin: 0 0 6px; font-weight: 700; }
+  .sub { color: var(--dim); font-size: 13.5px; margin: 0 0 16px; }
+  .sub b { color: var(--text); font-weight: 600; }
+
+  /* pills + buttons */
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono);
+    font-size: 10.5px; letter-spacing: .5px; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--outline); background: rgba(8,9,12,.5); color: var(--dim); white-space: nowrap;
+  }
+  .pill.live { color: var(--mint); border-color: rgba(62,224,176,.35); background: rgba(62,224,176,.10); }
+  .pill.lime { color: var(--lime); border-color: rgba(201,247,58,.4); background: rgba(201,247,58,.10); }
+  .btn {
+    font-family: var(--display); font-weight: 600; font-size: 14.5px;
+    border: 0; border-radius: 16px; padding: 13px 20px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform .08s ease, filter .15s ease, opacity .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.975); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--lime); color: var(--lime-ink); width: 100%; padding: 16px 22px; font-size: 16px; font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-violet { background: var(--violet); color: #0f0a2c; }
+  .btn-ghost { background: var(--surface-hi); color: var(--text); border: 1px solid var(--outline); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-higher); }
+  .btn-sm { padding: 9px 13px; font-size: 12.5px; border-radius: 12px; }
+  .btn-danger { background: rgba(255,107,94,.12); color: var(--coral); border: 1px solid rgba(255,107,94,.25); }
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(16,22,0,.3); border-top-color: var(--lime-ink); animation: spin .8s linear infinite; display: inline-block; }
+  .btn-ghost .spinner, .btn-violet .spinner { border-color: rgba(255,255,255,.25); border-top-color: currentColor; }
+
+  /* phones card */
+  .phones-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .phone-stats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .devices { display: flex; flex-direction: column; gap: 9px; max-height: 330px; overflow-y: auto; padding-right: 3px; }
+  .devices::-webkit-scrollbar, .items::-webkit-scrollbar { width: 6px; }
+  .devices::-webkit-scrollbar-thumb, .items::-webkit-scrollbar-thumb { background: var(--outline); border-radius: 6px; }
+  .device {
+    display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 16px;
+    background: rgba(8,9,12,.45); border: 1px solid rgba(43,48,64,.8);
+  }
+  .device.selected { border-color: rgba(201,247,58,.5); box-shadow: 0 0 0 1px rgba(201,247,58,.18) inset; }
+  .device .dot { margin-top: 1px; }
+  .device-info { min-width: 0; flex: 1; }
+  .device-name { font-family: var(--display); font-weight: 600; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .device-name .role { color: var(--violet); font-weight: 500; font-size: 12.5px; }
+  .device-meta { font-family: var(--mono); font-size: 10px; letter-spacing: .2px; color: var(--faint); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .device-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+  .phones-empty { text-align: center; padding: 20px 12px 8px; color: var(--dim); font-size: 13.5px; }
+  .phones-empty .big { font-family: var(--display); font-weight: 700; font-size: 17px; color: var(--text); margin-bottom: 4px; }
+  .pulse { width: 54px; height: 54px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center; background: rgba(62,224,176,.10); color: var(--mint); position: relative; }
+  .pulse::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(62,224,176,.35); animation: sonar 2.4s ease-out infinite; }
+  @keyframes sonar { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.45); opacity: 0; } }
+
+  /* target picker + composer */
+  .targets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .target-chip {
+    font-family: var(--body); font-size: 12.5px; font-weight: 500; color: var(--dim);
+    background: rgba(8,9,12,.45); border: 1px solid var(--outline); border-radius: 999px; padding: 7px 12px; cursor: pointer;
+    transition: all .14s; display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  }
+  .target-chip:hover { color: var(--text); border-color: var(--lime); }
+  .target-chip.active { background: rgba(201,247,58,.14); color: var(--lime); border-color: rgba(201,247,58,.45); font-weight: 600; }
+  .target-chip .mini-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
+  .target-chip .mini-dot.on { background: var(--mint); }
+  .target-chip .count { color: inherit; opacity: .7; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(8,9,12,.55); border: 1px solid var(--outline); border-radius: 16px; padding: 5px; margin-bottom: 16px; }
+  .seg button {
+    font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--dim); background: transparent;
+    border: 0; border-radius: 12px; padding: 11px 10px; cursor: pointer; display: inline-flex; gap: 7px; justify-content: center; align-items: center;
+    transition: background .15s, color .15s;
+  }
+  .seg button.active[data-kind="message"] { background: var(--violet); color: #100a33; }
+  .seg button.active[data-kind="call"] { background: var(--lime); color: var(--lime-ink); }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: 1.1px; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  input[type="text"], textarea, input[type="datetime-local"] {
+    width: 100%; background: rgba(8,9,12,.6); color: var(--text); border: 1px solid var(--outline);
+    border-radius: 15px; padding: 12px 14px; font-family: var(--body); font-size: 15px; outline: none; resize: vertical;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  input:focus, textarea:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(142,124,255,.14); }
+  textarea { min-height: 92px; line-height: 1.5; }
+  input[type="datetime-local"] { color-scheme: dark; font-family: var(--mono); font-size: 13px; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .count { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--body); font-size: 12.5px; font-weight: 500; color: var(--dim);
+    background: rgba(8,9,12,.45); border: 1px solid var(--outline); border-radius: 999px; padding: 7px 12px; cursor: pointer;
+    transition: all .14s;
+  }
+  .chip:hover { color: var(--text); border-color: var(--violet); }
+  .chip.active { background: rgba(201,247,58,.14); color: var(--lime); border-color: rgba(201,247,58,.45); }
+  .chip.danger { color: var(--coral); border-color: rgba(255,107,94,.25); }
+  .chip.danger:hover { color: #ffd7d2; border-color: rgba(255,107,94,.6); }
+  .templates { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+  .template { font-size: 12px; padding: 6px 11px; border-radius: 10px; background: rgba(142,124,255,.10); border: 1px solid rgba(142,124,255,.22); color: #cfc8ff; cursor: pointer; font-family: var(--body); }
+  .template:hover { background: rgba(142,124,255,.2); }
+  .hint { font-size: 12.5px; color: var(--dim); margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: rgba(8,9,12,.4); border: 1px dashed rgba(43,48,64,.9); }
+  .hint b { color: var(--text); font-weight: 600; }
+
+  /* queue */
+  .queue-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .refresh-note { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-top: 14px; text-align: center; }
+  .empty { text-align: center; padding: 30px 14px 24px; color: var(--dim); }
+  .empty .big { font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--text); margin-bottom: 6px; }
+  .empty .glyph { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: rgba(201,247,58,.1); color: var(--lime); font-family: var(--mono); font-weight: 700; font-size: 18px; }
+  .items { display: flex; flex-direction: column; gap: 11px; max-height: 760px; overflow-y: auto; padding-right: 3px; }
+  .item { background: rgba(8,9,12,.45); border: 1px solid rgba(43,48,64,.8); border-radius: 18px; padding: 14px 15px; }
+  .item.cancelled { opacity: .6; }
+  .item.done { border-color: rgba(62,224,176,.28); }
+  .item-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 7px; }
+  .badge { font-family: var(--mono); font-size: 9.5px; letter-spacing: .9px; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; }
+  .badge.msg { background: rgba(142,124,255,.16); color: #c9c1ff; }
+  .badge.call { background: rgba(201,247,58,.15); color: var(--lime); }
+  .badge.target { background: rgba(8,9,12,.6); color: var(--dim); border: 1px solid var(--outline); }
+  .badge.target.single { color: var(--violet); border-color: rgba(142,124,255,.35); }
+  .state { font-family: var(--mono); font-size: 9.5px; letter-spacing: .6px; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; margin-left: auto; white-space: nowrap; }
+  .state.pending { background: rgba(255,180,84,.14); color: var(--amber); }
+  .state.delivered { background: rgba(62,224,176,.14); color: var(--mint); }
+  .state.partial { background: rgba(255,180,84,.14); color: var(--amber); }
+  .state.cancelled { background: rgba(255,107,94,.13); color: var(--coral); }
+  .item h3 { font-family: var(--display); font-size: 16px; margin: 0 0 3px; line-height: 1.3; font-weight: 600; word-break: break-word; }
+  .item p { margin: 0; color: var(--dim); font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
+  .when { font-family: var(--mono); font-size: 10.5px; color: var(--dim); letter-spacing: .2px; }
+  .receipts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
+  .receipt { font-family: var(--mono); font-size: 9.5px; letter-spacing: .2px; padding: 3px 8px; border-radius: 999px; background: rgba(62,224,176,.10); color: var(--mint); border: 1px solid rgba(62,224,176,.25); white-space: nowrap; }
+  .receipt.waiting { color: var(--dim); background: rgba(8,9,12,.5); border-color: var(--outline); }
+  .progress-note { font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .progress-note b { color: var(--text); font-weight: 600; }
+  .item-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .item-foot .spacer { margin-right: auto; }
+  .err-box { display: none; margin-top: 10px; font-size: 13px; color: #ffd7d2; background: rgba(255,107,94,.12); border: 1px solid rgba(255,107,94,.3); padding: 10px 12px; border-radius: 12px; }
+
+  /* rules */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+  @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } }
+  .step { padding: 15px 16px; border-radius: 18px; background: rgba(8,9,12,.4); border: 1px solid rgba(43,48,64,.7); }
+  .step .n { font-family: var(--mono); font-size: 11px; color: var(--lime); letter-spacing: 1px; margin-bottom: 6px; }
+  .step b { font-family: var(--display); display: block; font-size: 15px; margin-bottom: 3px; }
+  .step span { color: var(--dim); font-size: 13px; }
+  footer { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; color: var(--faint); font-family: var(--mono); font-size: 10.5px; letter-spacing: .3px; }
+  footer b { color: var(--dim); font-weight: 500; }
+
+  /* toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 24px); z-index: 50;
+    background: var(--lime); color: var(--lime-ink); font-family: var(--display); font-weight: 700; font-size: 14.5px;
+    padding: 13px 20px; border-radius: 16px; box-shadow: 0 14px 44px rgba(0,0,0,.55); opacity: 0; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease; max-width: min(92vw, 560px); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { background: var(--coral); color: #2b0704; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="orb" aria-hidden="true"><span>&lt;/&gt;</span></div>
+      <div>
+        <div class="kicker">HackNite 2026 · Let's Code Cloudflare Worker</div>
+        <h1>Buddy Control Room</h1>
+      </div>
+    </div>
+    <div class="status-pill" id="statusPill" title="Worker and Workers AI status">
+      <span class="dot" id="statusDot"></span><span id="statusText">Checking worker…</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <div class="col">
+      <!-- Phones -->
+      <section class="card" aria-labelledby="phonesTitle">
+        <div class="phones-head">
+          <div>
+            <p class="overline mint">Step 1 · Connected phones</p>
+            <h2 id="phonesTitle">Phones in the room</h2>
+          </div>
+          <div class="phone-stats" id="phoneStats" aria-live="polite"></div>
+        </div>
+        <p class="sub">Every phone with the <b>Let's Code</b> app at <b>HackNite 2026</b> joins this room <b>automatically</b> — there is no code to type and nothing to pair. Phones on the app's Home screen refresh every 15 seconds.</p>
+        <div id="deviceList" aria-live="polite"></div>
+      </section>
+
+      <!-- Composer -->
+      <section class="card lime-edge" aria-labelledby="sendTitle">
+        <p class="overline">Step 2 · Broadcast</p>
+        <h2 id="sendTitle">Remind or call every phone</h2>
+        <p class="sub">Send a reminder notification or ring every connected phone like a real call — all phones at once, or just one. On a call, Buddy speaks your message out loud with a natural neural voice and then answers questions about the handbook.</p>
+
+        <div class="field">
+          <label>Send to</label>
+          <div class="targets" id="targetChips" role="group" aria-label="Target phones"></div>
+        </div>
+
+        <div class="seg" role="tablist" aria-label="What to send">
+          <button type="button" id="segMsg" data-kind="message" class="active" role="tab" aria-selected="true">✉ Reminder message</button>
+          <button type="button" id="segCall" data-kind="call" role="tab" aria-selected="false">☎ Buddy call</button>
+        </div>
+
+        <p class="hint" id="kindHint"></p>
+
+        <div class="field">
+          <label for="titleInput" id="titleLabel">Title (optional)</label>
+          <input id="titleInput" type="text" maxlength="80" placeholder="Reminder title (optional)" autocomplete="off" />
+        </div>
+        <div class="field">
+          <div class="row-between">
+            <label for="bodyInput" id="bodyLabel">Message</label>
+            <span class="count" id="bodyCount">0 / 600</span>
+          </div>
+          <textarea id="bodyInput" maxlength="600" placeholder="Write a reminder message…" aria-describedby="bodyCount"></textarea>
+        </div>
+
+        <div class="field">
+          <label>Quick templates</label>
+          <div class="templates" id="templates"></div>
+        </div>
+
+        <div class="field">
+          <label>When</label>
+          <div class="chips" role="group" aria-label="When to deliver">
+            <button type="button" class="chip active" data-when="now">Now</button>
+            <button type="button" class="chip" data-when="10m">In 10 minutes</button>
+            <button type="button" class="chip" data-when="1h">In 1 hour</button>
+            <button type="button" class="chip" data-when="custom">Pick date &amp; time…</button>
+          </div>
+        </div>
+        <div class="field" id="customWhenField" style="display:none">
+          <label for="customWhenInput">Date &amp; time (your local time)</label>
+          <input id="customWhenInput" type="datetime-local" />
+        </div>
+
+        <button id="sendBtn" class="btn btn-primary" type="button">Send reminder to all phones now</button>
+        <div class="err-box" id="composerErr" role="alert"></div>
+      </section>
+    </div>
+
+    <!-- Queue -->
+    <div class="col">
+      <section class="card" aria-labelledby="queueTitle">
+        <div class="queue-head">
+          <div>
+            <p class="overline violet">Live queue</p>
+            <h2 id="queueTitle">Broadcasts &amp; receipts</h2>
+          </div>
+          <button id="refreshBtn" class="btn btn-ghost btn-sm" type="button" title="Refresh now">↻ Refresh</button>
+        </div>
+        <p class="sub" id="queueSub">Everything you send shows up here with live per-phone delivery status.</p>
+        <div id="queueBody">
+          <div class="empty">
+            <div class="glyph" aria-hidden="true">✳</div>
+            <div class="big">Nothing sent yet</div>
+            <div>Broadcast a reminder or a Buddy call on the left — you'll see which phones received it in real time.</div>
+          </div>
+        </div>
+        <p class="refresh-note" id="queueNote">Auto-refreshes every 5 seconds</p>
+      </section>
+
+      <section class="card" aria-labelledby="howTitle">
+        <p class="overline mint">Under the hood</p>
+        <h2 id="howTitle">One Worker, three superpowers</h2>
+        <div class="steps">
+          <div class="step">
+            <div class="n">01 · ROOM</div>
+            <b>Fleet inbox + receipts</b>
+            <span>A Durable Object keeps the phone roster, the broadcast queue and a delivery receipt per phone, serialized so nothing is ever lost.</span>
+          </div>
+          <div class="step">
+            <div class="n">02 · BRAIN</div>
+            <b>Big LLM via Workers AI</b>
+            <span>When a phone is online, Buddy answers with a large instruct model on Workers AI (Llama 3.3 70B by default, with Gemma-class fallbacks), grounded in your handbook with page citations.</span>
+          </div>
+          <div class="step">
+            <div class="n">03 · VOICE</div>
+            <b>Neural phone voice</b>
+            <span>Buddy's call speech is generated by Deepgram Aura on Workers AI and streamed to each phone as audio — natural, not robotic.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <span><b>Let's Code</b> · HackNite 2026 · Buddy Control Room · Cloudflare Workers + Workers AI</span>
+    <span id="footModels">Loading model info…</span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const TEMPLATES = [
+    { kind: "message", title: "Submission deadline", body: "The submission portal closes Sunday at 09:00 sharp. Upload your working draft tonight so nothing is left to chance." },
+    { kind: "message", title: "Check-in before 19:30", body: "Every team must have 2 to 4 members registered on the portal by Friday 19:30 — bring a valid photo ID to get your wristband." },
+    { kind: "message", title: "Demo video rules", body: "Your demo video must be under 3 minutes and show the working software, not slides. Unlisted YouTube or attached on the portal both work." },
+    { kind: "call", title: "Buddy · Kickoff call", body: "Hacking has officially started! Grab a mentor slot for tomorrow, pick one primary track, and get your draft on the portal early." },
+    { kind: "call", title: "Buddy · Final call", body: "Only a little time remains before the portal locks. Open the submission checklist, hit upload, and stay calm — you've got this." },
+    { kind: "message", title: "Team Lead reminder", body: "Only the Team Lead can submit the final project, and judges need read access to your repo — grant it before the deadline." },
+  ];
+
+  const els = {
+    statusDot: document.getElementById("statusDot"),
+    statusText: document.getElementById("statusText"),
+    footModels: document.getElementById("footModels"),
+    phoneStats: document.getElementById("phoneStats"),
+    deviceList: document.getElementById("deviceList"),
+    targetChips: document.getElementById("targetChips"),
+    segMsg: document.getElementById("segMsg"),
+    segCall: document.getElementById("segCall"),
+    kindHint: document.getElementById("kindHint"),
+    titleLabel: document.getElementById("titleLabel"),
+    titleInput: document.getElementById("titleInput"),
+    bodyLabel: document.getElementById("bodyLabel"),
+    bodyInput: document.getElementById("bodyInput"),
+    bodyCount: document.getElementById("bodyCount"),
+    templates: document.getElementById("templates"),
+    customWhenField: document.getElementById("customWhenField"),
+    customWhenInput: document.getElementById("customWhenInput"),
+    sendBtn: document.getElementById("sendBtn"),
+    composerErr: document.getElementById("composerErr"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    queueBody: document.getElementById("queueBody"),
+    queueSub: document.getElementById("queueSub"),
+    queueNote: document.getElementById("queueNote"),
+    toast: document.getElementById("toast"),
+  };
+
+  const state = {
+    devices: [],
+    items: [],
+    stats: { online: 0, total: 0 },
+    target: "all",
+    kind: "message",
+    when: "now",
+    sending: false,
+    loading: false,
+    reloadQueued: false,
+    health: null,
+    lastSync: 0,
+    toastTimer: null,
+  };
+
+  /* ---------------- utils ---------------- */
+
+  function prettyModel(id) {
+    const s = String(id || "").replace(/^@cf\//, "").replace(/^[^/]+\//, "");
+    if (s.indexOf("llama-3.3-70b") >= 0) return "Llama 3.3 70B";
+    if (s.indexOf("llama-4-scout") >= 0) return "Llama 4 Scout";
+    if (s.indexOf("mistral-small") >= 0) return "Mistral Small 24B";
+    if (s.indexOf("gemma-sea-lion") >= 0) return "Gemma-family SEA-LION 27B";
+    if (s.indexOf("gemma-4") >= 0) return "Gemma 4 26B";
+    if (s.indexOf("gemma-3-12b") >= 0) return "Gemma 3 12B";
+    if (s.indexOf("gemma-3") >= 0) return "Gemma 3";
+    if (s.indexOf("aura") >= 0) return "Aura neural voice";
+    if (s.indexOf("melotts") >= 0) return "MeloTTS";
+    return s;
+  }
+
+  function toast(message, isError, ms) {
+    els.toast.textContent = message;
+    els.toast.className = "toast show" + (isError ? " err" : "");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { els.toast.className = "toast"; }, ms || 3400);
+  }
+
+  function showComposerError(message) {
+    if (!message) { els.composerErr.style.display = "none"; els.composerErr.textContent = ""; return; }
+    els.composerErr.textContent = message;
+    els.composerErr.style.display = "block";
+  }
+
+  async function api(path, body) {
+    const init = { method: body ? "POST" : "GET", headers: {}, cache: "no-store" };
+    if (body) {
+      init.headers["content-type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, init);
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!res.ok || !data || data.ok === false) {
+      const err = new Error((data && data.error) || ("Request failed (" + res.status + ")"));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function timeOnly(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  function clockLabel(ms) {
+    const d = new Date(ms);
+    const now = Date.now();
+    const time = timeOnly(ms);
+    if (d.toDateString() === new Date(now).toDateString()) return "today at " + time;
+    const tomorrow = new Date(now + 86400000);
+    if (d.toDateString() === tomorrow.toDateString()) return "tomorrow at " + time;
+    return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) + " at " + time;
+  }
+
+  function cap(s) { return s.replace(/^./, function (c) { return c.toUpperCase(); }); }
+
+  function relTime(ms) {
+    const diff = Math.max(0, Date.now() - ms);
+    if (diff < 20000) return "online now";
+    if (diff < 60000) return "seen " + Math.round(diff / 1000) + "s ago";
+    if (diff < 3600000) return "seen " + Math.round(diff / 60000) + "m ago";
+    if (diff < 86400000) return "seen " + Math.round(diff / 3600000) + "h ago";
+    return "seen " + Math.round(diff / 86400000) + "d ago";
+  }
+
+  function deviceById(id) {
+    return state.devices.find(function (d) { return d.id === id; }) || null;
+  }
+
+  function targetIsAll() { return state.target === "all"; }
+
+  function targetName() {
+    if (targetIsAll()) return "all phones";
+    const d = deviceById(state.target);
+    return d ? d.name : "phone";
+  }
+
+  function targetCountForDisplay() {
+    return state.devices.length;
+  }
+
+  /* ---------------- health / status ---------------- */
+
+  async function loadHealth() {
+    try {
+      const h = await api("/api/health");
+      state.health = h;
+      els.statusDot.className = "dot ok";
+      els.statusText.textContent = "Worker online · " + prettyModel(h.models && h.models.text) + " · " + prettyModel(h.models && h.models.tts);
+      els.footModels.textContent = "Text: " + ((h.models && h.models.text) || "n/a") + " · Voice: " + ((h.models && h.models.tts) || "n/a");
+    } catch (e) {
+      els.statusDot.className = "dot err";
+      els.statusText.textContent = "Worker unreachable";
+      els.footModels.textContent = "Could not reach /api/health";
+    }
+  }
+
+  /* ---------------- phones ---------------- */
+
+  function renderPhones() {
+    const total = state.stats.total || state.devices.length;
+    const online = state.stats.online || state.devices.filter(function (d) { return d.online; }).length;
+    els.phoneStats.innerHTML = "";
+    const onlinePill = document.createElement("span");
+    onlinePill.className = "pill " + (online > 0 ? "live" : "");
+    onlinePill.innerHTML = '<span class="dot ' + (online > 0 ? "ok" : "off") + '" style="width:6px;height:6px"></span>' + online + " online";
+    const totalPill = document.createElement("span");
+    totalPill.className = "pill";
+    totalPill.textContent = total + " joined";
+    els.phoneStats.appendChild(onlinePill);
+    els.phoneStats.appendChild(totalPill);
+
+    const box = els.deviceList;
+    box.innerHTML = "";
+    if (!state.devices.length) {
+      const empty = document.createElement("div");
+      empty.className = "phones-empty";
+      empty.innerHTML = '<div class="pulse" aria-hidden="true">' +
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg>' +
+        '</div><div class="big">Waiting for phones…</div>' +
+        '<div>Open the Let’s Code app on a phone with internet. It connects to this Control Room on its own and appears here within a few seconds.</div>';
+      box.appendChild(empty);
+      return;
+    }
+    const list = document.createElement("div");
+    list.className = "devices";
+    state.devices.forEach(function (d) {
+      const row = document.createElement("div");
+      row.className = "device" + (state.target === d.id ? " selected" : "");
+      row.setAttribute("data-device", d.id);
+
+      const dot = document.createElement("span");
+      dot.className = "dot " + (d.online ? "ok" : "off");
+      dot.title = d.online ? "Online" : "Offline";
+
+      const info = document.createElement("div");
+      info.className = "device-info";
+      const name = document.createElement("div");
+      name.className = "device-name";
+      name.textContent = d.name || "Buddy user";
+      if (d.role) {
+        const role = document.createElement("span");
+        role.className = "role";
+        role.textContent = " · " + d.role;
+        name.appendChild(role);
+      }
+      const meta = document.createElement("div");
+      meta.className = "device-meta";
+      const bits = [];
+      if (d.event) bits.push(d.event);
+      if (d.appVersion) bits.push("v" + d.appVersion);
+      bits.push(d.online ? "online now" : relTime(d.lastSeen || 0));
+      meta.textContent = bits.join(" · ");
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      const actions = document.createElement("div");
+      actions.className = "device-actions";
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "chip" + (state.target === d.id ? " active" : "");
+      pick.textContent = state.target === d.id ? "Targeted ✓" : "Send only to this phone";
+      pick.title = "Target " + (d.name || "this phone");
+      pick.addEventListener("click", function () {
+        state.target = state.target === d.id ? "all" : d.id;
+        renderTargets();
+        renderPhones();
+        updateSendLabel();
+      });
+      actions.appendChild(pick);
+      if (!d.online) {
+        const forget = document.createElement("button");
+        forget.type = "button";
+        forget.className = "chip danger";
+        forget.textContent = "Remove";
+        forget.title = "Forget this offline phone";
+        forget.addEventListener("click", async function () {
+          forget.disabled = true;
+          try {
+            await api("/api/room/forget", { deviceId: d.id });
+            if (state.target === d.id) state.target = "all";
+            toast("Removed " + (d.name || "phone") + " from the room");
+            await loadRoom(true);
+          } catch (e) {
+            toast(e.message || "Could not remove the phone", true);
+            forget.disabled = false;
+          }
+        });
+        actions.appendChild(forget);
+      }
+
+      row.appendChild(dot);
+      row.appendChild(info);
+      row.appendChild(actions);
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+  }
+
+  /* ---------------- target picker ---------------- */
+
+  function renderTargets() {
+    if (state.target !== "all" && !deviceById(state.target)) state.target = "all";
+    const box = els.targetChips;
+    box.innerHTML = "";
+
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "target-chip" + (targetIsAll() ? " active" : "");
+    all.setAttribute("data-target", "all");
+    const n = state.stats.online || 0;
+    const total = state.stats.total || state.devices.length;
+    all.innerHTML = "📣 All connected phones <span class=\"count\">(" + total + (total !== n ? ", " + n + " online" : "") + ")</span>";
+    all.addEventListener("click", function () { state.target = "all"; renderTargets(); renderPhones(); updateSendLabel(); });
+    box.appendChild(all);
+
+    state.devices.forEach(function (d) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "target-chip" + (state.target === d.id ? " active" : "");
+      chip.setAttribute("data-target", d.id);
+      const dot = document.createElement("span");
+      dot.className = "mini-dot" + (d.online ? " on" : "");
+      chip.appendChild(dot);
+      chip.appendChild(document.createTextNode(d.name || "Buddy user"));
+      chip.title = "Send only to " + (d.name || "this phone");
+      chip.addEventListener("click", function () { state.target = d.id; renderTargets(); renderPhones(); updateSendLabel(); });
+      box.appendChild(chip);
+    });
+  }
+
+  /* ---------------- composer ---------------- */
+
+  function setKind(kind) {
+    state.kind = kind === "call" ? "call" : "message";
+    const isCall = state.kind === "call";
+    els.segMsg.classList.toggle("active", !isCall);
+    els.segCall.classList.toggle("active", isCall);
+    els.segMsg.setAttribute("aria-selected", String(!isCall));
+    els.segCall.setAttribute("aria-selected", String(isCall));
+    els.titleLabel.textContent = isCall ? "Caller title" : "Title (optional)";
+    els.titleInput.placeholder = isCall ? "Buddy · Team update" : "Reminder title (optional)";
+    els.bodyLabel.textContent = isCall ? "What should Buddy say?" : "Message";
+    els.bodyInput.placeholder = isCall ? "Write what Buddy should say out loud when you answer…" : "Write a reminder message…";
+    els.kindHint.innerHTML = isCall
+      ? "<b>Buddy call:</b> every targeted phone rings like a real incoming call and Buddy speaks your message with a natural neural voice. Answer and you can also ask questions about your handbook."
+      : "<b>Reminder message:</b> a heads-up notification appears on every targeted phone with your title and message. Tap it to open Buddy.";
+    updateSendLabel();
+  }
+
+  function whenSuffix() {
+    if (state.when === "10m") return " in 10 minutes";
+    if (state.when === "1h") return " in 1 hour";
+    if (state.when === "custom") return " at the chosen time";
+    return " now";
+  }
+
+  function updateSendLabel() {
+    const isCall = state.kind === "call";
+    const all = targetIsAll();
+    let base;
+    if (isCall) base = all ? "Call all phones" : "Call " + targetName();
+    else base = all ? "Send reminder to all phones" : "Send " + targetName() + " a reminder";
+    els.sendBtn.textContent = base + whenSuffix();
+    if (state.sending) els.sendBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Sending…';
+  }
+
+  function setWhen(when) {
+    state.when = when;
+    document.querySelectorAll(".chip[data-when]").forEach(function (c) {
+      c.classList.toggle("active", c.getAttribute("data-when") === when);
+    });
+    els.customWhenField.style.display = when === "custom" ? "block" : "none";
+    if (when === "custom") {
+      els.customWhenInput.min = toLocalInputValue(new Date(Date.now() + 60000));
+      if (!els.customWhenInput.value) {
+        const d = new Date(Date.now() + 15 * 60000);
+        d.setSeconds(0, 0);
+        els.customWhenInput.value = toLocalInputValue(d);
+      }
+    }
+    updateSendLabel();
+  }
+
+  function toLocalInputValue(d) {
+    const pad = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  els.segMsg.addEventListener("click", function () { setKind("message"); });
+  els.segCall.addEventListener("click", function () { setKind("call"); });
+  document.querySelectorAll(".chip[data-when]").forEach(function (c) {
+    c.addEventListener("click", function () { setWhen(c.getAttribute("data-when")); });
+  });
+  els.bodyInput.addEventListener("input", function () {
+    els.bodyCount.textContent = els.bodyInput.value.length + " / 600";
+  });
+  els.titleInput.addEventListener("input", function () { showComposerError(""); });
+  els.bodyInput.addEventListener("input", function () { showComposerError(""); });
+
+  function renderTemplates() {
+    els.templates.innerHTML = "";
+    TEMPLATES.forEach(function (t) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "template";
+      b.textContent = (t.kind === "call" ? "☎ " : "✉ ") + t.title;
+      b.title = "Fill the composer with: " + t.title;
+      b.addEventListener("click", function () {
+        setKind(t.kind);
+        els.titleInput.value = t.title;
+        els.bodyInput.value = t.body;
+        els.bodyCount.textContent = els.bodyInput.value.length + " / 600";
+        showComposerError("");
+        toast("Template loaded — tweak it and send");
+      });
+      els.templates.appendChild(b);
+    });
+  }
+
+  async function send() {
+    if (state.sending) return;
+    showComposerError("");
+    const title = els.titleInput.value.trim();
+    const body = els.bodyInput.value.trim();
+    const isCall = state.kind === "call";
+    if (!isCall && !body) { showComposerError("Write a reminder message first."); els.bodyInput.focus(); return; }
+    if (isCall && !title && !body) { showComposerError("Add a caller title or a message for Buddy to say."); els.titleInput.focus(); return; }
+    if (!targetIsAll() && !deviceById(state.target)) {
+      showComposerError("That phone is no longer in the room — pick another target.");
+      return;
+    }
+    if (targetIsAll() && !state.devices.length) {
+      showComposerError("No phones have joined yet. Open the Let's Code app on a phone with internet — it joins automatically.");
+      return;
+    }
+    let at = Date.now();
+    if (state.when === "10m") at = Date.now() + 10 * 60000;
+    else if (state.when === "1h") at = Date.now() + 60 * 60000;
+    else if (state.when === "custom") {
+      const t = new Date(els.customWhenInput.value).getTime();
+      if (!Number.isFinite(t)) { showComposerError("Pick a valid date and time."); return; }
+      if (t < Date.now() - 30000) { showComposerError("That time is in the past — pick a time in the future."); return; }
+      if (t > Date.now() + 60 * 24 * 3600 * 1000) { showComposerError("Pick a time within the next 60 days."); return; }
+      at = t;
+    }
+
+    const targetAll = targetIsAll();
+    const targetLabel = targetAll ? "all " + (targetCountForDisplay() || "") + " phones".replace("  ", " ") : targetName();
+    state.sending = true;
+    updateSendLabel();
+    els.sendBtn.disabled = true;
+    try {
+      const res = await api("/api/room/broadcast", {
+        kind: state.kind, title: title, body: body, at: at, to: state.target, source: "control-room",
+      });
+      const item = res.item;
+      toast((isCall ? "Call queued" : "Reminder queued") + " for " + targetLabel.trim() + " — watch the phones!");
+      els.titleInput.value = "";
+      els.bodyInput.value = "";
+      els.bodyCount.textContent = "0 / 600";
+      els.customWhenInput.value = "";
+      if (state.when !== "now") setWhen("now");
+      await loadRoom(true);
+      if (item && item.id) {
+        const el = document.querySelector('[data-id="' + item.id + '"]');
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    } catch (e) {
+      showComposerError(e.message || "Could not send — check your connection and try again.");
+    } finally {
+      state.sending = false;
+      els.sendBtn.disabled = false;
+      updateSendLabel();
+    }
+  }
+  els.sendBtn.addEventListener("click", send);
+
+  /* ---------------- room polling ---------------- */
+
+  async function loadRoom(showErrors) {
+    if (state.loading) {
+      if (showErrors) state.reloadQueued = true;
+      return;
+    }
+    state.loading = true;
+    try {
+      const data = await api("/api/room");
+      state.devices = Array.isArray(data.devices) ? data.devices : [];
+      state.items = Array.isArray(data.items) ? data.items : [];
+      state.stats = data.stats || { online: 0, total: state.devices.length };
+      if (state.target !== "all" && !deviceById(state.target)) state.target = "all";
+      state.lastSync = Date.now();
+      els.queueNote.textContent = "Auto-refreshes every 5 seconds · synced " + new Date(state.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+      renderPhones();
+      renderTargets();
+      renderQueue();
+      updateSendLabel();
+    } catch (e) {
+      if (showErrors) els.queueNote.textContent = "Sync failed: " + (e.message || "network error") + " · retrying automatically";
+    } finally {
+      state.loading = false;
+      if (state.reloadQueued) {
+        state.reloadQueued = false;
+        loadRoom(false);
+      }
+    }
+  }
+
+  function statusOf(it) {
+    const delivered = it.deliveredCount || 0;
+    const target = it.to === "all" ? Math.max(it.targetCount || 0, state.stats.total || 0) : 1;
+    if (it.cancelled) return { key: "cancelled", label: "Cancelled" };
+    if (delivered > 0 && (target === 0 || delivered >= target)) return { key: "delivered", label: "Delivered" };
+    if (delivered > 0) return { key: "partial", label: "Partial " + delivered + "/" + target };
+    if (it.at > Date.now() + 5000) return { key: "pending", label: "Scheduled" };
+    return { key: "pending", label: "Queued" };
+  }
+
+  function whenText(it, st) {
+    const delivered = it.deliveredCount || 0;
+    const target = it.to === "all" ? Math.max(it.targetCount || 0, state.stats.total || 0) : 1;
+    if (it.cancelled) return "Cancelled · was set for " + clockLabel(it.at || it.createdAt);
+    const receipts = it.receipts || [];
+    if (st.key === "delivered") {
+      const last = receipts.reduce(function (m, r) { return Math.max(m, r.at || 0); }, 0) || it.at;
+      if (it.to === "all" && target > 1) return "Delivered to all " + target + " phones · last at " + timeOnly(last);
+      return "Delivered " + clockLabel(last);
+    }
+    const diff = (it.at || 0) - Date.now();
+    if (diff <= 30000) return cap(clockLabel(it.at)) + (diff > 0 ? " · any second now" : " · waiting for phones to pick it up");
+    const mins = Math.max(1, Math.round(diff / 60000));
+    let rel;
+    if (mins < 60) rel = "in " + mins + (mins === 1 ? " minute" : " minutes");
+    else if (mins < 60 * 24) rel = "in " + Math.floor(mins / 60) + "h " + (mins % 60) + "m";
+    else rel = "in " + Math.round(mins / (60 * 24)) + (Math.round(mins / (60 * 24)) === 1 ? " day" : " days");
+    return cap(clockLabel(it.at)) + " · " + rel;
+  }
+
+  function renderQueue() {
+    const body = els.queueBody;
+    body.innerHTML = "";
+    if (!state.items.length) {
+      const wrap = document.createElement("div");
+      wrap.className = "empty";
+      const g = document.createElement("div"); g.className = "glyph"; g.setAttribute("aria-hidden", "true"); g.textContent = "✦";
+      const big = document.createElement("div"); big.className = "big"; big.textContent = "Nothing sent yet";
+      const t = document.createElement("div"); t.textContent = "Broadcast a reminder or a Buddy call on the left — you'll see which phones received it in real time.";
+      wrap.appendChild(g); wrap.appendChild(big); wrap.appendChild(t); body.appendChild(wrap);
+      return;
+    }
+    const list = document.createElement("div");
+    list.className = "items";
+    const sorted = state.items.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    sorted.forEach(function (it) {
+      const st = statusOf(it);
+      const delivered = it.deliveredCount || 0;
+      const target = it.to === "all" ? Math.max(it.targetCount || 0, state.stats.total || 0) : 1;
+      const card = document.createElement("article");
+      card.className = "item" + (st.key === "cancelled" ? " cancelled" : "") + (st.key === "delivered" ? " done" : "");
+      card.setAttribute("data-id", it.id);
+
+      const top = document.createElement("div"); top.className = "item-top";
+      const badge = document.createElement("span"); badge.className = "badge " + (it.kind === "call" ? "call" : "msg");
+      badge.textContent = it.kind === "call" ? "☎ Buddy call" : "✉ Reminder";
+      const targetBadge = document.createElement("span");
+      const single = it.to && it.to !== "all";
+      targetBadge.className = "badge target" + (single ? " single" : "");
+      const dev = single ? deviceById(it.to) : null;
+      targetBadge.textContent = single ? "→ " + (dev ? dev.name : "1 phone") : "→ All phones";
+      const stateEl = document.createElement("span"); stateEl.className = "state " + st.key; stateEl.textContent = st.label;
+      top.appendChild(badge); top.appendChild(targetBadge); top.appendChild(stateEl);
+      card.appendChild(top);
+
+      const h3 = document.createElement("h3"); h3.textContent = it.title || (it.kind === "call" ? "Buddy is calling" : "Reminder from Buddy");
+      card.appendChild(h3);
+      if (it.body) { const p = document.createElement("p"); p.textContent = it.body; card.appendChild(p); }
+
+      // per-phone receipts / progress
+      const receipts = (it.receipts || []).slice();
+      if (st.key === "delivered" || st.key === "partial" || receipts.length) {
+        const rc = document.createElement("div"); rc.className = "receipts";
+        receipts.forEach(function (r) {
+          const chip = document.createElement("span"); chip.className = "receipt";
+          chip.textContent = "✓ " + (r.name || "Phone") + " · " + timeOnly(r.at);
+          chip.title = "Delivered to " + (r.name || r.deviceId) + (r.role ? " (" + r.role + ")" : "");
+          rc.appendChild(chip);
+        });
+        if (target > 1 || (single && !receipts.length)) {
+          const waiting = [];
+          const got = new Set(receipts.map(function (r) { return r.deviceId; }));
+          state.devices.forEach(function (d) {
+            const wanted = !single || d.id === it.to;
+            if (wanted && !got.has(d.id) && !it.cancelled) waiting.push(d.name || "phone");
+          });
+          waiting.slice(0, 4).forEach(function (name) {
+            const chip = document.createElement("span"); chip.className = "receipt waiting";
+            chip.textContent = "… " + name;
+            rc.appendChild(chip);
+          });
+          if (waiting.length > 4) {
+            const more = document.createElement("span"); more.className = "receipt waiting";
+            more.textContent = "+" + (waiting.length - 4) + " more";
+            rc.appendChild(more);
+          }
+        }
+        if (rc.childNodes.length) card.appendChild(rc);
+      }
+
+      if (st.key === "partial") {
+        const note = document.createElement("div"); note.className = "progress-note";
+        note.innerHTML = "Delivered to <b>" + delivered + " of " + target + "</b> phones — waiting for the rest.";
+        card.appendChild(note);
+      }
+
+      const foot = document.createElement("div"); foot.className = "item-foot";
+      const when = document.createElement("span"); when.className = "when";
+      when.textContent = whenText(it, st);
+      foot.appendChild(when);
+      const spacer = document.createElement("span"); spacer.className = "spacer"; foot.appendChild(spacer);
+
+      if (!it.cancelled && delivered === 0) {
+        const cancel = document.createElement("button");
+        cancel.type = "button"; cancel.className = "btn btn-ghost btn-sm"; cancel.textContent = "Cancel";
+        cancel.title = "Stop this before any phone receives it";
+        cancel.addEventListener("click", async function () {
+          cancel.disabled = true;
+          try { await api("/api/room/cancel", { id: it.id }); toast("Cancelled — it won't reach any phone"); await loadRoom(true); }
+          catch (e) { toast(e.message || "Could not cancel", true); cancel.disabled = false; await loadRoom(false); }
+        });
+        foot.appendChild(cancel);
+      }
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "btn btn-danger btn-sm"; del.textContent = "Delete";
+      del.title = "Remove from this queue";
+      del.addEventListener("click", async function () {
+        del.disabled = true;
+        try { await api("/api/room/delete", { id: it.id }); toast("Removed from the queue"); await loadRoom(true); }
+        catch (e) { toast(e.message || "Could not delete", true); del.disabled = false; }
+      });
+      foot.appendChild(del);
+      card.appendChild(foot);
+      list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+
+  els.refreshBtn.addEventListener("click", function () { loadRoom(true); toast("Refreshed"); });
+
+  /* ---------------- boot ---------------- */
+
+  renderTemplates();
+  setKind("message");
+  setWhen("now");
+  loadHealth();
+  loadRoom(false);
+
+  setInterval(function () {
+    if (document.visibilityState === "visible") loadRoom(false);
+  }, 5000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") loadRoom(false);
+  });
+  setInterval(function () { if (document.visibilityState === "visible") loadHealth(); }, 60000);
+})();
+</script>
+</body>
+</html>

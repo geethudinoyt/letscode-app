@@ -1,0 +1,14 @@
+{
+  "name": "letscode-app-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Landing page for the Let's Code Android app with APK download",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.102.0"
+  }
+}

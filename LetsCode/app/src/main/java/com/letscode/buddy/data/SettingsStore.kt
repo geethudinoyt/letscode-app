@@ -1,0 +1,90 @@
+package com.letscode.buddy.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.letscode.buddy.core.ModelIds
+import com.letscode.buddy.core.RuntimePrefs
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+private val Context.dataStore by preferencesDataStore(name = "buddy_settings")
+
+@Serializable
+data class AppSettings(
+    val onboardingDone: Boolean = false,
+    val name: String = "",
+    val role: String = "Participant",
+    val eventName: String = "HackNite 2026",
+    val startAt: Long = 0L,
+    val deadlineAt: Long = 0L,
+    val wakeOnStart: Boolean = true,
+    val dailyBriefEnabled: Boolean = false,
+    val dailyBriefMinute: Int = 8 * 60,
+    val themeMode: String = "system",
+    val dynamicColor: Boolean = false,
+    val speechRate: Float = 1.0f,
+    val haptics: Boolean = true,
+    val activeDocId: Long = -1L,
+    val checklistScannedDocId: Long = -1L,
+    /** Which on-device model is selected: [ModelIds.GEMMA_4_E2B] (default, smart) or [ModelIds.QWEN_0_5B] (lite). */
+    val modelId: String = ModelIds.GEMMA_4_E2B,
+    /** Cloudflare Worker base URL of the Buddy Control Room (ships pointed at the hackathon Worker). */
+    val workerUrl: String = com.letscode.buddy.BuildConfig.DEFAULT_WORKER_URL,
+    /** Stable id of this phone in the Control Room; every app joins automatically, no pairing code. */
+    val deviceId: String = "",
+    /** Use the cloud LLM (Llama 3.3 70B / Gemma-class via Workers AI) when online. */
+    val cloudAi: Boolean = true,
+    /** Use the neural cloud voice (Deepgram Aura) for call speech when online. */
+    val cloudVoice: Boolean = true,
+    /**
+     * Keep a live connection to the Control Room (foreground service + WebSocket) so organizer
+     * broadcasts arrive within about a second even when the app is closed.
+     */
+    val backgroundLink: Boolean = true,
+)
+
+class SettingsStore(private val context: Context) {
+    private val key = stringPreferencesKey("settings_json")
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        decode(prefs[key])
+    }
+
+    suspend fun get(): AppSettings = decode(context.dataStore.data.first()[key])
+
+    suspend fun update(transform: (AppSettings) -> AppSettings) {
+        context.dataStore.edit { prefs ->
+            val next = transform(decode(prefs[key]))
+            prefs[key] = json.encodeToString(AppSettings.serializer(), next)
+            RuntimePrefs.sync(context, next)
+        }
+    }
+
+    suspend fun setActiveDoc(docId: Long) = update { it.copy(activeDocId = docId) }
+    suspend fun setChecklistScanned(docId: Long) = update { it.copy(checklistScannedDocId = docId) }
+
+    private fun decode(raw: String?): AppSettings {
+        val s = if (raw.isNullOrBlank()) AppSettings()
+        else runCatching { json.decodeFromString(AppSettings.serializer(), raw) }.getOrDefault(AppSettings())
+        // Migrate retired/unknown model ids (e.g. the old "qwen1.5b") to the smart default so the
+        // UI shows the right active model and RuntimePrefs always carries a valid catalog id.
+        val canonical = com.letscode.buddy.ai.BuddyModels.byId(s.modelId).id
+        // Auto-connect: installs from before the built-in Control Room have a blank Worker URL —
+        // they switch to the bundled hackathon Worker. (Saving a blank URL also snaps back to it.)
+        val url = s.workerUrl.trim().ifBlank { com.letscode.buddy.BuildConfig.DEFAULT_WORKER_URL }
+        val role = "Participant"
+        // Existing installs carry the previous default event name — migrate to HackNite.
+        val eventName = s.eventName.trim().let {
+            if (it.isBlank() || it.equals("HackNova 2026", ignoreCase = true)) "HackNite 2026" else it
+        }
+        return if (canonical != s.modelId || url != s.workerUrl || s.role != role || eventName != s.eventName) {
+            s.copy(modelId = canonical, workerUrl = url, role = role, eventName = eventName)
+        } else s
+    }
+}
