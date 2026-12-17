@@ -3,19 +3,24 @@
 **Download page:** https://letscode-app.djalokyt27.workers.dev/
 **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
 
-Let's Code is the free Android companion app for HackNova 2026: handbook Q&A with page citations,
-natural voice calls, instant organizer reminders and calls, an offline Gemma mode, and the
-**AI Bridge** that turns a participant's phone into a local OpenAI-compatible endpoint for the app
-they are building.
+Let's Code is the free Android companion app for HackNova 2026 participants: handbook Q&A with
+page citations, natural voice calls, instant organizer reminders and calls, an offline Gemma mode,
+and the **AI Bridge** that turns a participant's phone into a local OpenAI-compatible endpoint for
+the app they are building.
 
-## Release v2.5.0
+## Release v2.6.0 — Participant Edition
 
-- APK: `LetsCode-v2.5.0.apk`
-- Size: 185.6 MB (194,586,506 bytes)
+- APK: `LetsCode-v2.6.0.apk`
+- Size: 185.6 MB (194,570,098 bytes)
 - Requires: Android 8.0+ (minSdk 26)
-- SHA-256: `bc7126933b25f2fe289bfc23998366455d1b259e2b806df1f61c138383fbea5a`
+- SHA-256: `122c7d5c92240140f570536b9d39a16b6d515253abf742d08c6ea4cd5b6c3340`
 
-The APK is attached to the [v2.5.0 release](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.5.0)
+This update removes all organizer/admin controls from the APK: no dashboard links, no Worker URL
+field, no sync/test/website buttons and no role picker. Every profile is locked to **Participant**
+(existing profiles are migrated), while organizer alerts, WhatsApp-style calls, cloud/offline AI
+and the AI Bridge keep working automatically.
+
+The APK is attached to the [v2.6.0 release](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.6.0)
 and served through the download page above.
 
 ## Install
