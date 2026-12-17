@@ -181,6 +181,19 @@ class AgentParserTest {
     }
 
     @Test
+    fun coachWhatNow() {
+        assertEquals(AgentIntent.WhatNow, parse("what should I do now?"))
+        assertEquals(AgentIntent.WhatNow, parse("What should I do next?"))
+        assertEquals(AgentIntent.WhatNow, parse("what now"))
+        assertEquals(AgentIntent.WhatNow, parse("coach me"))
+        assertEquals(AgentIntent.WhatNow, parse("what's my next step?"))
+        assertEquals(AgentIntent.WhatNow, parse("next best action"))
+        assertEquals(AgentIntent.WhatNow, parse("what do I focus on next?"))
+        // Schedule list still wins for "what's next?".
+        assertEquals(AgentIntent.ListSchedule, parse("what's next?"))
+    }
+
+    @Test
     fun helpAndNonCommands() {
         assertEquals(AgentIntent.Help, parse("help"))
         assertEquals(AgentIntent.Help, parse("What can you do?"))

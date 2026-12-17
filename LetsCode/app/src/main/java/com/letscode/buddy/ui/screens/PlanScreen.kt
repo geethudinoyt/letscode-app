@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -463,7 +464,7 @@ private fun ScheduleRow(
     val reason = CallReason.fromKey(call.reason)
     val tint = when (reason) {
         CallReason.EVENT_START -> MaterialTheme.colorScheme.primary
-        CallReason.DEADLINE_2H -> MaterialTheme.colorScheme.secondary
+        CallReason.DEADLINE_6H, CallReason.DEADLINE_2H -> MaterialTheme.colorScheme.secondary
         CallReason.DEADLINE_30M -> MaterialTheme.colorScheme.error
         CallReason.DAILY_BRIEF -> MaterialTheme.colorScheme.tertiary
         CallReason.CLOUD_MESSAGE -> MaterialTheme.colorScheme.tertiary
@@ -474,7 +475,7 @@ private fun ScheduleRow(
     }
     val icon = when (reason) {
         CallReason.EVENT_START -> Icons.Rounded.PhoneInTalk
-        CallReason.DEADLINE_2H -> Icons.Rounded.Snooze
+        CallReason.DEADLINE_6H, CallReason.DEADLINE_2H -> Icons.Rounded.Snooze
         CallReason.DEADLINE_30M -> Icons.Rounded.Alarm
         CallReason.DAILY_BRIEF -> Icons.Rounded.Schedule
         CallReason.TEST -> Icons.Rounded.Alarm
@@ -559,6 +560,7 @@ private fun PermissionsCard(onOpenSettings: () -> Unit) {
     val fullScreenOk = remember(tick) { PermissionChecks.canUseFullScreenIntent(context) }
     val exactOk = remember(tick) { PermissionChecks.canScheduleExact(context) }
     val micOk = remember(tick) { PermissionChecks.canRecordAudio(context) }
+    val batteryOk = remember(tick) { PermissionChecks.isIgnoringBatteryOptimizations(context) }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
@@ -615,6 +617,18 @@ private fun PermissionsCard(onOpenSettings: () -> Unit) {
                 } else {
                     openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:${context.packageName}")))
                 }
+            },
+        )
+        PermissionRow(
+            icon = Icons.Rounded.BatterySaver,
+            title = "Unrestricted battery",
+            body = "Stops Android and phone makers from sleeping Buddy's alert link. Keep \u201cStay reachable when closed\u201d on too.",
+            ok = batteryOk,
+            actionLabel = "Allow",
+            onAction = {
+                openSystem(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:${context.packageName}")),
+                )
             },
         )
         PermissionRow(

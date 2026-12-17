@@ -110,7 +110,7 @@ class AppIntegrationTest {
         val day2 = day1.plusDays(1)
         val day1Key = "event_day_${day1.toEpochDay()}_brief"
         val day2Key = "event_day_${day2.toEpochDay()}_brief"
-        val baseKeys = setOf("event_start", "deadline_2h", "deadline_30m", "daily_brief")
+        val baseKeys = setOf("event_start", "deadline_6h", "deadline_2h", "deadline_30m", "daily_brief")
 
         vm.completeOnboarding("Ari", "Participant", "HackNite 2026", startAt, deadlineAt, true)
         pumpUntil(label = "onboarding saved") { vm.settings.value.onboardingDone }
@@ -705,6 +705,51 @@ class AppIntegrationTest {
         assertFalse(reread.haptics)
         assertEquals(1.2f, reread.speechRate, 0.001f)
         assertEquals("Ari", reread.name)
+
+        // ---------------------------------------------------------------- Submission Pack + WhatNow coach (v3.0)
+        val emptyPack = com.letscode.buddy.core.SubmissionPack.evaluate(vm.settings.value)
+        assertEquals(0, emptyPack.ready)
+        assertEquals(6, emptyPack.total)
+        val whatFirst = runAgent("what should I do now?")
+        assertNotNull(whatFirst)
+        assertTrue(whatFirst!!.reply.contains("Do this next"))
+        assertTrue("reply was: ${whatFirst.reply}", whatFirst.reply.contains("project title", ignoreCase = true))
+        assertTrue(whatFirst.reply.contains("Submission Pack: **0/6 ready**"))
+        vm.updateSubmission(
+            "Let's Code",
+            "An offline-first hackathon buddy that answers from your handbook, rings you like a phone call and keeps your team on schedule.",
+            "https://github.com/example/lets-code",
+            "https://youtu.be/demo",
+            "Install the Android debug APK or run ./gradlew assembleDebug",
+            true,
+            true,
+        )
+        pumpUntil(label = "submission pack saved") {
+            com.letscode.buddy.core.SubmissionPack.evaluate(vm.settings.value).allReady
+        }
+        val savedPack = com.letscode.buddy.core.SubmissionPack.evaluate(runBlocking { ServiceLocator.settings.get() })
+        assertTrue(savedPack.allReady)
+        assertEquals(6, savedPack.ready)
+        val portal = com.letscode.buddy.core.SubmissionPack.portalText(runBlocking { ServiceLocator.settings.get() })
+        assertTrue(portal.contains("PROJECT TITLE: Let's Code"))
+        assertTrue(portal.contains("JUDGE ACCESS: Confirmed"))
+        val whatReady = runAgent("coach me")
+        assertNotNull(whatReady)
+        assertTrue("reply was: ${whatReady!!.reply}", whatReady.reply.contains("submission-ready"))
+        assertTrue(whatReady.reply.contains("Submission Pack: **6/6 ready**"))
+        val statusPack = runAgent("time left")
+        assertTrue(statusPack!!.reply.contains("Submission Pack:** 6/6 ready"))
+
+        // Wi-Fi-only model downloads default on and toggle from Settings (mirrored into RuntimePrefs).
+        assertTrue(vm.settings.value.wifiOnlyModelDownload)
+        vm.setWifiOnlyModelDownload(false)
+        pumpUntil(label = "wifi-only model download off") {
+            !vm.settings.value.wifiOnlyModelDownload && !com.letscode.buddy.core.RuntimePrefs.wifiOnlyModelDownload()
+        }
+        vm.setWifiOnlyModelDownload(true)
+        pumpUntil(label = "wifi-only model download on") {
+            vm.settings.value.wifiOnlyModelDownload && com.letscode.buddy.core.RuntimePrefs.wifiOnlyModelDownload()
+        }
 
         // ---------------------------------------------------------------- Time-zone-aware wall-clock plans
         val ny = java.time.ZoneId.of("America/New_York")

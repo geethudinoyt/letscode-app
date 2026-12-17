@@ -24,6 +24,7 @@ sealed interface AgentIntent {
     data object ListSchedule : AgentIntent
     data object ListTasks : AgentIntent
     data object Status : AgentIntent
+    data object WhatNow : AgentIntent
     data object Help : AgentIntent
 
     enum class CancelScope { NEXT, ALL_REMINDERS, TIMERS }
@@ -46,6 +47,7 @@ object AgentParser {
 
         // 1) Help / capability questions.
         if (HELP.matches(plain)) return AgentIntent.Help
+        if (WHAT_NOW_RES.matches(plain)) return AgentIntent.WhatNow
 
         // 2) Read-only list & status questions (allowed to look like questions).
         if (LIST_SCHEDULE_RES.any { it.matches(plain) }) return AgentIntent.ListSchedule
@@ -93,7 +95,10 @@ object AgentParser {
         Regex("""^(?:what(?:'s|s|\s+is)?\s+next|next\s+up|what(?:'s|s|\s+is)\s+up\s+next|what(?:'s|s|\s+is)\s+the\s+next\s+(?:call|reminder|alarm|ring|thing))$"""),
         Regex("""^(?:(?:show|list|tell|read|give|see)\s+)?(?:me\s+)?(?:my\s+|the\s+)?(?:upcoming\s+|next\s+|scheduled\s+)?(?:schedule|reminders?|alarms?|calls?|plan|agenda)(?:\s+(?:list|please|for\s+today|today|now))?$"""),
         Regex("""^(?:what(?:'s|s|\s+is|\s+are)?\s+(?:on\s+)?my\s+(?:schedule|agenda|plan|reminders?|alarms?)|what\s+do\s+i\s+have\s+(?:next|coming\s+up|scheduled|planned|on)|what(?:'s|s|\s+is)\s+coming\s+up|when(?:'s|s|\s+is)\s+my\s+next\s+(?:call|reminder|alarm|ring)|what(?:'s|s|\s+is)\s+my\s+next\s+(?:call|reminder|alarm))$"""),
-        Regex("""^(?:what\s+should\s+i\s+do\s+next|what\s+now)$"""),
+    )
+
+    private val WHAT_NOW_RES = Regex(
+        """^(?:what\s+should\s+i\s+do(?:\s+(?:now|next))?|what\s+do\s+i\s+do(?:\s+now|\s+next)?|what'?s\s+(?:my\s+)?next\s+(?:best\s+)?(?:move|step|action)|next\s+best\s+action|what\s+now|what\s+do\s+i\s+focus\s+on(?:\s+next)?|give\s+me\s+(?:my\s+)?next\s+(?:step|action)|coach\s+me|what\s+would\s+you\s+do(?:\s+now)?)$""",
     )
 
     private val LIST_TASKS_RES = listOf(

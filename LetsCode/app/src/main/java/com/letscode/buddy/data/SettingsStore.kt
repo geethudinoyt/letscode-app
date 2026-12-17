@@ -58,6 +58,21 @@ data class AppSettings(
      * Blank means "follow the phone's current time zone".
      */
     val timezoneId: String = "",
+    // ---- Submission Pack (v3.0) ----
+    val submissionTitle: String = "",
+    val submissionPitch: String = "",
+    val submissionRepo: String = "",
+    val submissionVideo: String = "",
+    val submissionBuild: String = "",
+    val submissionReadme: Boolean = false,
+    val submissionJudgeAccess: Boolean = false,
+    // ---- Organizer handbook sync bookkeeping (v3.0) ----
+    /** Signature ("version:addendaRev") of the organizer handbook already indexed on this phone. */
+    val syncedHandbookSig: String = "",
+    /** Document id of the locally indexed organizer handbook, replaced when a new version arrives. */
+    val syncedHandbookDocId: Long = -1L,
+    /** Only download the optional on-device model over Wi-Fi (protects mobile data). */
+    val wifiOnlyModelDownload: Boolean = true,
 )
 
 class SettingsStore(private val context: Context) {

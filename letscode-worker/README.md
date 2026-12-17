@@ -39,6 +39,33 @@ handbook, last asked) with per-gap resolve (`POST /api/room/gaps/delete {id}`) a
 (`{all:true}`). This closes the support loop: participants see gaps under Docs → Handbook health,
 organizers see exactly what to update, then broadcast a note and clear the gap.
 
+## Team Rooms, mentor help, handbook publishing & FAQ addenda (v3.0.0)
+
+- **Team Rooms:** `POST /api/room/team/{create,join,leave,state,task/add,task/toggle,task/delete,status,nudge}`
+  with `{deviceId, name, ...}`. Teams live in the Durable Object (`teams` key, 6-character codes,
+  up to 12 members and 80 tasks each, empty teams pruned after 7 days). `join` returns the caller's
+  team with online flags; `task/toggle` records `doneBy`/`doneAt`; `status` accepts
+  `building|break|sleeping|blocked|demo` + a 60-char note; `nudge` pushes a `kind:"message"` item
+  (`source:"team-nudge"`) to every other member so their phones show a Buddy notification.
+- **Mentor help queue (`Get unstuck`):** `POST /api/room/help/{ask,list,answer,resolve}` with
+  `{deviceId, name, track, blocker, tried, link}` for `ask`, `{deviceId}` for `list` (the phone's
+  own requests), `{id, answer, by}` for `answer`, and `{id}` for `resolve`. Answering marks the
+  request `answered` and pushes a `kind:"message"` item (`source:"help-answer"`,
+  title "Mentor answered your help request") to the asker's device. Up to 3 open requests per device.
+- **Organizer handbook publishing:** `POST /api/room/handbook {title, text}` (20–100,000 chars)
+  increments the handbook version, stores `{version, title, text, updatedAt}`, and pushes
+  `{type:"handbook"}` to every connected phone. `POST /api/room/gaps/answer {id, answer}` appends an
+  **Organizer FAQ addendum** `{id, question, answer, createdAt}` (`addenda` list, `addendaRev`)
+  and removes the gap, then pushes `{type:"handbook"}`.
+- **Join payload:** `POST /api/room/join` accepts `handbookSig` and now returns `team`,
+  `handbookSig` (`"<version>:<addendaRev>"`) and — only when the phone's signature differs — `handbook`
+  and `addenda`. Phones re-index the combined text automatically (`OrganizerHandbookSync`).
+- **Dashboard snapshot:** `GET /api/room` now also returns `help`, `teams` and `handbook`
+  metadata. The Control Room page adds **Help requests** (answer → notification, resolve),
+  **Publish handbook update** (paste or load .txt/.md, publish to all phones, live status) and
+  **Teams in the room**, and each **Handbook gaps** row gets **Answer inline → FAQ** with a
+  one-line answer box.
+
 ## Deploy
 
 **Live now:** `https://letscode-buddy.djalokyt27.workers.dev` (deployed on the Cloudflare account signed

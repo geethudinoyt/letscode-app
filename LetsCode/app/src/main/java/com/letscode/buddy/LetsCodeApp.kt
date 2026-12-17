@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.letscode.buddy.calls.CallNotifier
 import com.letscode.buddy.calls.CloudSyncWorker
+import com.letscode.buddy.calls.RoomWatchdog
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import java.util.concurrent.TimeUnit
 
@@ -19,6 +20,8 @@ class LetsCodeApp : Application() {
         CallNotifier.ensureChannels(this)
         ServiceLocator.modelManager.refresh()
         scheduleBackgroundCloudSync()
+        // Arm the keep-alive watchdog right away so a previously enabled alert link can revive.
+        RoomWatchdog.ensureScheduled(this)
     }
 
     private fun scheduleBackgroundCloudSync() {

@@ -62,6 +62,8 @@ class CloudLinkService : Service() {
         super.onCreate()
         ServiceLocator.init(applicationContext)
         ensureChannel()
+        // Alarm-based watchdog: HTTP reconcile + attempt to revive this link if the OS kills us.
+        RoomWatchdog.ensureScheduled(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -74,6 +76,7 @@ class CloudLinkService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        RoomWatchdog.ensureScheduled(applicationContext)
         if (starting) loopJob = scope.launch { runLink() }
         return START_STICKY
     }
@@ -81,7 +84,10 @@ class CloudLinkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Deliberately keep running: the whole point is to stay reachable after the UI is swiped away.
+        // Keep running after the UI is swiped away. Also ask the watchdog for a quick 20 s check:
+        // if an OEM kills this service when the task is removed, that alarm reconciles and tries
+        // to bring the live link back almost immediately.
+        RoomWatchdog.quickCheck(applicationContext)
     }
 
     override fun onDestroy() {
@@ -193,6 +199,13 @@ class CloudLinkService : Service() {
                     scope.launch { runCatching { sync.handleCancel(id) } }
                 },
                 onClosed = { reason -> if (!closed.isCompleted) closed.complete(reason) },
+                onHandbook = {
+                    // Organizer published a handbook update or FAQ addendum: pull and re-index now.
+                    scope.launch {
+                        WakeBriefly.acquire(applicationContext, 25_000L)
+                        runCatching { sync.syncNow() }
+                    }
+                },
             )
             if (ws == null) {
                 failures++
@@ -212,10 +225,10 @@ class CloudLinkService : Service() {
                 connected = false
                 updateNotification("Reconnecting…")
             }
-            // While the socket is open, reconcile every 60 s as a safety net (also pushes profile changes).
+            // While the socket is open, reconcile every 45 s as a safety net (also pushes profile changes).
             val resync = scope.launch {
                 while (isActive) {
-                    delay(60_000)
+                    delay(45_000)
                     runCatching { sync.syncNow() }
                 }
             }

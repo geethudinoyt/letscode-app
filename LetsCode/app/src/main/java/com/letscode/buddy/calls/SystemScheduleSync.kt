@@ -77,6 +77,15 @@ object SystemScheduleSync {
             defaultEnabled = s.wakeOnStart,
         )
         upsertBuiltIn(
+            key = "deadline_6h",
+            title = "6 hours to submit",
+            subtitle = "Open your Submission Pack \u2014 lock in the demo video, README and repo link",
+            reason = CallReason.DEADLINE_6H,
+            triggerAt = s.deadlineAt - 6 * 60 * 60 * 1000L,
+            repeatDaily = false,
+            defaultEnabled = true,
+        )
+        upsertBuiltIn(
             key = "deadline_2h",
             title = "2 hours to submit",
             subtitle = "Portal closes at ${TimeFmt.formatClock(s.deadlineAt, zone)} \u2014 final checks",

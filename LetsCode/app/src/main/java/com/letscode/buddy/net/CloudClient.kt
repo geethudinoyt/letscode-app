@@ -45,6 +45,77 @@ data class CloudFeed(
     val online: Int,
     val total: Int,
     val serverTime: Long,
+    val team: TeamInfo? = null,
+    val handbookSig: String = "",
+    val handbook: CloudHandbookPayload? = null,
+    val addenda: List<CloudAddendum> = emptyList(),
+)
+
+/** Team Room state shared by teammates (v3.0). */
+data class TeamMember(
+    val id: String,
+    val name: String,
+    val status: String,
+    val note: String,
+    val online: Boolean,
+    val lastSeen: Long,
+)
+
+data class TeamTask(
+    val id: String,
+    val title: String,
+    val done: Boolean,
+    val doneBy: String,
+    val doneAt: Long,
+    val createdBy: String,
+    val createdAt: Long,
+)
+
+data class TeamInfo(
+    val code: String,
+    val name: String,
+    val members: List<TeamMember>,
+    val tasks: List<TeamTask>,
+    val updatedAt: Long,
+)
+
+data class TeamActionOutcome(
+    val ok: Boolean,
+    val error: String = "",
+    val team: TeamInfo? = null,
+    val sent: Int = 0,
+)
+
+/** A "Get unstuck" mentor help request (v3.0). */
+data class HelpRequest(
+    val id: String,
+    val deviceId: String = "",
+    val name: String = "",
+    val track: String = "",
+    val blocker: String = "",
+    val tried: String = "",
+    val link: String = "",
+    val createdAt: Long = 0L,
+    val status: String = "open",
+    val answer: String = "",
+    val answeredBy: String = "",
+    val answeredAt: Long = 0L,
+)
+
+/** Organizer-published handbook version fetched from the Control Room (v3.0). */
+data class CloudHandbookPayload(
+    val version: Int,
+    val title: String,
+    val text: String,
+    val updatedAt: Long,
+)
+
+/** One organizer FAQ addendum created from an inline gap answer (v3.0). */
+data class CloudAddendum(
+    val id: String,
+    val question: String,
+    val answer: String,
+    val createdAt: Long,
 )
 
 /** One handbook gap aggregated on a phone: a question Buddy couldn't answer from the handbook. */
@@ -234,6 +305,7 @@ class CloudClient {
         event: String,
         appVersion: String,
         platform: String = "android",
+        handbookSig: String = "",
     ): CloudResult<CloudFeed> = withContext(Dispatchers.IO) {
         try {
             val payload = buildJsonObject {
@@ -243,22 +315,171 @@ class CloudClient {
                 put("event", event.take(48))
                 put("appVersion", appVersion.take(16))
                 put("platform", platform)
+                put("handbookSig", handbookSig.take(40))
             }
             val raw = postJson("$base/api/room/join", payload, connectMs = 5000, readMs = 15_000)
             val obj = parseObj(raw) ?: return@withContext CloudResult.Err(errorMessage(raw), raw.code)
             if (raw.code !in 200..299 || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
                 return@withContext CloudResult.Err(errorMessage(raw), raw.code)
             }
-            val items = obj["items"]?.jsonArray?.mapNotNull { parseReminder(it) }.orEmpty()
-            val room = obj["room"]?.jsonObject
+            val items = obj["items"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty().mapNotNull { parseReminder(it) }
+            val room = obj["room"]?.let { runCatching { it.jsonObject }.getOrNull() }
+            val handbookEl = obj["handbook"]?.let { runCatching { it.jsonObject }.getOrNull() }
+            val handbook = handbookEl?.let { ho ->
+                val text = ho["text"]?.jsonPrimitive?.contentOrNull ?: return@let null
+                CloudHandbookPayload(
+                    version = ho["version"]?.jsonPrimitive?.longOrNull?.toInt() ?: 1,
+                    title = ho["title"]?.jsonPrimitive?.contentOrNull ?: "Hackathon Handbook",
+                    text = text,
+                    updatedAt = ho["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+                )
+            }
+            val addenda = obj["addenda"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty().mapNotNull { el ->
+                val ao = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+                CloudAddendum(
+                    id = ao["id"]?.jsonPrimitive?.contentOrNull ?: "",
+                    question = ao["question"]?.jsonPrimitive?.contentOrNull ?: "",
+                    answer = ao["answer"]?.jsonPrimitive?.contentOrNull ?: "",
+                    createdAt = ao["createdAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+                )
+            }
             CloudResult.Ok(
                 CloudFeed(
                     items = items,
                     online = room?.get("online")?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                     total = room?.get("total")?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
                     serverTime = obj["time"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    team = parseTeam(obj["team"]),
+                    handbookSig = obj["handbookSig"]?.jsonPrimitive?.contentOrNull ?: "",
+                    handbook = handbook,
+                    addenda = addenda,
                 ),
             )
+        } catch (e: Throwable) {
+            CloudResult.Err(friendly(e))
+        }
+    }
+
+    private fun parseTeam(el: kotlinx.serialization.json.JsonElement?): TeamInfo? {
+        val o = el?.let { runCatching { it.jsonObject }.getOrNull() } ?: return null
+        if (o["code"]?.jsonPrimitive?.contentOrNull == null) return null
+        val members = o["members"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty().mapNotNull { m ->
+            val mo = runCatching { m.jsonObject }.getOrNull() ?: return@mapNotNull null
+            TeamMember(
+                id = mo["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
+                name = mo["name"]?.jsonPrimitive?.contentOrNull ?: "Teammate",
+                status = mo["status"]?.jsonPrimitive?.contentOrNull ?: "building",
+                note = mo["note"]?.jsonPrimitive?.contentOrNull ?: "",
+                online = mo["online"]?.jsonPrimitive?.booleanOrNull ?: false,
+                lastSeen = mo["lastSeen"]?.jsonPrimitive?.longOrNull ?: 0L,
+            )
+        }
+        val tasks = o["tasks"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty().mapNotNull { t ->
+            val to = runCatching { t.jsonObject }.getOrNull() ?: return@mapNotNull null
+            TeamTask(
+                id = to["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
+                title = to["title"]?.jsonPrimitive?.contentOrNull ?: "",
+                done = to["done"]?.jsonPrimitive?.booleanOrNull ?: false,
+                doneBy = to["doneBy"]?.jsonPrimitive?.contentOrNull ?: "",
+                doneAt = to["doneAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+                createdBy = to["createdBy"]?.jsonPrimitive?.contentOrNull ?: "",
+                createdAt = to["createdAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+            )
+        }
+        return TeamInfo(
+            code = o["code"]!!.jsonPrimitive.content,
+            name = o["name"]?.jsonPrimitive?.contentOrNull ?: "Team",
+            members = members,
+            tasks = tasks,
+            updatedAt = o["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+        )
+    }
+
+    private fun parseHelpRequest(el: kotlinx.serialization.json.JsonElement?): HelpRequest? {
+        val o = el?.let { runCatching { it.jsonObject }.getOrNull() } ?: return null
+        val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return null
+        return HelpRequest(
+            id = id,
+            deviceId = o["deviceId"]?.jsonPrimitive?.contentOrNull ?: "",
+            name = o["name"]?.jsonPrimitive?.contentOrNull ?: "",
+            track = o["track"]?.jsonPrimitive?.contentOrNull ?: "",
+            blocker = o["blocker"]?.jsonPrimitive?.contentOrNull ?: "",
+            tried = o["tried"]?.jsonPrimitive?.contentOrNull ?: "",
+            link = o["link"]?.jsonPrimitive?.contentOrNull ?: "",
+            createdAt = o["createdAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+            status = o["status"]?.jsonPrimitive?.contentOrNull ?: "open",
+            answer = o["answer"]?.jsonPrimitive?.contentOrNull ?: "",
+            answeredBy = o["answeredBy"]?.jsonPrimitive?.contentOrNull ?: "",
+            answeredAt = o["answeredAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+        )
+    }
+
+    /** Shared Team Room action: create/join/leave/state/task-add/task-toggle/task-delete/status/nudge. */
+    suspend fun teamAction(base: String, action: String, payload: JsonObject): TeamActionOutcome = withContext(Dispatchers.IO) {
+        try {
+            val raw = postJson("$base/api/room/team/$action", payload, connectMs = 5000, readMs = 15_000)
+            val obj = parseObj(raw)
+            if (raw.code !in 200..299 || obj == null || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+                return@withContext TeamActionOutcome(false, errorMessage(raw))
+            }
+            TeamActionOutcome(
+                ok = true,
+                team = parseTeam(obj["team"]),
+                sent = obj["sent"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            )
+        } catch (e: Throwable) {
+            TeamActionOutcome(false, friendly(e))
+        }
+    }
+
+    suspend fun helpAsk(
+        base: String,
+        deviceId: String,
+        name: String,
+        track: String,
+        blocker: String,
+        tried: String,
+        link: String,
+    ): CloudResult<HelpRequest> = withContext(Dispatchers.IO) {
+        try {
+            val raw = postJson(
+                "$base/api/room/help/ask",
+                buildJsonObject {
+                    put("deviceId", deviceId)
+                    put("name", name.take(40))
+                    put("track", track.take(60))
+                    put("blocker", blocker.take(300))
+                    put("tried", tried.take(240))
+                    put("link", link.take(200))
+                },
+                connectMs = 5000,
+                readMs = 15_000,
+            )
+            val obj = parseObj(raw)
+            if (raw.code !in 200..299 || obj == null || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+                return@withContext CloudResult.Err(errorMessage(raw), raw.code)
+            }
+            val req = parseHelpRequest(obj["request"]) ?: return@withContext CloudResult.Err("The help queue replied with an unexpected response.")
+            CloudResult.Ok(req)
+        } catch (e: Throwable) {
+            CloudResult.Err(friendly(e))
+        }
+    }
+
+    suspend fun helpList(base: String, deviceId: String): CloudResult<List<HelpRequest>> = withContext(Dispatchers.IO) {
+        try {
+            val raw = postJson(
+                "$base/api/room/help/list",
+                buildJsonObject { put("deviceId", deviceId) },
+                connectMs = 5000,
+                readMs = 15_000,
+            )
+            val obj = parseObj(raw)
+            if (raw.code !in 200..299 || obj == null || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+                return@withContext CloudResult.Err(errorMessage(raw), raw.code)
+            }
+            val list = obj["requests"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty().mapNotNull { parseHelpRequest(it) }
+            CloudResult.Ok(list)
         } catch (e: Throwable) {
             CloudResult.Err(friendly(e))
         }
@@ -326,6 +547,7 @@ class CloudClient {
         onItem: (CloudReminder) -> Unit,
         onCancel: (String) -> Unit,
         onClosed: (String) -> Unit,
+        onHandbook: () -> Unit = {},
     ): WebSocket? {
         if (offlineForTests) {
             onClosed("offline in unit tests")
@@ -358,6 +580,7 @@ class CloudClient {
                             when (obj["type"]?.jsonPrimitive?.contentOrNull) {
                                 "item" -> obj["item"]?.let { el -> parseReminder(el)?.let(onItem) }
                                 "cancel" -> obj["id"]?.jsonPrimitive?.contentOrNull?.let(onCancel)
+                                "handbook" -> onHandbook()
                                 "ping" -> runCatching { webSocket.send("{\"type\":\"pong\"}") }
                             }
                         }

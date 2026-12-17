@@ -19,6 +19,7 @@ import com.letscode.buddy.calls.AppVisibility
 import com.letscode.buddy.calls.CallCoordinator
 import com.letscode.buddy.calls.CloudLinkService
 import com.letscode.buddy.calls.HackathonPlanSync
+import com.letscode.buddy.calls.RoomWatchdog
 import com.letscode.buddy.calls.SystemScheduleSync
 import com.letscode.buddy.core.CallReason
 import com.letscode.buddy.core.CallRequest
@@ -37,7 +38,12 @@ import com.letscode.buddy.data.db.TaskEntity
 import com.letscode.buddy.docs.DocumentImporter
 import com.letscode.buddy.net.CloudHealth
 import com.letscode.buddy.net.CloudResult
+import com.letscode.buddy.net.HelpRequest
+import com.letscode.buddy.net.TeamActionOutcome
+import com.letscode.buddy.net.TeamInfo
 import com.letscode.buddy.net.prettyModelName
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.letscode.buddy.voice.TtsSpeaker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -134,6 +140,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Local OpenAI-compatible AI Bridge for participants' own apps. */
     val bridgeState: StateFlow<AiBridgeState> = ServiceLocator.bridge.state
 
+    // ---------------------------------------------------------------- Hackathon HQ (v3.0): team + mentor help
+    /** Current Team Room for this phone (null when not in a team). */
+    val team = MutableStateFlow<TeamInfo?>(null)
+    val teamBusy = MutableStateFlow(false)
+    val teamError = MutableStateFlow("")
+    /** This phone's mentor help requests ("Get unstuck"), newest first. */
+    val helpRequests = MutableStateFlow<List<HelpRequest>>(emptyList())
+    val helpBusy = MutableStateFlow(false)
+    val helpError = MutableStateFlow("")
+
     init {
         ServiceLocator.bridge.autoResume()
         modelManager.refresh()
@@ -188,6 +204,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 // WebSocket so broadcasts arrive in ~1 s even when the app is closed.
                 val isRobolectric = runCatching { android.os.Build.FINGERPRINT }.getOrNull().equals("robolectric", ignoreCase = true)
                 if (!isRobolectric && runCatching { settingsStore.get().backgroundLink }.getOrDefault(true)) {
+                    RoomWatchdog.ensureScheduled(app)
                     CloudLinkService.start(app)
                 }
             }
@@ -471,6 +488,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val s = settings.value
         val (title, subtitle) = when (reason) {
             CallReason.EVENT_START -> "Hackathon starts now" to "${s.eventName} is kicking off"
+            CallReason.DEADLINE_6H -> "6 hours to submit" to "Open your Submission Pack and lock in your final checks"
             CallReason.DEADLINE_2H -> "2 hours to submit" to "Final checks before the portal closes"
             CallReason.DAILY_BRIEF -> "Morning brief" to "Your ${s.eventName} game plan"
             CallReason.TEST -> "Let's Code · Test call" to "A quick hello from Buddy"
@@ -697,6 +715,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         scope.launch { settingsStore.update { it.copy(haptics = enabled) } }
     }
 
+    fun setWifiOnlyModelDownload(enabled: Boolean) {
+        scope.launch {
+            settingsStore.update { it.copy(wifiOnlyModelDownload = enabled) }
+            toast(if (enabled) "Model download set to Wi-Fi only." else "Model download can now use mobile data.")
+        }
+    }
+
+    /** Saves the Submission Pack fields (title, pitch, links, README & judge-access confirmations). */
+    fun updateSubmission(
+        title: String,
+        pitch: String,
+        repo: String,
+        video: String,
+        build: String,
+        readme: Boolean,
+        judge: Boolean,
+    ) {
+        scope.launch {
+            settingsStore.update {
+                it.copy(
+                    submissionTitle = title.trim().take(80),
+                    submissionPitch = pitch.trim().take(1200),
+                    submissionRepo = repo.trim().take(300),
+                    submissionVideo = video.trim().take(300),
+                    submissionBuild = build.trim().take(300),
+                    submissionReadme = readme,
+                    submissionJudgeAccess = judge,
+                )
+            }
+            toast("Submission Pack saved.")
+        }
+    }
+
     // ------------------------------------------------------------------ Cloudflare Control Room
 
     /** This phone's stable Control Room id, e.g. "DK7M2QP9X4RT" (A–Z/0–9, 13 chars). */
@@ -762,10 +813,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             settingsStore.update { it.copy(backgroundLink = enabled) }
             RuntimePrefs.sync(app, settingsStore.get())
             if (enabled) {
+                com.letscode.buddy.calls.RoomWatchdog.ensureScheduled(app)
                 CloudLinkService.start(app)
                 toast("Buddy stays reachable — broadcasts arrive even when the app is closed.")
             } else {
                 CloudLinkService.stop(app)
+                com.letscode.buddy.calls.RoomWatchdog.cancel(app)
                 toast("Background connection off — broadcasts arrive when you next open the app.")
             }
         }
@@ -810,6 +863,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _cloudStatus.update { it.copy(syncing = true) }
             try {
                 val out = cloudSync.syncNow()
+                if (out.ok) team.value = out.team
                 _cloudStatus.update { st ->
                     if (out.ok) {
                         st.copy(
@@ -867,6 +921,127 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             sampleTts.rate = s.speechRate.coerceIn(0.7f, 1.4f)
             sampleTts.speak(text) { }
             toast("Playing with your device's text-to-speech.")
+        }
+    }
+
+    // ------------------------------------------------------------------ Hackathon HQ: team room + mentor help (v3.0)
+
+    /** Shared wiring for Team Room actions: adds this phone's id/name and applies the returned team. */
+    private fun teamRequest(
+        action: String,
+        fill: (kotlinx.serialization.json.JsonObjectBuilder) -> Unit = {},
+        onResult: (TeamActionOutcome) -> Unit = {},
+    ) {
+        scope.launch {
+            val s = settingsStore.get()
+            val base = cloud.normalizeBase(s.workerUrl)
+            val id = cloud.normalizeCode(s.deviceId)
+            if (base.isBlank() || !cloud.validCode(id)) {
+                teamError.value = "Organizer alerts aren't connected yet \u2014 check your internet and try again."
+                onResult(TeamActionOutcome(false, teamError.value))
+                return@launch
+            }
+            teamBusy.value = true
+            val payload = buildJsonObject {
+                put("deviceId", id)
+                put("name", s.name.ifBlank { "Teammate" }.take(32))
+                fill(this)
+            }
+            val out = cloud.teamAction(base, action, payload)
+            teamBusy.value = false
+            if (out.ok) {
+                team.value = out.team
+                teamError.value = ""
+            } else {
+                teamError.value = out.error.ifBlank { "Couldn't reach the team room. Check your internet and try again." }
+            }
+            onResult(out)
+        }
+    }
+
+    /** Refreshes the Team Room state (safe to call repeatedly while the Team screen is open). */
+    fun refreshTeam() {
+        teamRequest("state")
+    }
+
+    fun createTeam(teamName: String) = teamRequest("create", { b -> b.put("teamName", teamName.trim().take(40)) })
+
+    fun joinTeam(code: String) = teamRequest("join", { b -> b.put("code", code.trim().uppercase().take(8)) })
+
+    fun leaveTeam() = teamRequest("leave")
+
+    fun addTeamTask(title: String) = teamRequest("task/add", { b -> b.put("title", title.trim().take(90)) })
+
+    fun toggleTeamTask(taskId: String) = teamRequest("task/toggle", { b -> b.put("taskId", taskId) })
+
+    fun deleteTeamTask(taskId: String) = teamRequest("task/delete", { b -> b.put("taskId", taskId) })
+
+    fun setTeamStatus(status: String, note: String) = teamRequest("status", { b ->
+        b.put("status", status.take(16))
+        b.put("note", note.trim().take(60))
+    })
+
+    fun nudgeTeam(message: String) = teamRequest(
+        "nudge",
+        { b -> b.put("message", message.trim().take(180)) },
+        { out ->
+            if (out.ok) {
+                toast(
+                    if (out.sent > 0) "Nudged ${out.sent} teammate${if (out.sent == 1) "" else "s"}."
+                    else "No teammates to nudge yet \u2014 share your team code.",
+                )
+            }
+        },
+    )
+
+    /** Loads this phone's mentor help requests ("Get unstuck"). */
+    fun refreshHelp() {
+        scope.launch {
+            val s = settingsStore.get()
+            val base = cloud.normalizeBase(s.workerUrl)
+            val id = cloud.normalizeCode(s.deviceId)
+            if (base.isBlank() || !cloud.validCode(id)) return@launch
+            when (val res = cloud.helpList(base, id)) {
+                is CloudResult.Ok -> {
+                    helpRequests.value = res.value
+                    helpError.value = ""
+                }
+                is CloudResult.Err -> {
+                    if (helpRequests.value.isEmpty()) helpError.value = res.message
+                }
+            }
+        }
+    }
+
+    /** Sends a structured "I'm stuck" request to the organizer mentor queue. */
+    fun submitHelp(track: String, blocker: String, tried: String, link: String, onDone: (Boolean) -> Unit = {}) {
+        scope.launch {
+            val s = settingsStore.get()
+            val base = cloud.normalizeBase(s.workerUrl)
+            val id = cloud.normalizeCode(s.deviceId)
+            if (base.isBlank() || !cloud.validCode(id)) {
+                val msg = "Organizer alerts aren't connected yet \u2014 check your internet and try again."
+                helpError.value = msg
+                toast(msg)
+                onDone(false)
+                return@launch
+            }
+            helpBusy.value = true
+            val res = cloud.helpAsk(base, id, s.name.ifBlank { "Participant" }, track, blocker, tried, link)
+            helpBusy.value = false
+            when (res) {
+                is CloudResult.Ok -> {
+                    helpError.value = ""
+                    refreshHelp()
+                    toast("Sent to mentors \u2014 you'll get a notification when they answer.")
+                    onDone(true)
+                }
+                is CloudResult.Err -> {
+                    helpError.value = res.message
+                    toast(res.message)
+                    onDone(false)
+                }
+            }
         }
     }
 

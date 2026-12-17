@@ -26,6 +26,7 @@ object RuntimePrefs {
     private const val KEY_SPEECH_RATE = "speech_rate"
     private const val KEY_LINK = "background_link"
     private const val KEY_TIMEZONE = "timezone_id"
+    private const val KEY_WIFI_ONLY = "wifi_only_model"
     private val DEVICE_ID_RE = Regex("^[A-Z0-9_-]{6,40}$")
 
     @Volatile
@@ -48,6 +49,7 @@ object RuntimePrefs {
             ?.putFloat(KEY_SPEECH_RATE, s.speechRate)
             ?.putBoolean(KEY_LINK, s.backgroundLink)
             ?.putString(KEY_TIMEZONE, s.timezoneId)
+            ?.putBoolean(KEY_WIFI_ONLY, s.wifiOnlyModelDownload)
             ?.apply()
     }
 
@@ -65,6 +67,8 @@ object RuntimePrefs {
     fun speechRate(): Float = prefs?.getFloat(KEY_SPEECH_RATE, 1.0f) ?: 1.0f
 
     fun backgroundLinkEnabled(): Boolean = prefs?.getBoolean(KEY_LINK, true) ?: true
+
+    fun wifiOnlyModelDownload(): Boolean = prefs?.getBoolean(KEY_WIFI_ONLY, true) ?: true
 
     /** Pinned time-zone id; blank means "follow the phone's current time zone". */
     fun timeZoneId(): String = prefs?.getString(KEY_TIMEZONE, "") ?: ""

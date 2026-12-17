@@ -100,6 +100,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Source passage shown when a citation pill ("p.3") is tapped. */
+    data class CitationPreview(
+        val page: Int,
+        val docTitle: String,
+        val text: String,
+    )
+
+    private val _citation = MutableStateFlow<CitationPreview?>(null)
+    val citation: StateFlow<CitationPreview?> = _citation.asStateFlow()
+
+    fun openCitation(page: Int) {
+        val id = _docId.value
+        viewModelScope.launch {
+            val doc = if (id > 0) runCatching { db.documentDao().get(id) }.getOrNull() else null
+            val chunks = if (id > 0) runCatching { db.chunkDao().forDoc(id) }.getOrDefault(emptyList()) else emptyList()
+            val text = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                chunks.filter { it.page == page }.joinToString("\n\n") { it.text.trim() }.trim()
+            }
+            _citation.value = CitationPreview(
+                page = page,
+                docTitle = doc?.title ?: "Handbook",
+                text = text.ifBlank { "No passage is stored for page $page in this handbook. It may have been updated or replaced \u2014 open the file to check the page." }.take(1600),
+            )
+        }
+    }
+
+    fun closeCitation() {
+        _citation.value = null
+    }
+
     /** Re-queues a failed async question and asks the background worker to try again. */
     fun retryAsync(q: AsyncQuestionEntity) {
         viewModelScope.launch {

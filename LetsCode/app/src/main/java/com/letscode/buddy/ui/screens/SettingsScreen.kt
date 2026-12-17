@@ -118,6 +118,7 @@ fun SettingsScreen(
     onSetDynamicColor: (Boolean) -> Unit,
     onSetSpeechRate: (Float) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
+    onSetWifiOnly: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
     onSetTimezone: (String) -> Unit,
 ) {
@@ -407,6 +408,15 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                SettingSwitchRow(
+                    icon = Icons.Rounded.Download,
+                    title = "Download over Wi-Fi only",
+                    body = "Wait for Wi-Fi before starting or resuming the 2.5 GB model download, so it never eats mobile data.",
+                    checked = settings.wifiOnlyModelDownload,
+                    onCheckedChange = onSetWifiOnly,
+                    showIcon = false,
+                )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "The core APK stays lightweight: no model weights are bundled and the model is never required. Download Gemma 4 E2B once (2.5 GB, a Gemma-class model with 2B effective parameters, mixed 2/4/8-bit, running fully offline on LiteRT-LM) only if you want answers without a connection. With Cloud AI connected it is your offline fallback; Buddy Agent, calls, alarms and the autopilot work without either.",

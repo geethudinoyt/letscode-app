@@ -14,6 +14,7 @@ import com.letscode.buddy.net.CloudClient
 import com.letscode.buddy.net.CloudGapReport
 import com.letscode.buddy.net.CloudReminder
 import com.letscode.buddy.net.CloudResult
+import com.letscode.buddy.net.TeamInfo
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -52,6 +53,7 @@ class CloudSync(
         val total: Int = 0,
         val online: Int = 0,
         val phones: Int = 0,
+        val team: TeamInfo? = null,
     )
 
     private data class Wiring(val base: String, val deviceId: String)
@@ -88,12 +90,17 @@ class CloudSync(
                 role = s.role,
                 event = s.eventName,
                 appVersion = BuildConfig.VERSION_NAME,
+                handbookSig = s.syncedHandbookSig,
             )
         ) {
             is CloudResult.Err -> return@withLock Outcome(false, res.message)
             is CloudResult.Ok -> res.value
         }
         val now = System.currentTimeMillis()
+        // Organizer-published handbook / FAQ addenda: re-index locally when a new signature arrives.
+        if (feed.handbook != null || feed.addenda.isNotEmpty()) {
+            runCatching { OrganizerHandbookSync.apply(context, db, settings, feed, now) }
+        }
         var delivered = 0
         var scheduled = 0
         val dao = db.cloudEventDao()
@@ -119,6 +126,7 @@ class CloudSync(
             total = feed.items.size,
             online = feed.online,
             phones = feed.total,
+            team = feed.team,
         )
     }
 
@@ -128,6 +136,9 @@ class CloudSync(
      * deliver twice.
      */
     suspend fun handleStreamedItem(item: CloudReminder) = mutex.withLock {
+        // Keep the CPU awake for a moment so the notification / full-screen call is posted and
+        // the ringtone starts even if the device just woke from Doze for this socket packet.
+        WakeBriefly.acquire(context, 20_000L)
         val w = wiring() ?: return@withLock
         processItem(w.base, w.deviceId, item, System.currentTimeMillis(), db.cloudEventDao(), db.scheduleDao())
         Unit
@@ -283,6 +294,7 @@ class CloudSync(
     }
 
     private suspend fun deliverNow(item: CloudReminder) {
+        WakeBriefly.acquire(context, 15_000L)
         val title = displayTitle(item)
         if (item.kind == "call") {
             val request = CallRequest(

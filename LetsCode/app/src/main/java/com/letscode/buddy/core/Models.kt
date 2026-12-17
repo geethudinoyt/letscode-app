@@ -2,6 +2,7 @@ package com.letscode.buddy.core
 
 enum class CallReason(val key: String) {
     EVENT_START("event_start"),
+    DEADLINE_6H("deadline_6h"),
     DEADLINE_2H("deadline_2h"),
     DEADLINE_30M("deadline_30m"),
     DAILY_BRIEF("daily_brief"),

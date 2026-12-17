@@ -176,8 +176,33 @@ class ModelManager private constructor(context: Context) {
             setState(spec.id, ModelState.Ready)
             return
         }
+        // Protect limited mobile data: wait for Wi-Fi unless the participant turned the limit off.
+        if (com.letscode.buddy.core.RuntimePrefs.wifiOnlyModelDownload() && !onUnmeteredNetwork()) {
+            val have = if (partFor(spec).exists()) partFor(spec).length() else 0L
+            setState(
+                spec.id,
+                ModelState.Error(
+                    "Waiting for Wi-Fi \u2014 connect to Wi-Fi, or turn off \u201cDownload over Wi-Fi only\u201d in Settings to use mobile data.",
+                    have,
+                ),
+            )
+            return
+        }
         val gen = generations[spec.id] ?: 0
         jobs[spec.id] = scope.launch { runDownload(spec, gen) }
+    }
+
+    /** True when the active network is Wi-Fi/Ethernet/unmetered (or the device reports no metering). */
+    private fun onUnmeteredNetwork(): Boolean {
+        return runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                ?: return true
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+            if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) return true
+            !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+        }.getOrDefault(false)
     }
 
     fun pause(spec: ModelSpec) {

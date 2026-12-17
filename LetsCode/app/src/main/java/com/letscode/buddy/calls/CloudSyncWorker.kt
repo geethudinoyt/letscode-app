@@ -16,6 +16,15 @@ class CloudSyncWorker(appContext: Context, params: WorkerParameters) : Coroutine
         ServiceLocator.init(applicationContext)
         return try {
             val outcome = ServiceLocator.cloudSync.syncNow()
+            if (outcome.ok) {
+                // A 15-minute safety-net sync is also a chance to revive the live WebSocket link.
+                runCatching {
+                    if (com.letscode.buddy.core.RuntimePrefs.backgroundLinkEnabled()) {
+                        RoomWatchdog.ensureScheduled(applicationContext)
+                        CloudLinkService.start(applicationContext)
+                    }
+                }
+            }
             // Not configured yet or a permanent rejection: nothing to retry. Network-ish failures retry.
             if (outcome.ok || outcome.message.startsWith("Add your") || outcome.message.startsWith("Invalid pairing")) {
                 Result.success()

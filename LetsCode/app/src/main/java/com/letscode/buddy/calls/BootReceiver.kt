@@ -41,9 +41,11 @@ class BootReceiver : BroadcastReceiver() {
                     )
                 }
                 ServiceLocator.scheduler.rescheduleAll()
-                // Re-open the live Control Room link after a reboot or app update.
-                if (RuntimePrefs.backgroundLinkEnabled() && RuntimePrefs.cloudConfigured()) {
-                    CloudLinkService.start(app)
+                // Re-open the live Control Room link after a reboot or app update and re-arm the
+                // alarm watchdog so alerts keep waking this phone even if an OEM kills the service.
+                if (RuntimePrefs.backgroundLinkEnabled()) {
+                    RoomWatchdog.ensureScheduled(app)
+                    if (RuntimePrefs.cloudConfigured()) CloudLinkService.start(app)
                 }
             } catch (_: Throwable) {
             } finally {

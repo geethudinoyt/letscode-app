@@ -257,6 +257,17 @@
   .gap-x { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 13px; line-height: 1; padding: 4px 6px; border-radius: 8px; }
   .gap-x:hover { color: var(--text); background: rgba(255,255,255,.07); }
 
+  /* help queue, team rooms, handbook admin (v3.0) */
+  .mini-input { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--outline); background: rgba(8,9,12,.6); color: var(--text); font-family: inherit; font-size: 12.5px; line-height: 1.45; }
+  .mini-input:focus { outline: none; border-color: var(--lime); }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  .answer-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--outline); }
+  .pill-wait { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(255,180,84,.14); color: var(--amber); border: 1px solid rgba(255,180,84,.3); white-space: nowrap; }
+  .pill-done { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(62,224,176,.12); color: var(--mint); border: 1px solid rgba(62,224,176,.28); white-space: nowrap; }
+  .hb-text { min-height: 150px; resize: vertical; font-family: var(--mono); font-size: 11.5px; }
+  .teams-line { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(8,9,12,.4); border: 1px solid rgba(43,48,64,.7); font-size: 12.5px; color: var(--dim); }
+  .teams-line b { color: var(--text); font-family: var(--mono); letter-spacing: .5px; }
+
   /* rules */
   .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
   @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } }
@@ -399,6 +410,53 @@
         </div>
       </section>
 
+      <!-- Help queue -->
+      <section class="card" aria-labelledby="helpTitle">
+        <div class="queue-head">
+          <div>
+            <p class="overline violet">Mentor queue</p>
+            <h2 id="helpTitle">Help requests</h2>
+          </div>
+        </div>
+        <p class="sub">Participants who tapped <strong>Get unstuck</strong> in the app. Answer right here and it arrives on their phone as a Buddy notification instantly.</p>
+        <div id="helpBody">
+          <div class="empty">No open help requests. When someone gets stuck, it shows up here.</div>
+        </div>
+      </section>
+
+      <!-- Handbook update -->
+      <section class="card" aria-labelledby="handbookTitle">
+        <div class="queue-head">
+          <div>
+            <p class="overline mint">Support load</p>
+            <h2 id="handbookTitle">Publish handbook update</h2>
+          </div>
+        </div>
+        <p class="sub">Paste the updated handbook (or load a .txt/.md file). Every phone with the app fetches it, re-indexes and answers from it automatically &mdash; no new APK, no PDF to email. Max 100,000 characters.</p>
+        <p class="refresh-note" id="handbookMeta">Loading handbook status&hellip;</p>
+        <input id="handbookTitleInput" class="mini-input" type="text" maxlength="80" placeholder="Handbook title (e.g. HackNite 2026 Handbook)" autocomplete="off" />
+        <textarea id="handbookText" class="mini-input hb-text" maxlength="100000" placeholder="Paste the updated handbook text here, or choose a .txt / .md file below&hellip;"></textarea>
+        <input id="handbookFile" class="mini-input" type="file" accept=".txt,.md,.text,text/plain,text/markdown" />
+        <div class="row-actions">
+          <button id="handbookPublishBtn" class="btn btn-primary btn-sm" type="button">Publish to all phones</button>
+          <span class="refresh-note" id="handbookStatus"></span>
+        </div>
+      </section>
+
+      <!-- Team rooms -->
+      <section class="card" aria-labelledby="teamsTitle">
+        <div class="queue-head">
+          <div>
+            <p class="overline violet">Team rooms</p>
+            <h2 id="teamsTitle">Teams in the room</h2>
+          </div>
+        </div>
+        <p class="sub">Shared checklists, status and nudges participants create from <strong>Hackathon HQ &rarr; Team Room</strong>.</p>
+        <div id="teamsBody">
+          <div class="empty">No teams yet.</div>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="howTitle">
         <p class="overline mint">Under the hood</p>
         <h2 id="howTitle">One Worker, three superpowers</h2>
@@ -469,6 +527,14 @@
     queueNote: document.getElementById("queueNote"),
     gapsBody: document.getElementById("gapsBody"),
     gapsClearBtn: document.getElementById("gapsClearBtn"),
+    helpBody: document.getElementById("helpBody"),
+    teamsBody: document.getElementById("teamsBody"),
+    handbookMeta: document.getElementById("handbookMeta"),
+    handbookTitleInput: document.getElementById("handbookTitleInput"),
+    handbookText: document.getElementById("handbookText"),
+    handbookFile: document.getElementById("handbookFile"),
+    handbookPublishBtn: document.getElementById("handbookPublishBtn"),
+    handbookStatus: document.getElementById("handbookStatus"),
     toast: document.getElementById("toast"),
   };
 
@@ -476,6 +542,9 @@
     devices: [],
     items: [],
     gaps: [],
+    help: [],
+    teams: [],
+    handbook: null,
     stats: { online: 0, total: 0 },
     target: "all",
     kind: "message",
@@ -885,6 +954,9 @@
       state.devices = Array.isArray(data.devices) ? data.devices : [];
       state.items = Array.isArray(data.items) ? data.items : [];
       state.gaps = Array.isArray(data.gaps) ? data.gaps : [];
+      state.help = Array.isArray(data.help) ? data.help : [];
+      state.teams = Array.isArray(data.teams) ? data.teams : [];
+      state.handbook = data.handbook && typeof data.handbook === "object" ? data.handbook : null;
       state.stats = data.stats || { online: 0, total: state.devices.length };
       if (state.target !== "all" && !deviceById(state.target)) state.target = "all";
       state.lastSync = Date.now();
@@ -893,6 +965,9 @@
       renderTargets();
       renderQueue();
       renderGaps();
+      renderHelp();
+      renderTeams();
+      renderHandbookMeta();
       updateSendLabel();
     } catch (e) {
       if (showErrors) els.queueNote.textContent = "Sync failed: " + (e.message || "network error") + " · retrying automatically";
@@ -1076,6 +1151,48 @@
       meta.textContent = [g.docTitle ? "From " + g.docTitle : "", when ? "last asked " + when : ""].filter(Boolean).join(" \u00b7 ");
       main.appendChild(q);
       main.appendChild(meta);
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+      const ansBtn = document.createElement("button");
+      ansBtn.type = "button";
+      ansBtn.className = "btn btn-ghost btn-sm";
+      ansBtn.textContent = "Answer inline \u2192 FAQ";
+      const box = document.createElement("div");
+      box.className = "answer-box";
+      box.style.display = "none";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "mini-input";
+      input.maxLength = 500;
+      input.placeholder = "One-line answer \u2014 phones will index it as an Organizer FAQ addendum";
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "btn btn-primary btn-sm";
+      send.textContent = "Publish answer";
+      const publish = async function () {
+        const answer = input.value.trim();
+        if (answer.length < 2) { toast("Write a short answer first", true); return; }
+        send.disabled = true;
+        try {
+          await api("/api/room/gaps/answer", { id: g.id, answer: answer });
+          await loadRoom(false);
+          toast("Published as an Organizer FAQ \u2014 phones will index it automatically");
+        } catch (e) {
+          toast(e.message || "Couldn't publish answer", true);
+          send.disabled = false;
+        }
+      };
+      send.addEventListener("click", publish);
+      ansBtn.addEventListener("click", function () {
+        box.style.display = box.style.display === "none" ? "" : "none";
+        if (box.style.display === "") input.focus();
+      });
+      box.appendChild(input);
+      box.appendChild(send);
+      actions.appendChild(ansBtn);
+      main.appendChild(actions);
+      main.appendChild(box);
+
       const x = document.createElement("button");
       x.type = "button";
       x.className = "gap-x";
@@ -1097,6 +1214,183 @@
       wrap.appendChild(row);
     });
     body.appendChild(wrap);
+  }
+
+  function renderHelp() {
+    const body = els.helpBody;
+    if (!body) return;
+    body.innerHTML = "";
+    const list = (state.help || []).slice();
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "No open help requests. When someone gets stuck, it shows up here.";
+      body.appendChild(empty);
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "gaps";
+    list.forEach(function (h) {
+      const row = document.createElement("div");
+      row.className = "gap";
+      const pill = document.createElement("span");
+      pill.className = h.status === "open" ? "pill-wait" : "pill-done";
+      pill.textContent = h.status === "open" ? "WAITING" : "ANSWERED";
+      const main = document.createElement("div");
+      main.className = "gap-main";
+      const q = document.createElement("div");
+      q.className = "gap-q";
+      q.textContent = (h.name || "Participant") + (h.track ? " \u00b7 " + h.track : "") + ": " + (h.blocker || "");
+      const meta = document.createElement("div");
+      meta.className = "gap-meta";
+      const asked = h.createdAt ? new Date(h.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+      const mins = h.createdAt ? Math.max(1, Math.round((Date.now() - h.createdAt) / 60000)) : 0;
+      meta.textContent = [asked ? "asked " + asked : "", mins ? "waiting " + (mins < 60 ? mins + " min" : Math.round(mins / 60) + "h") : "", h.deviceId ? "phone " + h.deviceId : ""].filter(Boolean).join(" \u00b7 ");
+      main.appendChild(q);
+      main.appendChild(meta);
+      if (h.tried) {
+        const tried = document.createElement("div");
+        tried.className = "gap-meta";
+        tried.textContent = "Tried: " + h.tried;
+        main.appendChild(tried);
+      }
+      if (h.link) {
+        const link = document.createElement("div");
+        link.className = "gap-meta";
+        link.textContent = "Link: " + h.link;
+        main.appendChild(link);
+      }
+      if (h.status === "answered" && h.answer) {
+        const ans = document.createElement("div");
+        ans.className = "gap-meta";
+        ans.textContent = "Answered" + (h.answeredBy ? " by " + h.answeredBy : "") + ": " + h.answer;
+        main.appendChild(ans);
+      }
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "mini-input";
+      input.maxLength = 600;
+      input.placeholder = "Write a helpful answer \u2014 it arrives on their phone as a notification instantly";
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "btn btn-primary btn-sm";
+      send.textContent = h.status === "answered" ? "Send another answer" : "Send answer";
+      send.addEventListener("click", async function () {
+        const answer = input.value.trim();
+        if (answer.length < 2) { toast("Write an answer first", true); return; }
+        send.disabled = true;
+        try {
+          await api("/api/room/help/answer", { id: h.id, answer: answer, by: "Mentor" });
+          await loadRoom(false);
+          toast("Answer sent to " + (h.name || "the participant"));
+        } catch (e) {
+          toast(e.message || "Couldn't send answer", true);
+          send.disabled = false;
+        }
+      });
+      const resolve = document.createElement("button");
+      resolve.type = "button";
+      resolve.className = "btn btn-ghost btn-sm";
+      resolve.textContent = "Resolve";
+      resolve.addEventListener("click", async function () {
+        try {
+          await api("/api/room/help/resolve", { id: h.id });
+          await loadRoom(false);
+          toast("Help request resolved");
+        } catch (e) {
+          toast(e.message || "Couldn't resolve", true);
+        }
+      });
+      actions.appendChild(send);
+      actions.appendChild(resolve);
+      main.appendChild(input);
+      main.appendChild(actions);
+      row.appendChild(pill);
+      row.appendChild(main);
+      wrap.appendChild(row);
+    });
+    body.appendChild(wrap);
+  }
+
+  function renderTeams() {
+    const body = els.teamsBody;
+    if (!body) return;
+    body.innerHTML = "";
+    const teams = state.teams || [];
+    if (!teams.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "No teams yet. Participants create or join a team from Hackathon HQ \u2192 Team Room.";
+      body.appendChild(empty);
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "gaps";
+    teams.forEach(function (t) {
+      const line = document.createElement("div");
+      line.className = "teams-line";
+      const code = document.createElement("b");
+      code.textContent = t.code || "------";
+      const main = document.createElement("span");
+      main.style.flex = "1";
+      main.textContent = (t.name || "Team") + " \u00b7 " + (t.members || 0) + " member" + ((t.members || 0) === 1 ? "" : "s") + " \u00b7 " + (t.openTasks || 0) + " open task" + ((t.openTasks || 0) === 1 ? "" : "s");
+      line.appendChild(code);
+      line.appendChild(main);
+      wrap.appendChild(line);
+    });
+    body.appendChild(wrap);
+  }
+
+  function renderHandbookMeta() {
+    if (!els.handbookMeta) return;
+    const h = state.handbook;
+    if (!h) {
+      els.handbookMeta.textContent = "No organizer handbook published yet \u2014 phones keep using their locally imported handbook.";
+      return;
+    }
+    const when = h.updatedAt ? new Date(h.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    els.handbookMeta.textContent = "Live: v" + h.version + " \u00b7 \u201c" + (h.title || "Handbook") + "\u201d \u00b7 " + (h.length || 0) + " chars \u00b7 " + (h.addendaCount || 0) + " FAQ addenda" + (when ? " \u00b7 updated " + when : "");
+  }
+
+  if (els.handbookFile) {
+    els.handbookFile.addEventListener("change", function () {
+      const file = els.handbookFile.files && els.handbookFile.files[0];
+      if (!file) return;
+      if (file.size > 200000) { toast("That file is too large (200 KB max)", true); return; }
+      const reader = new FileReader();
+      reader.onload = function () {
+        els.handbookText.value = String(reader.result || "");
+        if (!els.handbookTitleInput.value.trim()) els.handbookTitleInput.value = file.name.replace(/\.(txt|md|text)$/i, "").slice(0, 80);
+        if (els.handbookStatus) els.handbookStatus.textContent = "Loaded " + file.name + " \u2014 review and publish.";
+      };
+      reader.onerror = function () { toast("Couldn't read that file", true); };
+      reader.readAsText(file);
+    });
+  }
+
+  if (els.handbookPublishBtn) {
+    els.handbookPublishBtn.addEventListener("click", async function () {
+      const text = (els.handbookText.value || "").trim();
+      if (text.length < 20) { toast("Paste or load at least a few lines of handbook text", true); return; }
+      const title = (els.handbookTitleInput.value || "").trim() || "Hackathon Handbook";
+      els.handbookPublishBtn.disabled = true;
+      if (els.handbookStatus) els.handbookStatus.textContent = "Publishing\u2026";
+      try {
+        const res = await api("/api/room/handbook", { title: title, text: text });
+        if (els.handbookStatus) els.handbookStatus.textContent = "Published v" + ((res.handbook && res.handbook.version) || 1) + " \u2014 phones are updating now.";
+        els.handbookText.value = "";
+        if (els.handbookFile) els.handbookFile.value = "";
+        await loadRoom(false);
+        toast("Handbook published \u2014 every phone will re-index it automatically");
+      } catch (e) {
+        if (els.handbookStatus) els.handbookStatus.textContent = e.message || "Publish failed";
+        toast(e.message || "Couldn't publish handbook", true);
+      } finally {
+        els.handbookPublishBtn.disabled = false;
+      }
+    });
   }
 
   if (els.gapsClearBtn) {

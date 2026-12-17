@@ -343,7 +343,67 @@ object BuddyAgent {
                 }
                 val open = db.taskDao().all().count { !it.done }
                 lines += "\u2022 **Open tasks:** $open"
+                lines += "\u2022 **Submission Pack:** ${com.letscode.buddy.core.SubmissionPack.evaluate(s).ready}/${com.letscode.buddy.core.SubmissionPack.evaluate(s).total} ready"
                 "**Where things stand**\n" + lines.joinToString("\n")
+            }
+
+            AgentIntent.WhatNow -> {
+                val s = settings.get()
+                val report = com.letscode.buddy.core.SubmissionPack.evaluate(s)
+                val openTasks = db.taskDao().all().filter { !it.done }
+                val nextCall = dao.all().filter { it.enabled && !it.isTest && it.triggerAt > now }.minByOrNull { it.triggerAt }
+                val missing = report.checks.filter { !it.ready }
+                val hoursLeft = if (s.deadlineAt > now) (s.deadlineAt - now) / 3_600_000.0 else -1.0
+                val recommendation: String = when {
+                    s.deadlineAt in 1L..now ->
+                        "The submission deadline has passed \u2014 upload whatever you have and check the portal."
+                    report.allReady ->
+                        "You're **submission-ready** \u2705 \u2014 polish the demo, rehearse your 3-minute pitch, and submit early." +
+                            (openTasks.firstOrNull()?.let { " Next open task: **${it.title}**." } ?: "")
+                    s.submissionTitle.trim().isEmpty() || com.letscode.buddy.core.SubmissionPack.wordCount(s.submissionPitch) == 0 ->
+                        "Open **Submission Pack** in Home and add your **project title + 100-word description** first \u2014 it takes two minutes and everything else hangs off it."
+                    missing.any { it.id == "video" } && hoursLeft in 0.0..8.0 ->
+                        "Record your **3-minute demo video now** \u2014 it is the item teams lose the most points on. Show the working app, upload it, and paste the link in Submission Pack."
+                    missing.first().id == "identity" ->
+                        "Finish your **title + 100-word description** in Submission Pack (${report.wordCount}/${com.letscode.buddy.core.SubmissionPack.MAX_PITCH_WORDS} words)."
+                    missing.first().id == "repo" ->
+                        "Add your **repository link** in Submission Pack, make sure it is public or judges have read access."
+                    missing.first().id == "readme" ->
+                        "Complete your **README** \u2014 Problem, Solution, How to run, Resources and Licenses \u2014 then tick it off in Submission Pack."
+                    missing.first().id == "video" ->
+                        "Record and upload your **3-minute demo video**, then paste the link in Submission Pack."
+                    missing.first().id == "build" ->
+                        "Add your **working build or run instructions** to Submission Pack (debug APK or deployed URL)."
+                    else ->
+                        "Confirm **judge access** in Submission Pack so judges can open your repo or build."
+                }
+                buildString {
+                    appendLine("**Do this next**")
+                    appendLine(recommendation)
+                    appendLine()
+                    appendLine("**Why now**")
+                    if (s.deadlineAt > now) {
+                        appendLine("\u2022 Submission deadline: **${TimeFmt.relative(s.deadlineAt, now)}** (${TimeFmt.formatDateTime(s.deadlineAt)})")
+                    } else if (s.deadlineAt > 0L) {
+                        appendLine("\u2022 The submission deadline has passed.")
+                    }
+                    if (s.startAt > now) appendLine("\u2022 Kickoff: ${TimeFmt.relative(s.startAt, now)}")
+                    appendLine(
+                        "\u2022 Submission Pack: **${report.ready}/${report.total} ready**" +
+                            (report.nextStep?.let { " \u2014 next: ${it.label}" } ?: ""),
+                    )
+                    if (openTasks.isNotEmpty()) {
+                        appendLine(
+                            "\u2022 Top open task: **${openTasks.first().title}**" +
+                                (if (openTasks.size > 1) " (+${openTasks.size - 1} more)" else ""),
+                        )
+                    }
+                    if (nextCall != null) appendLine("\u2022 Next call: **${nextCall.title}** ${TimeFmt.relative(nextCall.triggerAt, now)}")
+                    if (s.timezoneId.isNotBlank()) {
+                        appendLine("\u2022 Times in ${com.letscode.buddy.core.TimeZones.label(com.letscode.buddy.core.TimeZones.zoneFor(s.timezoneId))}")
+                    }
+                    append("\nWant to focus? Say **start a 50-minute focus session** and I'll call you when it's break time.")
+                }
             }
 
             AgentIntent.Help -> HELP_REPLY
@@ -362,7 +422,7 @@ object BuddyAgent {
 • “Start a 50-minute focus session” · “Pomodoro”
 • “Plan my hackathon” — auto-schedules breaks, meals, hydration and milestone calls
 • “Add task: record the demo video” · “Mark demo video as done” · “My tasks”
-• “What's next?” · “How long until the deadline?”
+• “What's next?” · “How long until the deadline?” · “What should I do now?”
 • “Cancel my next reminder” · “Cancel my breaks” · “Cancel my hackathon plan”
 
 I'll call you for every one of them — and answer them out loud during Buddy calls too. For handbook questions, load a handbook and ask; every answer cites the page.

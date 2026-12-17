@@ -261,6 +261,60 @@ export class ControlRoom extends DurableObject {
     return Array.isArray(g) ? g : [];
   }
 
+  async _teams() {
+    const t = await this.ctx.storage.get("teams");
+    return t && typeof t === "object" && !Array.isArray(t) ? t : {};
+  }
+
+  async _help() {
+    const h = await this.ctx.storage.get("help");
+    return Array.isArray(h) ? h : [];
+  }
+
+  async _addenda() {
+    const a = await this.ctx.storage.get("addenda");
+    return Array.isArray(a) ? a : [];
+  }
+
+  async _addendaRev() {
+    const r = await this.ctx.storage.get("addendaRev");
+    return Number.isFinite(Number(r)) ? Number(r) : 0;
+  }
+
+  async _handbook() {
+    const h = await this.ctx.storage.get("handbook");
+    return h && typeof h === "object" && h.text ? h : null;
+  }
+
+  _teamFor(teams, deviceId) {
+    for (const t of Object.values(teams)) {
+      if (Array.isArray(t.members) && t.members.some((m) => m.id === deviceId)) return t;
+    }
+    return null;
+  }
+
+  /** Public team shape (members ordered online-first, tasks open-first). */
+  _teamView(t, devices, live, now) {
+    if (!t) return null;
+    return {
+      code: t.code,
+      name: t.name,
+      createdAt: t.createdAt || 0,
+      updatedAt: t.updatedAt || t.createdAt || 0,
+      members: (t.members || [])
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          status: m.status || "building",
+          note: m.note || "",
+          online: Boolean(devices[m.id] && this._isOnline(devices[m.id], live, now)),
+          lastSeen: m.lastSeen || 0,
+        }))
+        .sort((a, b) => Number(b.online) - Number(a.online) || String(a.name).localeCompare(String(b.name))),
+      tasks: (t.tasks || []).slice().sort((a, b) => (a.done === b.done ? (a.createdAt || 0) - (b.createdAt || 0) : (a.done ? 1 : -1))),
+    };
+  }
+
   async _receiptsFor(ids) {
     const out = {};
     if (!ids.length) return out;
@@ -442,7 +496,36 @@ export class ControlRoom extends DurableObject {
       const out = mine.map((it) => ({ ...it, deliveredAt: (receipts[it.id] && receipts[it.id][deviceId]) || null }));
       const live = this._wsIds();
       const online = Object.values(devices).filter((d) => this._isOnline(d, live, now)).length;
-      return json({ ok: true, time: now, items: out, room: { online, total: Object.keys(devices).length } });
+      // Team room for this phone (also refreshes the member's name/lastSeen).
+      const teams = await this._teams();
+      const team = this._teamFor(teams, deviceId);
+      if (team) {
+        const member = (team.members || []).find((m) => m.id === deviceId);
+        if (member) {
+          member.lastSeen = now;
+          if (devices[deviceId] && devices[deviceId].name) member.name = devices[deviceId].name;
+          await this.ctx.storage.put("teams", teams);
+        }
+      }
+      // Organizer-published handbook + FAQ addenda: send only when the phone's signature differs.
+      const hb = await this._handbook();
+      const addenda = await this._addenda();
+      const addendaRev = await this._addendaRev();
+      const hbVersion = hb ? Number(hb.version) || 0 : 0;
+      const sig = hbVersion + ":" + addendaRev;
+      const payload = {
+        ok: true,
+        time: now,
+        items: out,
+        room: { online, total: Object.keys(devices).length },
+        team: this._teamView(team, devices, live, now),
+        handbookSig: sig,
+      };
+      if ((hb || addenda.length) && String(body.handbookSig ?? "") !== sig) {
+        payload.handbook = hb ? { version: hbVersion, title: hb.title, text: hb.text, updatedAt: hb.updatedAt } : null;
+        payload.addenda = addenda;
+      }
+      return json(payload);
     }
 
     // ---- phone: delivery receipt for one item
@@ -518,6 +601,251 @@ export class ControlRoom extends DurableObject {
       return json({ ok: true, total: gaps.length });
     }
 
+    // ---- team room (v3.0)
+    if (url.pathname.startsWith("/team/") && request.method === "POST") {
+      const action = url.pathname.slice("/team/".length);
+      const deviceId = String(body.deviceId ?? "").trim().toUpperCase();
+      if (!DEVICE_ID_RE.test(deviceId)) return json({ ok: false, error: "Invalid device id" }, 400);
+      const name = String(body.name ?? "").trim().slice(0, 32) || "Teammate";
+      let teams = await this._teams();
+      for (const [code, t] of Object.entries(teams)) {
+        if ((!t.members || !t.members.length) && now - (t.updatedAt || t.createdAt || 0) > 7 * 24 * 3600 * 1000) delete teams[code];
+      }
+      let team = this._teamFor(teams, deviceId);
+      const devices = await this._devices();
+      const live = this._wsIds();
+      const view = () => this._teamView(team, devices, live, now);
+      const respond = async () => {
+        await this.ctx.storage.put("teams", teams);
+        return json({ ok: true, team: view() });
+      };
+      if (action === "state") {
+        if (team) {
+          const member = (team.members || []).find((m) => m.id === deviceId);
+          if (member) { member.lastSeen = now; member.name = name; await this.ctx.storage.put("teams", teams); }
+        }
+        return json({ ok: true, team: view() });
+      }
+      if (action === "create") {
+        if (team) return json({ ok: false, error: "You're already in a team — leave it first." }, 409);
+        if (Object.keys(teams).length >= 200) return json({ ok: false, error: "Too many teams right now. Try again later." }, 503);
+        const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const makeCode = () => {
+          let code = "";
+          for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+          return code;
+        };
+        let code = makeCode();
+        while (teams[code]) code = makeCode();
+        team = {
+          code,
+          name: String(body.teamName ?? "").trim().slice(0, 40) || "Team " + code,
+          createdAt: now,
+          updatedAt: now,
+          members: [{ id: deviceId, name, status: "building", note: "", lastSeen: now }],
+          tasks: [],
+        };
+        teams[code] = team;
+        return respond();
+      }
+      if (action === "join") {
+        const code = String(body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+        const target = teams[code];
+        if (!target) return json({ ok: false, error: "Team code not found — double-check the 6 characters." }, 404);
+        if (team && team.code !== code) {
+          team.members = (team.members || []).filter((m) => m.id !== deviceId);
+          if (!team.members.length) delete teams[team.code]; else team.updatedAt = now;
+        }
+        if (!Array.isArray(target.members)) target.members = [];
+        const existing = target.members.find((m) => m.id === deviceId);
+        if (existing) {
+          existing.name = name;
+          existing.lastSeen = now;
+        } else {
+          if (target.members.length >= 12) return json({ ok: false, error: "That team already has 12 members." }, 409);
+          target.members.push({ id: deviceId, name, status: "building", note: "", lastSeen: now });
+        }
+        target.updatedAt = now;
+        team = target;
+        return respond();
+      }
+      if (action === "leave") {
+        if (team) {
+          team.members = (team.members || []).filter((m) => m.id !== deviceId);
+          if (!team.members.length) delete teams[team.code]; else team.updatedAt = now;
+          team = null;
+        }
+        await this.ctx.storage.put("teams", teams);
+        return json({ ok: true, team: null });
+      }
+      if (!team) return json({ ok: false, error: "Join or create a team first." }, 409);
+      const me = team.members.find((m) => m.id === deviceId) || { id: deviceId, name };
+      me.lastSeen = now;
+      me.name = name;
+      if (action === "task/add") {
+        const title = String(body.title ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
+        if (title.length < 2) return json({ ok: false, error: "Write a task first." }, 400);
+        if (!Array.isArray(team.tasks)) team.tasks = [];
+        if (team.tasks.length >= 80) team.tasks = team.tasks.slice(-79);
+        team.tasks.push({ id: crypto.randomUUID(), title, done: false, doneBy: "", doneAt: 0, createdBy: me.name, createdAt: now });
+        team.updatedAt = now;
+        return respond();
+      }
+      if (action === "task/toggle") {
+        const task = (team.tasks || []).find((t) => t.id === String(body.taskId ?? ""));
+        if (!task) return json({ ok: false, error: "That task was removed." }, 404);
+        task.done = !task.done;
+        task.doneBy = task.done ? me.name : "";
+        task.doneAt = task.done ? now : 0;
+        team.updatedAt = now;
+        return respond();
+      }
+      if (action === "task/delete") {
+        team.tasks = (team.tasks || []).filter((t) => t.id !== String(body.taskId ?? ""));
+        team.updatedAt = now;
+        return respond();
+      }
+      if (action === "status") {
+        const allowed = ["building", "break", "sleeping", "blocked", "demo"];
+        me.status = allowed.includes(String(body.status ?? "")) ? String(body.status) : "building";
+        me.note = String(body.note ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+        team.updatedAt = now;
+        return respond();
+      }
+      if (action === "nudge") {
+        const text = String(body.message ?? "").replace(/\s+/g, " ").trim().slice(0, 180) || "Team check-in — how is everyone doing?";
+        const others = (team.members || []).filter((m) => m.id !== deviceId);
+        if (!others.length) return json({ ok: true, team: view(), sent: 0 });
+        let items = await this._items();
+        for (const other of others) {
+          const item = {
+            id: crypto.randomUUID(),
+            kind: "message",
+            title: "Team nudge · " + (me.name || "Teammate"),
+            body: text + " — " + (team.name || team.code),
+            at: now,
+            createdAt: now,
+            cancelled: false,
+            source: "team-nudge",
+            to: other.id,
+          };
+          items.push(item);
+          this._push((id) => id === other.id, { type: "item", item: { ...item, deliveredAt: null } });
+        }
+        if (items.length > ROOM_MAX_ITEMS) items = items.slice(items.length - ROOM_MAX_ITEMS);
+        await this.ctx.storage.put("items", items);
+        return json({ ok: true, team: view(), sent: others.length });
+      }
+      return json({ ok: false, error: "Unknown team action" }, 404);
+    }
+
+    // ---- mentor help queue (v3.0)
+    if (url.pathname.startsWith("/help/") && request.method === "POST") {
+      const action = url.pathname.slice("/help/".length);
+      let help = await this._help();
+      if (action === "ask") {
+        const deviceId = String(body.deviceId ?? "").trim().toUpperCase();
+        if (!DEVICE_ID_RE.test(deviceId)) return json({ ok: false, error: "Invalid device id" }, 400);
+        const blocker = String(body.blocker ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+        if (blocker.length < 5) return json({ ok: false, error: "Describe what you're stuck on in a few words." }, 400);
+        const openForMe = help.filter((h) => h.deviceId === deviceId && h.status === "open");
+        if (openForMe.length >= 3) return json({ ok: false, error: "You already have 3 open help requests — wait for a mentor or resolve one." }, 409);
+        const req = {
+          id: crypto.randomUUID(),
+          deviceId,
+          name: String(body.name ?? "").trim().slice(0, 32) || "Participant",
+          track: String(body.track ?? "").replace(/\s+/g, " ").trim().slice(0, 40),
+          blocker,
+          tried: String(body.tried ?? "").replace(/\s+/g, " ").trim().slice(0, 240),
+          link: String(body.link ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
+          createdAt: now,
+          status: "open",
+          answer: "",
+          answeredBy: "",
+          answeredAt: 0,
+        };
+        help.push(req);
+        if (help.length > 200) help = help.slice(help.length - 200);
+        await this.ctx.storage.put("help", help);
+        return json({ ok: true, request: req });
+      }
+      if (action === "list") {
+        const deviceId = String(body.deviceId ?? "").trim().toUpperCase();
+        const mine = deviceId ? help.filter((h) => h.deviceId === deviceId) : help;
+        mine.sort((a, b) => (a.status === b.status ? (b.createdAt || 0) - (a.createdAt || 0) : (a.status === "open" ? -1 : 1)));
+        return json({ ok: true, requests: mine.slice(0, 100) });
+      }
+      if (action === "answer") {
+        const req = help.find((h) => h.id === String(body.id ?? ""));
+        if (!req) return json({ ok: false, error: "That help request no longer exists." }, 404);
+        const answer = String(body.answer ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
+        if (answer.length < 2) return json({ ok: false, error: "Write an answer first." }, 400);
+        req.status = "answered";
+        req.answer = answer;
+        req.answeredBy = String(body.by ?? "Mentor").trim().slice(0, 32) || "Mentor";
+        req.answeredAt = now;
+        await this.ctx.storage.put("help", help);
+        let items = await this._items();
+        const item = {
+          id: crypto.randomUUID(),
+          kind: "message",
+          title: "Mentor answered your help request",
+          body: answer,
+          at: now,
+          createdAt: now,
+          cancelled: false,
+          source: "help-answer",
+          to: req.deviceId,
+        };
+        items.push(item);
+        if (items.length > ROOM_MAX_ITEMS) items = items.slice(items.length - ROOM_MAX_ITEMS);
+        await this.ctx.storage.put("items", items);
+        this._push((id) => id === req.deviceId, { type: "item", item: { ...item, deliveredAt: null } });
+        return json({ ok: true, request: req });
+      }
+      if (action === "resolve") {
+        const id = String(body.id ?? "");
+        const before = help.length;
+        help = help.filter((h) => h.id !== id);
+        await this.ctx.storage.put("help", help);
+        return json({ ok: true, removed: before - help.length });
+      }
+      return json({ ok: false, error: "Unknown help action" }, 404);
+    }
+
+    // ---- organizer handbook publishing + inline gap answers (v3.0)
+    if (url.pathname === "/handbook" && request.method === "POST") {
+      const textValue = String(body.text ?? "").replace(/\r\n/g, "\n").trim();
+      const title = String(body.title ?? "").trim().slice(0, 80) || "Hackathon Handbook";
+      if (textValue.length < 20) return json({ ok: false, error: "Paste at least a few lines of handbook text." }, 400);
+      if (textValue.length > 100000) return json({ ok: false, error: "Handbook text is too long (100,000 character limit)." }, 400);
+      const prev = await this._handbook();
+      const version = prev && Number(prev.version) ? Number(prev.version) + 1 : 1;
+      const handbook = { version, title, text: textValue, updatedAt: now };
+      await this.ctx.storage.put("handbook", handbook);
+      // Wake every connected phone to pull the new version right away.
+      this._push(() => true, { type: "handbook" });
+      return json({ ok: true, handbook: { version, title, updatedAt: now, length: textValue.length } });
+    }
+    if (url.pathname === "/gaps/answer" && request.method === "POST") {
+      const id = String(body.id ?? "");
+      const answer = String(body.answer ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+      if (answer.length < 2) return json({ ok: false, error: "Write a short answer first." }, 400);
+      let gaps = await this._gaps();
+      const gap = gaps.find((g) => g.id === id);
+      if (!gap) return json({ ok: false, error: "That gap was already cleared." }, 404);
+      let addenda = await this._addenda();
+      const addendum = { id: crypto.randomUUID(), question: gap.question, answer, createdAt: now };
+      addenda.push(addendum);
+      if (addenda.length > 200) addenda = addenda.slice(addenda.length - 200);
+      await this.ctx.storage.put("addenda", addenda);
+      await this.ctx.storage.put("addendaRev", (await this._addendaRev()) + 1);
+      gaps = gaps.filter((g) => g.id !== id);
+      await this.ctx.storage.put("gaps", gaps);
+      this._push(() => true, { type: "handbook" });
+      return json({ ok: true, addendum, gapRemoved: true, gapsTotal: gaps.length });
+    }
+
     // ---- website: whole-room snapshot (phones + broadcasts + receipts)
     if (url.pathname === "/dashboard" && request.method === "GET") {
       let devices = await this._devices();
@@ -544,12 +872,31 @@ export class ControlRoom extends DurableObject {
           .sort((a, b) => a.at - b.at);
         return { ...it, receipts: rcptList, deliveredCount: rcptList.length, targetCount: targetIds.length, targetIds };
       });
+      const helpList = await this._help();
+      helpList.sort((a, b) => (a.status === b.status ? (b.createdAt || 0) - (a.createdAt || 0) : (a.status === "open" ? -1 : 1)));
+      const teams = await this._teams();
+      const hb = await this._handbook();
+      const addenda = await this._addenda();
       return json({
         ok: true,
         time: now,
         devices: deviceList,
         items: outItems,
         gaps: (await this._gaps()).slice(0, 100),
+        help: helpList.slice(0, 100),
+        teams: Object.values(teams)
+          .map((t) => ({
+            code: t.code,
+            name: t.name,
+            members: (t.members || []).length,
+            openTasks: (t.tasks || []).filter((x) => !x.done).length,
+            updatedAt: t.updatedAt || t.createdAt || 0,
+          }))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+          .slice(0, 40),
+        handbook: hb
+          ? { version: hb.version, title: hb.title, length: hb.text.length, updatedAt: hb.updatedAt, addendaCount: addenda.length }
+          : null,
         stats: { online: deviceList.filter((d) => d.online).length, total: deviceList.length },
       });
     }
@@ -955,6 +1302,26 @@ export default {
         }
         if (!env.ROOM) return json({ ok: false, error: "Room binding is not configured" }, 503);
         const op = path === "/api/room/gaps" ? "/gaps" : "/gaps/delete";
+        const res = await callRoom(env, op, "POST", body);
+        return json(await res.json(), res.status);
+      }
+
+      if (
+        (path.startsWith("/api/room/team/") || path.startsWith("/api/room/help/") || path === "/api/room/handbook" || path === "/api/room/gaps/answer") &&
+        request.method === "POST"
+      ) {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch {
+          return json({ ok: false, error: "Invalid JSON body" }, 400);
+        }
+        if (!env.ROOM) return json({ ok: false, error: "Room binding is not configured" }, 503);
+        let op;
+        if (path.startsWith("/api/room/team/")) op = "/team/" + path.slice("/api/room/team/".length);
+        else if (path.startsWith("/api/room/help/")) op = "/help/" + path.slice("/api/room/help/".length);
+        else if (path === "/api/room/handbook") op = "/handbook";
+        else op = "/gaps/answer";
         const res = await callRoom(env, op, "POST", body);
         return json(await res.json(), res.status);
       }

@@ -392,6 +392,10 @@ class BuddyEngine(
                 "It is ${TimeFmt.formatDateTime(now)}. ${s.eventName} has officially just started. Give the kickoff briefing: when hacking begins, " +
                     "the very next deadline they must hit, and one key rule to remember."
                 ) to "kickoff opening ceremony hacking begins check-in team formation deadline rules schedule first evening tracks"
+            CallReason.DEADLINE_6H -> (
+                "Six hours remain before the submission portal closes at $deadlineText. Remind them to finish their demo video, " +
+                    "README (Problem, Solution, How to run, Resources and Licenses), repository link and working build, and to check the Submission Pack in the app."
+                ) to "what you must submit submission checklist demo video repository README judge access portal closes"
             CallReason.DEADLINE_2H -> (
                 "Only two hours remain before the submission portal closes at $deadlineText. Remind them what must be submitted " +
                     "and what to double-check before the portal locks."

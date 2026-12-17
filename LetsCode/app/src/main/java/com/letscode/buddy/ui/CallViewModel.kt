@@ -239,7 +239,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
             // Only the built-in hackathon calls get an AI handbook briefing after the greeting.
             // Reminders, breaks, meals and agent calls just speak their own message and listen.
             val wantsBriefing = when (request.reason) {
-                CallReason.EVENT_START, CallReason.DEADLINE_2H, CallReason.DEADLINE_30M, CallReason.DAILY_BRIEF -> true
+                CallReason.EVENT_START, CallReason.DEADLINE_6H, CallReason.DEADLINE_2H, CallReason.DEADLINE_30M, CallReason.DAILY_BRIEF -> true
                 else -> false
             }
             if (wantsBriefing) {
@@ -289,6 +289,8 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
             CallReason.VOICE_ASK -> "Hey $name, it's Buddy. $docRef What do you want to know?"
             CallReason.EVENT_START ->
                 "Hey $name, it's Buddy calling! It's ${TimeFmt.formatClock(System.currentTimeMillis())}, and $event has officially started! Here's your quick kickoff brief."
+            CallReason.DEADLINE_6H ->
+                "Hey $name, Buddy here with a six-hour heads-up. Open your Submission Pack in Home to see what is still missing, then finish your demo video and README before the final rush."
             CallReason.DEADLINE_2H ->
                 "Hey $name, Buddy here with a heads-up. The submission portal closes in two hours. Listen to this quick checklist before you keep building."
             CallReason.DEADLINE_30M ->

@@ -333,6 +333,7 @@ private fun BigCallButton(
 
 private fun incomingKind(request: CallRequest?): String = when (request?.reason) {
     CallReason.EVENT_START -> "Kickoff briefing"
+    CallReason.DEADLINE_6H -> "Deadline reminder · 6 hours left"
     CallReason.DEADLINE_2H -> "Deadline reminder · 2 hours left"
     CallReason.DEADLINE_30M -> "Final call · 30 minutes left"
     CallReason.DAILY_BRIEF -> "Morning brief"

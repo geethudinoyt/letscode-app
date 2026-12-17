@@ -14,22 +14,28 @@ for kickoff/deadlines, breaks, meals and organizer announcements, works offline 
 on-device Gemma model, includes **Buddy Agent** that turns chat and live calls into scheduled calls
 and tasks, answers questions **asynchronously** when you're offline, checks **handbook health**
 and reports unanswered questions to organizers, and ships **AI Bridge** — a local
-OpenAI-compatible endpoint for the app each participant is building.
+OpenAI-compatible endpoint for the app each participant is building. Version 3.0.0 adds a
+**Hackathon HQ**: a Submission Pack with six live checks and a 3-minute demo timer, a 6-hour deadline
+call and a “what should I do now?” coach, Team Rooms with shared checklists and nudges, a
+**Get unstuck** mentor help queue, live organizer handbook publishing with Organizer FAQ addenda,
+tappable citation sources, and WhatsApp-style background wake-ups backed by a 9-minute exact-alarm
+watchdog so organizer messages and calls still reach the phone when the app is closed, swiped away,
+locked or dozing.
 
-## Download v2.9.0 — lightweight core APK
+## Download v3.0.0 — lightweight core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v2.9.0.apk` (attached to the GitHub Release) |
-| Size | 17.8 MB (18,618,344 bytes) — down from 185.8 MB in v2.8.0 |
+| File | `LetsCode-v3.0.0.apk` (attached to the GitHub Release) |
+| Size | 17.8 MB (18,662,736 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 2.9.0, build 11 (versionCode 11) |
-| SHA-256 | `226bb582c6986f16c84cbb0e5b9e042ef5160f40708b2ab2d8016460d2685076` |
+| Version | 3.0.0, build 12 (versionCode 12) |
+| SHA-256 | `6a3bafab469b9199a8ef92d64d2dd9505553bd1ddc3e2c17dba71740283d3786` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v2.9.0.apk
+adb install -r LetsCode-v3.0.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -48,6 +54,12 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **WhatsApp-style background wake-ups (v3.0.0)** — a foreground WebSocket link plus a 9-minute exact-alarm watchdog (`RoomWatchdog` / `RoomWatchReceiver`) that reconciles over HTTP, delivers queued items and revives the link; a 20-second quick check when the app is swiped from recents; `stopWithTask=false`; wake locks held while pushed items post so heads-up notifications and full-screen calls land after Doze; 45 s resync while connected; boot/update re-arm via `BootReceiver`; 15-minute WorkManager fallback; offline catch-up on reconnect; per-phone delivery receipts. Home shows a reliability banner and **Plan → Reliability check** includes an **Unrestricted battery** row.
+- **Submission Pack, 6-hour call & "what should I do now?" coach (v3.0.0)** — Home → Hackathon HQ → Submission Pack holds title, description (live word count, 100-word limit), repository link, demo video link, build/run instructions, README four-section confirmation and judge-access confirmation. Six live checks, readiness %, copy-ready portal text, a 3-minute demo timer and auto-save. A new call rings six hours before the deadline, and asking Buddy "what should I do now?" / "what should I do next?" / "coach me" returns **Do this next** + **Why now**.
+- **Team Rooms (v3.0.0)** — create a room or join with a 6-character code: shared checklist with done-by names, status + note, online dots and one-tap nudges delivered as Buddy notifications. State lives on the Worker.
+- **Get unstuck mentor queue (v3.0.0)** — send a structured help request (blocker, what you tried, optional link) to the organizer queue; the answer arrives as a high-priority notification and appears under your requests.
+- **Organizer handbook publishing + FAQ addenda (v3.0.0)** — organizers paste an updated handbook on the dashboard; phones fetch, re-index and update the organizer handbook in place automatically (push + join signature). Answering a reported gap inline publishes an Organizer FAQ addendum that every phone indexes and cites. Tap any citation pill (`p.3`) to read the exact handbook passage behind an answer.
+- **Wi-Fi-only optional model download (v3.0.0)** — the 2.5 GB Gemma 4 E2B download waits for Wi-Fi by default (toggle in Settings).
 - **Buddy Agent in Chat and live calls** — built-in deterministic natural-language agent, no
   model or handbook required. It schedules full-screen Buddy calls from sentences like
   “Remind me in 25 minutes to push my branch”, “Wake me up at 7:30 am”, “Call me at 4 pm to
@@ -139,7 +151,7 @@ wrapper `gradle-8.14.3` is included.
 ```powershell
 cd LetsCode
 # local.properties should point at your Android SDK (not committed)
-./gradlew :app:testDebugUnitTest          # 67 unit + Robolectric tests
+./gradlew :app:testDebugUnitTest          # 75 unit + Robolectric tests
 ./gradlew :app:assembleDebug              # dev/emulator APK (all ABIs)
 ./gradlew :app:assembleRelease            # lightweight core APK (arm64-v8a, R8, signed with debug key)
 ```
@@ -152,7 +164,7 @@ grouped/ongoing/missed-call notifications, the Buddy Agent parser (50+ phrasings
 timeline generator, the agent lifecycle in chat/calls, time-zone offsets/sanitization and
 zone-aware plan regeneration, the handbook health analyzer, async Q&A processing (answer, gap
 recording, retry, failure), and Robolectric UI/integration flows. Current result:
-**67 tests, 0 failures**.
+**75 tests, 0 failures**.
 
 ## Deploy the Workers
 
@@ -190,7 +202,7 @@ text in `public/index.html` when publishing a new APK.
 1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
 2. Build the lightweight core APK with `./gradlew :app:assembleRelease` (signed with the debug key
    for direct install) and verify its size and SHA-256.
-3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v2.9.0.apk`).
+3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.0.0.apk`).
 4. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
    download links in `letscode-app-site/public/index.html`; deploy the site Worker.
 5. Verify the branded download redirects to the asset and the full downloaded file matches the

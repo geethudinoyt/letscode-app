@@ -65,8 +65,11 @@ import com.letscode.buddy.ui.screens.BridgeScreen
 import com.letscode.buddy.ui.screens.ChatScreen
 import com.letscode.buddy.ui.screens.DocsScreen
 import com.letscode.buddy.ui.screens.HomeScreen
+import com.letscode.buddy.ui.screens.HelpScreen
 import com.letscode.buddy.ui.screens.PlanScreen
 import com.letscode.buddy.ui.screens.SettingsScreen
+import com.letscode.buddy.ui.screens.SubmissionScreen
+import com.letscode.buddy.ui.screens.TeamScreen
 import com.letscode.buddy.ui.theme.LetsCodeTheme
 import com.letscode.buddy.ui.theme.SpaceGrotesk
 import kotlinx.coroutines.delay
@@ -113,6 +116,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
         var booted by rememberSaveable { mutableStateOf(false) }
         var replayOnboarding by rememberSaveable { mutableStateOf(false) }
         var bridgeOpen by rememberSaveable { mutableStateOf(false) }
+        var hqScreen by rememberSaveable { mutableStateOf("") }
         var tabName by rememberSaveable { mutableStateOf(MainTab.HOME.name) }
         val tab = runCatching { MainTab.valueOf(tabName) }.getOrDefault(MainTab.HOME)
 
@@ -184,6 +188,9 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onAutoPlan = { appVm.applyHackathonPlan() },
                                         onAgentCommand = { cmd -> appVm.runAgentCommand(cmd) },
                                         health = handbookHealth,
+                                        onOpenSubmission = { hqScreen = "submission" },
+                                        onOpenTeam = { hqScreen = "team" },
+                                        onOpenHelp = { hqScreen = "help" },
                                     )
                                 }
 
@@ -269,6 +276,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onSetDynamicColor = { appVm.setDynamicColor(it) },
                                         onSetSpeechRate = { appVm.setSpeechRate(it) },
                                         onSetHaptics = { appVm.setHaptics(it) },
+                                        onSetWifiOnly = { appVm.setWifiOnlyModelDownload(it) },
                                         onReplayOnboarding = { replayOnboarding = true },
                                         onSetTimezone = { id -> appVm.setTimezone(id) },
                                     )
@@ -297,6 +305,25 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                     onSignOut = { appVm.signOutBridge() },
                                     onTest = { appVm.testBridge() },
                                 )
+                            }
+                        }
+
+                        if (hqScreen.isNotEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                color = MaterialTheme.colorScheme.background,
+                            ) {
+                                when (hqScreen) {
+                                    "submission" -> SubmissionScreen(
+                                        settings = settings,
+                                        onBack = { hqScreen = "" },
+                                        onSave = { t, p, r, v, b, rd, j -> appVm.updateSubmission(t, p, r, v, b, rd, j) },
+                                    )
+
+                                    "team" -> TeamScreen(appVm = appVm, onBack = { hqScreen = "" })
+
+                                    else -> HelpScreen(appVm = appVm, onBack = { hqScreen = "" })
+                                }
                             }
                         }
                     }

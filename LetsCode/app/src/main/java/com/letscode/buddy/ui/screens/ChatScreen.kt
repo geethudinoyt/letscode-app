@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -36,10 +38,12 @@ import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -96,7 +102,50 @@ fun ChatScreen(
     val pendingQuestions by chatVm.pendingQuestions.collectAsStateWithLifecycle()
     val gen by chatVm.gen.collectAsStateWithLifecycle()
     val queued by chatVm.queuedQuestion.collectAsStateWithLifecycle()
+    val citation by chatVm.citation.collectAsStateWithLifecycle()
     val modelState by appVm.modelState.collectAsStateWithLifecycle()
+
+    // Source passage dialog for a tapped citation pill ("p.3").
+    citation?.let { c ->
+        AlertDialog(
+            onDismissRequest = { chatVm.closeCitation() },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text("Page ${c.page}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                }
+            },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        c.docTitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        c.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "This is the handbook passage Buddy used to ground the answer.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { chatVm.closeCitation() }) {
+                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
 
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -261,7 +310,7 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(messages, key = { it.id }) { msg ->
-                        if (msg.role == "user") UserBubble(msg.content) else AssistantBubble(message = msg)
+                        if (msg.role == "user") UserBubble(msg.content) else AssistantBubble(message = msg, onCitation = { chatVm.openCitation(it) })
                     }
                     items(pendingQuestions, key = { "async-${it.id}" }) { q ->
                         AsyncQuestionCard(
@@ -460,6 +509,7 @@ private fun AssistantBubble(
     streamingText: String = "",
     streaming: Boolean = false,
     onStop: (() -> Unit)? = null,
+    onCitation: (Int) -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
         BuddyOrb(size = 34.dp, mode = if (streaming) OrbMode.THINKING else OrbMode.IDLE)
@@ -503,8 +553,17 @@ private fun AssistantBubble(
                                     icon = Icons.Rounded.MenuBook,
                                     tint = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable { onCitation(page) }
+                                        .semantics { contentDescription = "Open source on page $page" },
                                 )
                             }
+                            Text(
+                                "Tap a page to see its source",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

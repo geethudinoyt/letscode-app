@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,8 @@ import com.letscode.buddy.ai.BuddyModels
 import com.letscode.buddy.ai.ModelState
 import com.letscode.buddy.core.CallReason
 import com.letscode.buddy.core.HandbookHealth
+import com.letscode.buddy.core.PermissionChecks
+import com.letscode.buddy.core.SubmissionPack
 import com.letscode.buddy.core.TimeFmt
 import com.letscode.buddy.core.TimeZones
 import com.letscode.buddy.data.AppSettings
@@ -94,6 +97,9 @@ fun HomeScreen(
     onAutoPlan: () -> Unit,
     onAgentCommand: (String) -> Unit,
     health: HandbookHealth? = null,
+    onOpenSubmission: () -> Unit = {},
+    onOpenTeam: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -136,6 +142,39 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+
+        // ---------------------------------------------------------------- wake reliability banner
+        val ctx = LocalContext.current
+        if (settings.workerUrl.isNotBlank()) {
+            val missing = buildList {
+                if (!PermissionChecks.canPostNotifications(ctx)) add("notifications")
+                if (!PermissionChecks.canUseFullScreenIntent(ctx)) add("full-screen call alerts")
+                if (!PermissionChecks.canScheduleExact(ctx)) add("exact alarms")
+                if (!PermissionChecks.isIgnoringBatteryOptimizations(ctx)) add("unrestricted battery")
+                if (!settings.backgroundLink) add("Stay reachable when closed")
+            }
+            if (missing.isNotEmpty()) {
+                SurfaceCard(
+                    onClick = onOpenPlan,
+                    padding = PaddingValues(14.dp),
+                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.45f),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(Icons.Rounded.Alarm, tint = MaterialTheme.colorScheme.error, size = 40.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Make alerts wake your phone reliably", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "Still needed: ${missing.joinToString(" \u00b7 ")}. Tap to fix in Plan \u2192 Reliability check.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
 
         // ---------------------------------------------------------------- countdown hero
         CountdownHero(settings = settings, now = now, onOpenPlan = onOpenPlan)
@@ -203,6 +242,54 @@ fun HomeScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // ---------------------------------------------------------------- Hackathon HQ: submission, team, help
+        val submitReport = SubmissionPack.evaluate(settings)
+        SurfaceCard(
+            padding = PaddingValues(16.dp),
+            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconTile(Icons.Rounded.CheckCircle, tint = MaterialTheme.colorScheme.primary, size = 44.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Hackathon HQ", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Your submission checks, team room and mentor help \u2014 everything beyond the clock.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = if (submitReport.allReady) "Submission Pack \u00b7 ready \u2713" else "Submission Pack \u00b7 ${submitReport.ready}/${submitReport.total} ready",
+                onClick = onOpenSubmission,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.CheckCircle,
+                container = if (submitReport.allReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                contentColor = if (submitReport.allReady) Color(0xFF04231B) else MaterialTheme.colorScheme.onPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(
+                    text = "Team Room",
+                    onClick = onOpenTeam,
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Forum,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+                GhostButton(
+                    text = "Get unstuck",
+                    onClick = onOpenHelp,
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.PhoneInTalk,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -727,7 +814,7 @@ fun UpcomingRow(call: ScheduledCallEntity, now: Long, modifier: Modifier = Modif
     val reason = CallReason.fromKey(call.reason)
     val tint = when (reason) {
         CallReason.EVENT_START -> MaterialTheme.colorScheme.primary
-        CallReason.DEADLINE_2H -> MaterialTheme.colorScheme.secondary
+        CallReason.DEADLINE_6H, CallReason.DEADLINE_2H -> MaterialTheme.colorScheme.secondary
         CallReason.DEADLINE_30M -> MaterialTheme.colorScheme.error
         CallReason.DAILY_BRIEF -> MaterialTheme.colorScheme.tertiary
         CallReason.CUSTOM, CallReason.AGENT, CallReason.MILESTONE -> MaterialTheme.colorScheme.secondary
