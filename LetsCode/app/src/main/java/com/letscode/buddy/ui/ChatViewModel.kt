@@ -5,8 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.letscode.buddy.ServiceLocator
 import com.letscode.buddy.agent.BuddyAgent
+import com.letscode.buddy.ai.AnswerGaps
 import com.letscode.buddy.ai.ModelNotReadyException
 import com.letscode.buddy.ai.Prompting
+import com.letscode.buddy.async.AsyncAnswerRunner
+import com.letscode.buddy.async.AsyncAnswerWorker
+import com.letscode.buddy.data.db.AsyncQuestionEntity
 import com.letscode.buddy.data.db.MessageEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +37,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     val messages: StateFlow<List<MessageEntity>> = _docId
         .flatMapLatest { id -> db.messageDao().observe(if (id > 0) id else 0L) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Questions waiting for (or failed to get) a background answer in this thread. */
+    val pendingQuestions: StateFlow<List<AsyncQuestionEntity>> = _docId
+        .flatMapLatest { id -> db.asyncQuestionDao().observeOpen(if (id > 0) id else 0L) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     data class GenState(
@@ -84,13 +93,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         discardPartialOnCancel = true
         job?.cancel()
         _gen.value = GenState()
-        viewModelScope.launch { db.messageDao().clear(if (id > 0) id else 0L) }
+        viewModelScope.launch {
+            val thread = if (id > 0) id else 0L
+            db.messageDao().clear(thread)
+            if (thread > 0) db.asyncQuestionDao().deleteForDoc(thread)
+        }
+    }
+
+    /** Re-queues a failed async question and asks the background worker to try again. */
+    fun retryAsync(q: AsyncQuestionEntity) {
+        viewModelScope.launch {
+            db.asyncQuestionDao().retry(q.id)
+            AsyncAnswerWorker.enqueue(getApplication())
+        }
+    }
+
+    /** Removes a failed/pending async question card. */
+    fun dismissAsync(q: AsyncQuestionEntity) {
+        viewModelScope.launch { db.asyncQuestionDao().delete(q.id) }
     }
 
     /**
      * Sends a chat message. Agent commands ("remind me in 20 minutes…", "plan my hackathon",
      * "add task…") are handled locally first — no handbook or model required. Everything else
-     * goes to the grounded handbook Q&A engine when a document is active.
+     * goes to the grounded handbook Q&A engine when a document is active. If Q&A can't run
+     * right now (offline and no on-device model, or cloud unreachable), the question is queued
+     * for **async answering**: a background worker answers it when a connection/model is
+     * available, adds the cited answer to this thread and notifies the participant.
      */
     fun send(raw: String) {
         val text = raw.trim()
@@ -172,6 +201,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         engine = answer.engine,
                     ),
                 )
+                if (AnswerGaps.isNotFound(answer)) {
+                    runCatching { AnswerGaps.record(db, doc.title, text) }
+                }
                 if (runId == myRun) _gen.value = GenState()
             } catch (c: CancellationException) {
                 // Keep whatever the model already produced when the user taps Stop.
@@ -198,11 +230,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (runId == myRun) _gen.value = GenState()
                 throw c
             } catch (t: Throwable) {
-                val message = when (t) {
-                    is ModelNotReadyException -> "The on-device model isn't installed yet. Download it on the Home or Settings tab and ask me again."
-                    else -> "Buddy hit a snag: ${t.message ?: "unknown error"}. Try asking once more."
+                // Offline / model not installed / cloud unreachable → answer asynchronously.
+                val queueable = doc != null && AsyncAnswerRunner.isQueueable(t)
+                if (queueable) {
+                    runCatching {
+                        db.asyncQuestionDao().insert(
+                            AsyncQuestionEntity(
+                                docId = currentDocId,
+                                question = text,
+                                status = "pending",
+                                createdAt = System.currentTimeMillis(),
+                            ),
+                        )
+                        AsyncAnswerWorker.enqueue(getApplication())
+                    }
+                    if (runId == myRun) _gen.value = GenState()
+                } else {
+                    val message = when (t) {
+                        is ModelNotReadyException -> "The on-device model isn't installed yet. Download it on the Home or Settings tab and ask me again."
+                        else -> "Buddy hit a snag: ${t.message ?: "unknown error"}. Try asking once more."
+                    }
+                    if (runId == myRun) _gen.value = GenState(error = message)
                 }
-                if (runId == myRun) _gen.value = GenState(error = message)
             }
         }
     }

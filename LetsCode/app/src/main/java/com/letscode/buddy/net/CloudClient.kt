@@ -5,7 +5,9 @@ import kotlinx.coroutines.withContext
 import com.letscode.buddy.core.RuntimePrefs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -43,6 +45,14 @@ data class CloudFeed(
     val online: Int,
     val total: Int,
     val serverTime: Long,
+)
+
+/** One handbook gap aggregated on a phone: a question Buddy couldn't answer from the handbook. */
+data class CloudGapReport(
+    val question: String,
+    val docTitle: String,
+    val count: Int,
+    val latestAt: Long,
 )
 
 data class CloudAiResult(val text: String, val model: String, val ms: Long)
@@ -258,6 +268,35 @@ class CloudClient {
     suspend fun ackDevice(base: String, deviceId: String, id: String): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             postJson("$base/api/room/ack", buildJsonObject { put("deviceId", deviceId); put("id", id) }, readMs = 10_000).code in 200..299
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Reports handbook gaps (aggregated questions Buddy couldn't answer from the handbook) to
+     * the Control Room so organizers can see what participants are asking for and update it.
+     */
+    suspend fun reportGaps(base: String, deviceId: String, gaps: List<CloudGapReport>): Boolean = withContext(Dispatchers.IO) {
+        if (gaps.isEmpty()) return@withContext true
+        runCatching {
+            val payload = buildJsonObject {
+                put("deviceId", deviceId)
+                put(
+                    "items",
+                    buildJsonArray {
+                        gaps.forEach { g ->
+                            add(
+                                buildJsonObject {
+                                    put("question", g.question.take(200))
+                                    put("docTitle", g.docTitle.take(80))
+                                    put("count", g.count.coerceIn(1, 50))
+                                    put("latestAt", g.latestAt)
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+            postJson("$base/api/room/gaps", payload, connectMs = 5000, readMs = 15_000).code in 200..299
         }.getOrDefault(false)
     }
 

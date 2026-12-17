@@ -1,34 +1,50 @@
 # Let's Code — HackNite 2026
 
 The official Android companion app and shared backend for **HackNite 2026** participants.
+**MIT licensed** — free to reuse, remix and redistribute as an event template (see [`LICENSE`](LICENSE)).
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v2.8.0 — Buddy Agent + Hackathon Autopilot](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.8.0)  
+> **Current release:** [v2.9.0 — Lightweight core APK, time zones, async Q&A & handbook health](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.9.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
 Workers. It answers questions from the HackNite handbook with page citations, rings participants
-for kickoff/deadlines, breaks, meals and organizer announcements, works offline with an on-device
-Gemma model, includes **Buddy Agent** that turns chat and live calls into scheduled calls and
-tasks, and ships **AI Bridge** — a local OpenAI-compatible endpoint for the app each participant
-is building.
+for kickoff/deadlines, breaks, meals and organizer announcements, works offline with an optional
+on-device Gemma model, includes **Buddy Agent** that turns chat and live calls into scheduled calls
+and tasks, answers questions **asynchronously** when you're offline, checks **handbook health**
+and reports unanswered questions to organizers, and ships **AI Bridge** — a local
+OpenAI-compatible endpoint for the app each participant is building.
 
-## Download v2.8.0
+## Download v2.9.0 — lightweight core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v2.8.0.apk` (attached to the GitHub Release) |
-| Size | 185.8 MB (194,850,489 bytes) |
-| Requires | Android 8.0+ (minSdk 26) |
-| Version | 2.8.0, build 10 (versionCode 10) |
-| SHA-256 | `9a0f5226910d84c246db3322c17938ad83501b96a5307a9d1d4f854baf421293` |
+| File | `LetsCode-v2.9.0.apk` (attached to the GitHub Release) |
+| Size | 17.8 MB (18,618,344 bytes) — down from 185.8 MB in v2.8.0 |
+| Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
+| Version | 2.9.0, build 11 (versionCode 11) |
+| SHA-256 | `226bb582c6986f16c84cbb0e5b9e042ef5160f40708b2ab2d8016460d2685076` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v2.8.0.apk
+adb install -r LetsCode-v2.9.0.apk
 ```
+
+### Why is the core APK so much smaller?
+
+- **No model weights are bundled** — and never were: the optional on-device Gemma 4 E2B model is a
+  2.5 GB download inside the app that participants can skip completely. Buddy Agent, reminders,
+  calls, alarms, the autopilot and handbook health all work without it; handbook Q&A uses the free
+  cloud Worker when online.
+- **One model runtime instead of two** — the MediaPipe runtime (used only by the old Qwen 0.5B Lite
+  fallback) was removed; the modern LiteRT-LM runtime for Gemma stays.
+- **R8 minified + resource-shrunk release build**, signed for direct install (the debug build was
+  ~194 MB of unminified code and resources).
+- **arm64-v8a only** (modern Android phones) with **compressed native libraries** in the APK.
+
+The debug/emulator build (all ABIs) is still available for development and tests.
 
 ## Features
 
@@ -50,6 +66,30 @@ adb install -r LetsCode-v2.8.0.apk
   stick until an explicit **Rebuild plan** / “Plan my hackathon”. A **Buddy Agent** card on
   Home shows the autopilot status with one-tap **Rebuild hackathon plan**, **Focus 50 min**
   and **Break in 30m**.
+- **Time-zone-aware scheduling (v2.9.0)** — a global, remote hackathon needs wall-clock plans to
+  follow the right zone. **Settings → Time zone** lets each participant either *follow the phone*
+  (default; updates automatically when travelling) or *pin* any IANA zone (searchable picker,
+  common event zones first). Breaks, meals, morning/event-day briefs, the autopilot, date/time
+  pickers, displayed times and agent time parsing (“wake me at 7 am”) all use the effective zone;
+  changing it regenerates wall-clock schedules and re-arms alarms, and `BootReceiver` re-plans on
+  `TIMEZONE_CHANGED`/`TIME_SET`. Home and Plan show the active zone.
+- **Async Q&A (v2.9.0)** — when a handbook question can't be answered right now (offline and no
+  on-device model installed, or the cloud Worker is unreachable), it is **queued instead of
+  failing**: a WorkManager worker (`AsyncAnswerWorker`) answers it as soon as a connection or the
+  optional offline model is available, appends the cited answer to the chat thread, marks it
+  answered and posts a high-priority **“Buddy answered your question”** notification. Chat shows
+  live *“Answering in the background”* cards, failed ones offer **Retry / Dismiss**, and pending
+  questions resume after app restarts or when a model finishes downloading (`AsyncAnswerRunner`
+  is unit-tested with fake engines).
+- **Handbook health + support-load loop (v2.9.0)** — an offline analyzer checks the active handbook
+  against nine must-have topics (dates & deadlines, what to submit, teams & eligibility, judging
+  criteria, tracks & prizes, agenda & mentorship, rules & integrity, venue/food/wellbeing, support
+  & contacts). **Docs** shows the score, missing topics with hints and **Import updated handbook**;
+  Home's Active handbook card shows the badge and gaps. Answers where Buddy honestly says it
+  couldn't find something (no citations) are recorded as deduplicated **handbook gaps**, shown in
+  Docs (“Questions the handbook didn't answer”) and uploaded to the organizer **Control Room**
+  (`POST /api/room/gaps`), where the new **Handbook gaps** card lists each question with its ask
+  count and lets organizers mark it resolved or clear all after updating the handbook.
 - **Participant-only edition** — every profile is locked to Participant. No organizer/admin
   controls, dashboard links, Worker URL field, role picker, sync/test buttons or Website button
   exist in the APK. Old profiles migrate automatically.
@@ -57,7 +97,7 @@ adb install -r LetsCode-v2.8.0.apk
   download page and organizer control panel. Old `HackNova 2026` profiles migrate to HackNite.
 - **Handbook Q&A with page citations** — import PDF/TXT/MD, chunk + index locally in SQLite,
   retrieve the best passages, and answer with `[p.N]` citations using cloud Workers AI or the
-  on-device model.
+  optional on-device Gemma model.
 - **Calls that feel like calls** — full-screen incoming calls over the lock screen with
   Answer/Decline, an ongoing-call notification with live timer + **Hang up**, grouped WhatsApp-style
   reminders with summary + **Mark as read**, and missed-call cards with **Call back**.
@@ -71,20 +111,24 @@ adb install -r LetsCode-v2.8.0.apk
   guest mode on Kilo's anonymous free route.
 - **Control Room backend** — the organizer dashboard at https://letscode-buddy.djalokyt27.workers.dev/ runs on a Cloudflare Worker, with a Durable
   Object room and WebSocket push (~1 s delivery) to every connected phone, plus cloud LLM and neural
-  voice. The dashboard URL is intentionally not linked from participant surfaces.
-- **Offline mode** — optional on-device Gemma 4 E2B (LiteRT-LM) and Qwen 0.5B Lite models, with
-  Cloudflare Workers AI fallback when online.
+  voice, handbook-gap reporting and delivery receipts. The dashboard URL is intentionally not linked from participant surfaces.
+- **Optional offline mode** — no model is bundled and none is required. Participants who want
+  answers without a connection can download **Gemma 4 E2B (LiteRT-LM, 2.5 GB)** once from
+  Home/Settings; Cloudflare Workers AI is used when online and cloud AI stays the fallback-free
+  default for everyone else.
 
 ## Repository layout
 
 ```text
 LetsCode/                 Android app (Kotlin, Jetpack Compose, Gradle)
-  app/src/main/           UI, AI engine, calls, speech, agent, Room DB, AI Bridge, assets
+  app/src/main/           UI, AI engine, agent, async worker, calls, speech, Room DB, AI Bridge
   app/src/test/           Unit + Robolectric integration/UI tests
-  app/build.gradle.kts    Application config, dependencies, versioning
+  app/build.gradle.kts    Application config, dependencies, release/core packaging, versioning
 letscode-worker/          Cloudflare Worker: Control Room dashboard, Durable Object room,
-                          WebSocket push, Workers AI answers/TTS, OAuth client metadata doc
+                          WebSocket push, Workers AI answers/TTS, handbook gaps, OAuth metadata
 letscode-app-site/        Cloudflare Worker: public download landing page + APK redirect
+LICENSE                   MIT License — reuse and redistribute freely as an event template
+THIRD_PARTY_NOTICES.md    Attribution summary for bundled libraries, fonts, models and services
 ```
 
 ## Build & test the Android app
@@ -95,16 +139,20 @@ wrapper `gradle-8.14.3` is included.
 ```powershell
 cd LetsCode
 # local.properties should point at your Android SDK (not committed)
-./gradlew :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:testDebugUnitTest          # 67 unit + Robolectric tests
+./gradlew :app:assembleDebug              # dev/emulator APK (all ABIs)
+./gradlew :app:assembleRelease            # lightweight core APK (arm64-v8a, R8, signed with debug key)
 ```
 
-Output: `LetsCode/app/build/outputs/apk/debug/app-debug.apk`.
+Outputs: `LetsCode/app/build/outputs/apk/debug/app-debug.apk` and
+`LetsCode/app/build/outputs/apk/release/app-release.apk`.
 
-Tests cover the handbook/chunker/prompt pipeline, schedules, text guard, AI Bridge loopback server
-(auth, CORS, JSON proxying, SSE streaming, model alias rewrite), grouped/ongoing/missed-call
-notifications, the Buddy Agent parser (50+ phrasings), the hackathon autopilot timeline generator,
-the agent lifecycle in chat/calls, and Robolectric UI/integration flows. Current result:
-**59 tests, 0 failures**.
+Tests cover the handbook/chunker/prompt pipeline, schedules, text guard, AI Bridge loopback server,
+grouped/ongoing/missed-call notifications, the Buddy Agent parser (50+ phrasings), the autopilot
+timeline generator, the agent lifecycle in chat/calls, time-zone offsets/sanitization and
+zone-aware plan regeneration, the handbook health analyzer, async Q&A processing (answer, gap
+recording, retry, failure), and Robolectric UI/integration flows. Current result:
+**67 tests, 0 failures**.
 
 ## Deploy the Workers
 
@@ -119,7 +167,8 @@ npx wrangler deploy
 ```
 
 Bindings in `wrangler.jsonc`: Workers AI (`AI`), Durable Objects (`INBOX`, `ROOM`) and static
-assets. It serves the organizer dashboard, `/api/room/*` push/ack/telemetry endpoints, cloud
+assets. It serves the organizer dashboard, `/api/room/*` push/ack/telemetry endpoints, handbook gaps
+(`POST /api/room/gaps`, `POST /api/room/gaps/delete`, surfaced in `GET /api/room`), cloud
 answers/TTS, and `/api/oauth/client.json` (Kilo OAuth Client ID Metadata Document). No provider
 secrets are stored in the repo.
 
@@ -132,28 +181,41 @@ npx wrangler deploy
 ```
 
 Live at https://letscode-app.djalokyt27.workers.dev/. The Worker serves the landing page and
-redirects `/download/LetsCode.apk` to the GitHub Release APK asset (the 195 MB APK cannot fit
+redirects `/download/LetsCode.apk` to the GitHub Release APK asset (APKs are too large for
 Cloudflare's 25 MiB per-asset limit). Update `RELEASE` in `src/index.js` and the version/checksum
 text in `public/index.html` when publishing a new APK.
 
 ## Publishing a release
 
 1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
-2. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v2.8.0.apk`).
-3. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
+2. Build the lightweight core APK with `./gradlew :app:assembleRelease` (signed with the debug key
+   for direct install) and verify its size and SHA-256.
+3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v2.9.0.apk`).
+4. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
    download links in `letscode-app-site/public/index.html`; deploy the site Worker.
-4. Verify the branded download redirects to the asset and the full downloaded file matches the
+5. Verify the branded download redirects to the asset and the full downloaded file matches the
    published SHA-256.
+
+## License
+
+Let's Code is released under the **MIT License** — see [`LICENSE`](LICENSE). You can use it for your
+own hackathon, fork it, rebrand it, redistribute it and build on it commercially, provided the
+copyright notice and permission notice are included. Third-party libraries, fonts, model weights
+and services are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the Gemma weights are
+an optional download and remain under Google's Gemma Terms of Use.
 
 ## Privacy, safety and attribution
 
 - Documents, chats and call transcripts are stored in the app's private storage. No account, ads or
   analytics inside the app.
-- Agent commands (reminders, breaks, focus sessions, tasks, autopilot) are processed entirely on
-  the phone; nothing about them leaves the device.
-- Cloud answers send only the retrieved handbook excerpts to the Control Room Worker. AI Bridge
-  requests go directly from the phone to Kilo AI Gateway using the participant's OAuth session (or
-  anonymous guest route).
+- Agent commands (reminders, breaks, focus sessions, tasks, autopilot) and handbook health checks
+  are processed entirely on the phone. Async questions are answered locally when the offline model
+  is installed, or via the hackathon Worker when online.
+- Cloud answers send only the retrieved handbook excerpts to the Control Room Worker. Unanswered
+  question text (handbook gaps) is shared with organizers so they can improve the handbook — no
+  names or device identifiers are attached to the gap text beyond the phone's room id used for
+  sync. AI Bridge requests go directly from the phone to Kilo AI Gateway using the participant's
+  OAuth session (or anonymous guest route).
 - Free model routes may log prompts or use them for improvement — **do not send personal,
   confidential or proprietary data**.
 - AI Bridge is an independent integration and is **not affiliated with or endorsed by Kilo Code /

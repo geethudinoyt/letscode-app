@@ -133,3 +133,63 @@ interface CloudEventDao {
     @Query("DELETE FROM cloud_events")
     suspend fun clear()
 }
+
+@Dao
+interface AsyncQuestionDao {
+    @Query("SELECT * FROM async_questions WHERE docId = :docId AND status != 'answered' ORDER BY id ASC")
+    fun observeOpen(docId: Long): Flow<List<AsyncQuestionEntity>>
+
+    @Query("SELECT * FROM async_questions WHERE status = 'pending' ORDER BY id ASC LIMIT :limit")
+    suspend fun pending(limit: Int): List<AsyncQuestionEntity>
+
+    @Query("SELECT * FROM async_questions WHERE id = :id")
+    suspend fun get(id: Long): AsyncQuestionEntity?
+
+    @Insert
+    suspend fun insert(question: AsyncQuestionEntity): Long
+
+    @Query("UPDATE async_questions SET status = 'answered', answer = :answer, citations = :citations, engine = :engine, error = '', answeredAt = :answeredAt WHERE id = :id")
+    suspend fun markAnswered(id: Long, answer: String, citations: String, engine: String, answeredAt: Long)
+
+    @Query("UPDATE async_questions SET status = 'failed', error = :error, attempts = :attempts WHERE id = :id")
+    suspend fun markFailed(id: Long, error: String, attempts: Int)
+
+    @Query("UPDATE async_questions SET error = :error, attempts = :attempts WHERE id = :id AND status = 'pending'")
+    suspend fun bumpAttempt(id: Long, error: String, attempts: Int)
+
+    @Query("UPDATE async_questions SET status = 'pending', error = '', attempts = 0 WHERE id = :id")
+    suspend fun retry(id: Long)
+
+    @Query("DELETE FROM async_questions WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM async_questions WHERE docId = :docId")
+    suspend fun deleteForDoc(docId: Long)
+}
+
+@Dao
+interface HandbookGapDao {
+    @Query("SELECT * FROM handbook_gaps ORDER BY count DESC, lastAskedAt DESC LIMIT :limit")
+    fun observeTop(limit: Int): Flow<List<HandbookGapEntity>>
+
+    @Query("SELECT * FROM handbook_gaps WHERE normKey = :normKey LIMIT 1")
+    suspend fun byKey(normKey: String): HandbookGapEntity?
+
+    @Insert
+    suspend fun insert(gap: HandbookGapEntity): Long
+
+    @Update
+    suspend fun update(gap: HandbookGapEntity)
+
+    @Query("SELECT * FROM handbook_gaps WHERE synced = 0 ORDER BY lastAskedAt ASC LIMIT :limit")
+    suspend fun unsynced(limit: Int): List<HandbookGapEntity>
+
+    @Query("UPDATE handbook_gaps SET synced = 1 WHERE id IN (:ids)")
+    suspend fun markSynced(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM handbook_gaps")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM handbook_gaps")
+    suspend fun clear()
+}

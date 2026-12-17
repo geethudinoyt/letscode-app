@@ -162,6 +162,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                     val tasks by appVm.tasks.collectAsStateWithLifecycle()
                                     val schedules by appVm.schedules.collectAsStateWithLifecycle()
                                     val modelState by appVm.modelState.collectAsStateWithLifecycle()
+                                    val handbookHealth by appVm.handbookHealth.collectAsStateWithLifecycle()
                                     HomeScreen(
                                         settings = settings,
                                         activeDoc = activeDoc,
@@ -182,6 +183,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         autoPlan = settings.autoPlan,
                                         onAutoPlan = { appVm.applyHackathonPlan() },
                                         onAgentCommand = { cmd -> appVm.runAgentCommand(cmd) },
+                                        health = handbookHealth,
                                     )
                                 }
 
@@ -197,6 +199,8 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                 MainTab.DOCS -> {
                                     val docs by appVm.documents.collectAsStateWithLifecycle()
                                     val importing by appVm.importing.collectAsStateWithLifecycle()
+                                    val handbookHealth by appVm.handbookHealth.collectAsStateWithLifecycle()
+                                    val handbookGaps by appVm.handbookGaps.collectAsStateWithLifecycle()
                                     DocsScreen(
                                         docs = docs,
                                         activeDoc = activeDoc,
@@ -207,6 +211,8 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onSetActive = { appVm.setActiveDoc(it) },
                                         onDelete = { appVm.deleteDoc(it) },
                                         onOpenChat = { tabName = MainTab.CHAT.name },
+                                        health = handbookHealth,
+                                        gaps = handbookGaps,
                                     )
                                 }
 
@@ -264,6 +270,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onSetSpeechRate = { appVm.setSpeechRate(it) },
                                         onSetHaptics = { appVm.setHaptics(it) },
                                         onReplayOnboarding = { replayOnboarding = true },
+                                        onSetTimezone = { id -> appVm.setTimezone(id) },
                                     )
                                 }
                             }

@@ -22,6 +22,7 @@ object CallNotifier {
     const val CHANNEL_ONGOING_CALL = "ongoing_calls"
     const val CHANNEL_GENERAL = "buddy_updates"
     const val CHANNEL_REMINDERS = "buddy_reminders"
+    const val CHANNEL_ANSWERS = "buddy_answers"
     const val GROUP_REMINDERS = "com.letscode.buddy.REMINDERS"
 
     const val ACTION_OPEN_CALL = "com.letscode.buddy.action.OPEN_CALL"
@@ -37,6 +38,7 @@ object CallNotifier {
     private const val MISSED_NOTIF_BASE = 7050
     private const val REMINDER_NOTIF_BASE = 7300
     private const val REMINDER_SUMMARY_ID = 7399
+    private const val ANSWER_NOTIF_BASE = 7800
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -91,10 +93,21 @@ object CallNotifier {
                     .build(),
             )
         }
+        val answers = NotificationChannel(
+            CHANNEL_ANSWERS,
+            "Async answers from Buddy",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Answers to questions you asked while Buddy was offline \u2014 answered in the background."
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 200, 120, 200)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
         nm.createNotificationChannel(calls)
         nm.createNotificationChannel(ongoing)
         nm.createNotificationChannel(general)
         nm.createNotificationChannel(reminders)
+        nm.createNotificationChannel(answers)
     }
 
     fun openCallIntent(context: Context, request: CallRequest, answer: Boolean): Intent =
@@ -366,6 +379,44 @@ object CallNotifier {
             .build()
         try {
             nm.notify(title.hashCode(), n)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /**
+     * Async Q&A finished in the background: posts a heads-up notification with the question and
+     * answer so the participant gets it even when the app is closed.
+     */
+    fun showAnswer(context: Context, question: String, answer: String, questionId: Long) {
+        ensureChannels(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val clean = com.letscode.buddy.ai.Prompting.stripForSpeech(answer).ifBlank { "Buddy has an answer for you." }
+        val open = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("open_chat", true)
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            5600 + (questionId % 200).toInt(),
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL_ANSWERS)
+            .setSmallIcon(R.drawable.ic_stat_buddy)
+            .setContentTitle("Buddy answered your question")
+            .setContentText(clean.take(140))
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "You asked: \u201c${question.take(180)}\u201d\n\n${clean.take(700)}",
+                ),
+            )
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setContentIntent(pi)
+            .build()
+        try {
+            nm.notify(ANSWER_NOTIF_BASE + (questionId % 500).toInt(), n)
         } catch (_: SecurityException) {
         }
     }

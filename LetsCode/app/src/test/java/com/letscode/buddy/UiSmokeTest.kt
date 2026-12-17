@@ -117,10 +117,14 @@ class UiSmokeTest {
         // ---------------------------------------------------------------- docs tab
         clickTab("Docs")
         waitText("Your handbooks")
-        waitText("HackNite 2026 Handbook")
-        assertTrue(showsText("ACTIVE"))
+        waitText("Handbook health", timeoutMs = 15_000)
+        assertTrue(showsText("Import updated handbook"))
         assertTrue(showsText("Import a PDF or text file"))
         assertTrue(showsText("Paste text"))
+        // The health card sits above the library list; scroll down to the handbook card itself.
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("HackNite 2026 Handbook"))
+        waitText("HackNite 2026 Handbook")
+        assertTrue(showsText("ACTIVE"))
 
         // ---------------------------------------------------------------- chat tab: ask via the composer
         clickTab("Chat")
@@ -135,13 +139,12 @@ class UiSmokeTest {
         shadowOf(Looper.getMainLooper()).idle()
         rule.waitForIdle()
         // The app is auto-connected to the Control Room, but in this offline sandbox neither the
-        // cloud Worker nor an on-device model is reachable -> graceful inline error, not a crash.
-        waitText("no on-device model is installed", substring = true, timeoutMs = 10_000)
+        // cloud Worker nor an on-device model is reachable -> the question is queued for async
+        // background answering (no crash, no dead-end error).
+        pump(12_000, "async queued card") { showsText("Answering in the background", substring = true) }
+        assertTrue(showsText("Answering in the background", substring = true))
         assertTrue(showsText("How are projects judged?"))
-        // Dismiss error.
-        rule.onAllNodes(hasContentDescription("Dismiss")).onFirst().performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        rule.waitForIdle()
+        assertTrue(showsText("notify you", substring = true))
 
         // Buddy Agent in chat: a natural-language reminder is scheduled locally, no model needed.
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Remind me in 30 minutes to stretch")
@@ -190,11 +193,13 @@ class UiSmokeTest {
         val settingsList = rule.onAllNodes(hasScrollAction()).onFirst()
         settingsList.performScrollToNode(hasText("Your profile"))
         assertTrue(showsText("Your profile"))
-        settingsList.performScrollToNode(hasText("On-device brain"))
-        assertTrue(showsText("On-device brain"))
+        settingsList.performScrollToNode(hasText("Time zone"))
+        assertTrue(showsText("Time zone"))
+        assertTrue(showsText("Change time zone"))
+        settingsList.performScrollToNode(hasText("Optional offline brain"))
+        assertTrue(showsText("Optional offline brain"))
         assertTrue(
-            showsText("Download 2.5 GB") || showsText("Download 521 MB") ||
-                showsText("Resume download") || showsText("Try again"),
+            showsText("Download 2.5 GB") || showsText("Resume download") || showsText("Try again"),
         )
         settingsList.performScrollToNode(hasText("Voice & calls"))
         assertTrue(showsText("Hear a sample"))

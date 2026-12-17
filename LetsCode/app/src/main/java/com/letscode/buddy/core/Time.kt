@@ -18,13 +18,16 @@ object TimeFmt {
     private val dateTimeFmt = DateTimeFormatter.ofPattern("EEE, d MMM · h:mm a", Locale.US)
     private val dayFmt = DateTimeFormatter.ofPattern("EEEE", Locale.US)
 
-    fun zdt(millis: Long, zone: ZoneId = ZoneId.systemDefault()): ZonedDateTime =
+    fun zdt(millis: Long, zone: ZoneId = RuntimePrefs.zone()): ZonedDateTime =
         Instant.ofEpochMilli(millis).atZone(zone)
 
-    fun formatClock(millis: Long): String = clockFmt.format(zdt(millis))
-    fun formatDate(millis: Long): String = dateFmt.format(zdt(millis))
-    fun formatDateTime(millis: Long): String = dateTimeFmt.format(zdt(millis))
-    fun formatWeekday(millis: Long): String = dayFmt.format(zdt(millis))
+    /** Effective time zone used everywhere times are shown or parsed (follows phone unless pinned). */
+    fun zone(): ZoneId = RuntimePrefs.zone()
+
+    fun formatClock(millis: Long, zone: ZoneId = RuntimePrefs.zone()): String = clockFmt.format(zdt(millis, zone))
+    fun formatDate(millis: Long, zone: ZoneId = RuntimePrefs.zone()): String = dateFmt.format(zdt(millis, zone))
+    fun formatDateTime(millis: Long, zone: ZoneId = RuntimePrefs.zone()): String = dateTimeFmt.format(zdt(millis, zone))
+    fun formatWeekday(millis: Long, zone: ZoneId = RuntimePrefs.zone()): String = dayFmt.format(zdt(millis, zone))
 
     fun countdown(target: Long, now: Long): Countdown {
         val diff = target - now

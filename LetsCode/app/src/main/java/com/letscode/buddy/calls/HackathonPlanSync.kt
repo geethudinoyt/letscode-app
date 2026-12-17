@@ -2,6 +2,7 @@ package com.letscode.buddy.calls
 
 import com.letscode.buddy.core.HackathonPlan
 import com.letscode.buddy.core.PlannedCall
+import com.letscode.buddy.core.TimeZones
 import com.letscode.buddy.data.SettingsStore
 import com.letscode.buddy.data.db.ScheduleDao
 import com.letscode.buddy.data.db.ScheduledCallEntity
@@ -11,9 +12,9 @@ import java.time.ZoneId
 
 /**
  * Keeps the auto-generated `plan_` schedule rows in sync with the event window, the autopilot
- * on/off preference and per-item toggles. Rows the participant deliberately deleted are kept
- * in [com.letscode.buddy.data.AppSettings.dismissedPlanKeys] so they are not re-added on the
- * next sync; an explicit "plan my hackathon" rebuild clears that list.
+ * on/off preference, the effective time zone and per-item toggles. Rows the participant
+ * deliberately deleted are kept in [com.letscode.buddy.data.AppSettings.dismissedPlanKeys] so
+ * they are not re-added on the next sync; an explicit "plan my hackathon" rebuild clears that list.
  *
  * All entry points are serialized with a [Mutex] so overlapping syncs (e.g. app start +
  * onboarding finishing, or a chat command during a profile save) can never duplicate rows.
@@ -27,17 +28,18 @@ object HackathonPlanSync {
         scheduler: CallScheduler,
         settings: SettingsStore,
         now: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault(),
-    ): List<PlannedCall> = mutex.withLock { syncLocked(dao, scheduler, settings, now, zone) }
+        zoneOverride: ZoneId? = null,
+    ): List<PlannedCall> = mutex.withLock { syncLocked(dao, scheduler, settings, now, zoneOverride) }
 
     private suspend fun syncLocked(
         dao: ScheduleDao,
         scheduler: CallScheduler,
         settings: SettingsStore,
         now: Long,
-        zone: ZoneId,
+        zoneOverride: ZoneId?,
     ): List<PlannedCall> {
         val s = settings.get()
+        val zone = zoneOverride ?: TimeZones.zoneFor(s.timezoneId)
         val existing = dao.all().filter { it.key.startsWith(KEY_PREFIX) }
         if (!s.autoPlan || s.startAt <= 0L || s.deadlineAt <= s.startAt) {
             existing.forEach { row ->
@@ -83,16 +85,15 @@ object HackathonPlanSync {
         scheduler: CallScheduler,
         settings: SettingsStore,
         now: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        zoneOverride: ZoneId? = null,
     ): List<PlannedCall> = mutex.withLock {
         settings.update { it.copy(autoPlan = true, dismissedPlanKeys = emptyList()) }
         val old = dao.all().filter { it.key.startsWith(KEY_PREFIX) }
-        // Delete by key so even any legacy duplicate rows are cleared.
         old.forEach { row ->
             scheduler.cancel(row.id)
             dao.delete(row.id)
         }
-        syncLocked(dao, scheduler, settings, now, zone)
+        syncLocked(dao, scheduler, settings, now, zoneOverride)
     }
 
     /** Turns the autopilot off and removes planned rows. Returns how many rows were cleared. */
@@ -101,11 +102,11 @@ object HackathonPlanSync {
         scheduler: CallScheduler,
         settings: SettingsStore,
         now: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        zoneOverride: ZoneId? = null,
     ): Int = mutex.withLock {
         val removed = dao.all().count { it.key.startsWith(KEY_PREFIX) }
         settings.update { it.copy(autoPlan = false) }
-        syncLocked(dao, scheduler, settings, now, zone)
+        syncLocked(dao, scheduler, settings, now, zoneOverride)
         removed
     }
 }

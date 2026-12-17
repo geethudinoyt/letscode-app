@@ -23,10 +23,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -76,6 +81,7 @@ import com.letscode.buddy.ai.ModelSpec
 import com.letscode.buddy.ai.ModelState
 import com.letscode.buddy.core.ROLES
 import com.letscode.buddy.core.TimeFmt
+import com.letscode.buddy.core.TimeZones
 import com.letscode.buddy.data.AppSettings
 import com.letscode.buddy.ui.CloudUiState
 import com.letscode.buddy.ui.components.BuddyOrb
@@ -91,6 +97,7 @@ import com.letscode.buddy.ui.components.SurfaceCard
 import com.letscode.buddy.ui.theme.JetBrainsMono
 import com.letscode.buddy.ui.theme.SpaceGrotesk
 import java.text.NumberFormat
+import java.time.ZoneId
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -112,9 +119,11 @@ fun SettingsScreen(
     onSetSpeechRate: (Float) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
+    onSetTimezone: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    var showTimezonePicker by remember { mutableStateOf(false) }
 
     // ---------------------------------------------------------------- profile draft
     var name by rememberSaveable(settings.name) { mutableStateOf(settings.name) }
@@ -197,6 +206,46 @@ fun SettingsScreen(
                     onClick = { onSaveProfile(name, role, eventName, startAt, deadlineAt, wakeOnStart) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = profileDirty,
+                )
+            }
+        }
+
+        // ------------------------------------------------------------ time zone
+        item(key = "timezone") {
+            val effectiveZone = remember(settings.timezoneId) { TimeZones.zoneFor(settings.timezoneId) }
+            val pinned = settings.timezoneId.isNotBlank()
+            SurfaceCard(padding = PaddingValues(16.dp)) {
+                CardTitle(
+                    Icons.Rounded.Public,
+                    "Time zone",
+                    "Keeps breaks, meals, morning briefs and every displayed time aligned.",
+                    tint = MaterialTheme.colorScheme.tertiary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            TimeZones.label(effectiveZone),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            if (pinned) "Pinned to the event time zone \u2014 stays the same when you travel."
+                            else "Following your phone's time zone \u2014 updates automatically when you travel.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Pill(if (pinned) "PINNED" else "FOLLOW PHONE", tint = MaterialTheme.colorScheme.tertiary)
+                }
+                Spacer(Modifier.height(12.dp))
+                GhostButton(
+                    text = "Change time zone",
+                    onClick = { showTimezonePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Public,
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -340,8 +389,8 @@ fun SettingsScreen(
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(
                     Icons.Rounded.AutoAwesome,
-                    "On-device brain",
-                    "Offline engine · Gemma 4 E2B (smart) + Qwen 0.5B (lite)",
+                    "Optional offline brain",
+                    "Gemma 4 E2B · 2.5 GB download (not bundled in the APK)",
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -360,7 +409,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Gemma 4 E2B is the smart default: a Gemma-class model (2B effective parameters, mixed 2/4/8-bit) running fully offline on LiteRT-LM. The Lite 0.5B model is a 521 MB fallback for 4 GB phones. Only the active model is loaded, and with Cloud AI connected the on-device model is your offline fallback.",
+                    "The core APK stays lightweight: no model weights are bundled and the model is never required. Download Gemma 4 E2B once (2.5 GB, a Gemma-class model with 2B effective parameters, mixed 2/4/8-bit, running fully offline on LiteRT-LM) only if you want answers without a connection. With Cloud AI connected it is your offline fallback; Buddy Agent, calls, alarms and the autopilot work without either.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -516,6 +565,107 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showTimezonePicker) {
+        TimezoneDialog(
+            currentId = settings.timezoneId,
+            onDismiss = { showTimezonePicker = false },
+            onPick = { id ->
+                showTimezonePicker = false
+                onSetTimezone(id)
+            },
+        )
+    }
+}
+
+/**
+ * Searchable time-zone picker: "Follow phone" (updates automatically when you travel) or a
+ * pinned IANA zone for the event, so wall-clock breaks, meals and briefs stay aligned.
+ */
+@Composable
+private fun TimezoneDialog(
+    currentId: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val deviceZone = remember { ZoneId.systemDefault() }
+    val zones = remember(query) { TimeZones.filterZones(query) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(28.dp),
+        title = { Text("Time zone", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "Pick the zone used for breaks, meals, morning briefs and displayed times.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onPick("") }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = currentId.isBlank(), onClick = { onPick("") })
+                    Column(Modifier.weight(1f)) {
+                        Text("Follow phone", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            "Currently ${TimeZones.label(TimeZones.zoneFor("", deviceZone))}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                BuddyTextField(
+                    value = query,
+                    onValueChange = { query = it.take(40) },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "Search city or region\u2026",
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.fillMaxWidth().height(340.dp)) {
+                    items(zones, key = { it }) { id ->
+                        val zone = remember(id) { ZoneId.of(id) }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onPick(id) }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = currentId == id, onClick = { onPick(id) })
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    TimeZones.pretty(id),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    TimeZones.offsetLabel(zone),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        },
+    )
 }
 
 /** One on-device model option: name, specs and state-aware actions. */

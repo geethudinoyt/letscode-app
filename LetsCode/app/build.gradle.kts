@@ -14,16 +14,24 @@ android {
         applicationId = "com.letscode.buddy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.8.0"
+        versionCode = 11
+        versionName = "2.9.0"
         // Built-in Control Room: every install joins this Worker automatically (no pairing codes).
         buildConfigField("String", "DEFAULT_WORKER_URL", "\"https://letscode-buddy.djalokyt27.workers.dev\"")
     }
 
     buildTypes {
         release {
+            // Lightweight core APK: R8-minified, resource-shrunk, arm64-v8a only (modern Android
+            // phones) and compressed native libs so the download stays small. The on-device AI
+            // model itself is never bundled — it is an optional download inside the app.
             isMinifyEnabled = true
             isShrinkResources = true
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -52,6 +60,11 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Compress native libraries inside the APK (smaller download for participants on
+            // limited data); Android extracts them on install.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/DEPENDENCIES"
@@ -93,7 +106,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
 
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-    implementation("com.google.mediapipe:tasks-genai:0.10.35")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 

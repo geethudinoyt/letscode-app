@@ -191,6 +191,13 @@ class AppIntegrationTest {
         assertTrue(chunks.any { it.page > 1 })
         // Sample handbook content is searchable.
         assertTrue(chunks.any { it.text.contains("submission", ignoreCase = true) })
+        // Handbook health: the bundled sample covers every required topic → 100%, no gaps.
+        pumpUntil(label = "handbook health computed") { vm.handbookHealth.value?.score == 100 }
+        val health100 = vm.handbookHealth.value!!
+        assertTrue(health100.gaps.isEmpty())
+        assertEquals(9, health100.checks.size)
+        assertTrue("words=${health100.wordCount}", health100.wordCount > 500)
+
 
         // ---------------------------------------------------------------- PDF import through real PDFBox
         val pdfFile = File(app.cacheDir, "Event Guide.pdf")
@@ -255,9 +262,16 @@ class AppIntegrationTest {
         assertEquals(3, vm.documents.value.size)
         val notes = vm.activeDoc.value!!
         assertTrue(notes.chunkCount >= 1)
+        // A thin handbook surfaces concrete topics to add in the health checkup.
+        pumpUntil(label = "thin handbook health") { (vm.handbookHealth.value?.score ?: 100) < 50 }
+        val weakHealth = vm.handbookHealth.value!!
+        assertTrue(weakHealth.gaps.any { it.id == "support" })
+        assertTrue(weakHealth.score < 40)
+
 
         vm.setActiveDoc(doc.id)
         pumpUntil(label = "sample re-activated") { vm.activeDoc.value?.id == doc.id }
+        pumpUntil(label = "sample health restored") { vm.handbookHealth.value?.score == 100 }
         vm.deleteDoc(notes)
         pumpUntil(label = "note deleted") { vm.documents.value.size == 2 }
         vm.deleteDoc(pdfDoc)
@@ -533,6 +547,109 @@ class AppIntegrationTest {
         assertTrue(focusRunOut!!.reply.contains("Focus session started \u2014 25 min"))
         runAgent("cancel my focus session")
         pumpUntil(label = "pomodoro timers cleared") { vm.schedules.value.none { it.key.startsWith("agent_focus") } }
+        // ---------------------------------------------------------------- Async Q&A queue, gaps + background answering
+        val asyncDao = ServiceLocator.database.asyncQuestionDao()
+        val answeredQid = runBlocking {
+            asyncDao.insert(
+                com.letscode.buddy.data.db.AsyncQuestionEntity(
+                    docId = doc.id, question = "What must I submit?", status = "pending", createdAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+        val asyncSummary = runBlocking {
+            com.letscode.buddy.async.AsyncAnswerRunner.processPending(
+                context = app,
+                db = ServiceLocator.database,
+                ask = { _, _ -> com.letscode.buddy.ai.BuddyAnswer("Upload the repository, a demo video and a README. [p.2]", listOf(2), "Fake Cloud") },
+            )
+        }
+        assertEquals(1, asyncSummary.answered)
+        assertFalse(asyncSummary.shouldRetry)
+        val answeredRow = runBlocking { asyncDao.get(answeredQid) }!!
+        assertEquals("answered", answeredRow.status)
+        assertTrue(answeredRow.answer.contains("repository"))
+        assertEquals(0, runBlocking { asyncDao.pending(5) }.size)
+        val asyncMsg = runBlocking { ServiceLocator.database.messageDao().recent(doc.id, 1).first() }
+        assertEquals("assistant", asyncMsg.role)
+        assertTrue(asyncMsg.engine.contains("async"))
+        assertEquals(listOf(2), asyncMsg.citationList())
+        val nmAsync = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        assertNotNull("async answer channel expected", nmAsync.getNotificationChannel(CallNotifier.CHANNEL_ANSWERS))
+        val postedAnswer = shadowOf(nmAsync).allNotifications.firstOrNull { n ->
+            n.extras.getString(Notification.EXTRA_TITLE) == "Buddy answered your question"
+        }
+        assertNotNull("async answer notification expected", postedAnswer)
+        nmAsync.cancelAll()
+
+        // A question the handbook can't answer becomes a handbook gap (bumped on repeats).
+        val gapsBefore = vm.handbookGaps.value.size
+        val gapQid = runBlocking {
+            asyncDao.insert(
+                com.letscode.buddy.data.db.AsyncQuestionEntity(
+                    docId = doc.id, question = "Is there a helicopter shuttle from the airport?", status = "pending", createdAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+        val gapSummary = runBlocking {
+            com.letscode.buddy.async.AsyncAnswerRunner.processPending(
+                context = app,
+                db = ServiceLocator.database,
+                ask = { _, _ -> com.letscode.buddy.ai.BuddyAnswer("I couldn't find that in the handbook.", emptyList(), "Fake Cloud") },
+                notify = { _, _, _ -> },
+            )
+        }
+        assertEquals(1, gapSummary.answered)
+        pumpUntil(label = "handbook gap recorded") {
+            vm.handbookGaps.value.any { it.question.contains("helicopter", ignoreCase = true) && it.count == 1 }
+        }
+        val gapKey = com.letscode.buddy.ai.AnswerGaps.normKey("Is there a helicopter shuttle from the airport?")
+        assertFalse(runBlocking { ServiceLocator.database.handbookGapDao().byKey(gapKey) }!!.synced)
+        runBlocking { com.letscode.buddy.ai.AnswerGaps.record(ServiceLocator.database, doc.title, "Is there a helicopter shuttle from the airport?") }
+        pumpUntil(label = "handbook gap bumped") { vm.handbookGaps.value.first { it.normKey == gapKey }.count == 2 }
+        assertTrue(com.letscode.buddy.ai.AnswerGaps.isNotFound(com.letscode.buddy.ai.BuddyAnswer("I couldn't find that in the handbook.", emptyList(), "x")))
+        assertFalse(com.letscode.buddy.ai.AnswerGaps.isNotFound(com.letscode.buddy.ai.BuddyAnswer("Upload the README. [p.1]", listOf(1), "x")))
+        assertEquals(gapsBefore + 1, vm.handbookGaps.value.size)
+
+        // Offline/model errors keep the question pending for retry; a non-retryable error marks it failed.
+        val retryQid = runBlocking {
+            asyncDao.insert(
+                com.letscode.buddy.data.db.AsyncQuestionEntity(
+                    docId = doc.id, question = "When is lunch?", status = "pending", createdAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+        val retrySummary = runBlocking {
+            com.letscode.buddy.async.AsyncAnswerRunner.processPending(
+                context = app,
+                db = ServiceLocator.database,
+                ask = { _, _ -> throw com.letscode.buddy.ai.ModelNotReadyException() },
+                notify = { _, _, _ -> },
+            )
+        }
+        assertEquals(1, retrySummary.retried)
+        assertTrue(retrySummary.shouldRetry)
+        val retryRow = runBlocking { asyncDao.get(retryQid) }!!
+        assertEquals("pending", retryRow.status)
+        assertEquals(1, retryRow.attempts)
+        val failedSummary = runBlocking {
+            com.letscode.buddy.async.AsyncAnswerRunner.processPending(
+                context = app,
+                db = ServiceLocator.database,
+                ask = { _, _ -> throw com.letscode.buddy.ai.ModelNotReadyException() },
+                attemptLimit = 1,
+                notify = { _, _, _ -> },
+            )
+        }
+        assertEquals(1, failedSummary.failed)
+        val failedRow = runBlocking { asyncDao.get(retryQid) }!!
+        assertEquals("failed", failedRow.status)
+        assertTrue(failedRow.error.contains("Retry"))
+        runBlocking {
+            ServiceLocator.database.asyncQuestionDao().delete(retryQid)
+            ServiceLocator.database.asyncQuestionDao().delete(gapQid)
+            ServiceLocator.database.asyncQuestionDao().delete(answeredQid)
+        }
+
 
         val daily = vm.schedules.value.first { it.key == "daily_brief" }
         vm.setScheduleEnabled(daily.id, true)
@@ -588,6 +705,48 @@ class AppIntegrationTest {
         assertFalse(reread.haptics)
         assertEquals(1.2f, reread.speechRate, 0.001f)
         assertEquals("Ari", reread.name)
+
+        // ---------------------------------------------------------------- Time-zone-aware wall-clock plans
+        val ny = java.time.ZoneId.of("America/New_York")
+        vm.setTimezone("America/New_York")
+        pumpUntil(label = "timezone pinned to New York") {
+            vm.settings.value.timezoneId == "America/New_York" &&
+                vm.schedules.value.any {
+                    it.key.startsWith("plan_meal_lunch_") && TimeFmt.zdt(it.triggerAt, ny).hour == 13 && TimeFmt.zdt(it.triggerAt, ny).minute == 0
+                }
+        }
+        // The morning brief is also computed at 07:30 in the pinned zone.
+        val dailyNy = vm.schedules.value.first { it.key == "daily_brief" }
+        assertEquals(7, TimeFmt.zdt(dailyNy.triggerAt, ny).hour)
+        assertEquals(30, TimeFmt.zdt(dailyNy.triggerAt, ny).minute)
+        // Breakfast lands at 08:10 New York local time.
+        pumpUntil(label = "breakfast in New York local time") {
+            vm.schedules.value.any {
+                it.key.startsWith("plan_meal_breakfast_") && TimeFmt.zdt(it.triggerAt, ny).hour == 8 && TimeFmt.zdt(it.triggerAt, ny).minute == 10
+            }
+        }
+        // Switching to Kolkata moves every wall-clock plan: lunch 13:00 IST and breakfast 08:10 IST.
+        val kolkata = java.time.ZoneId.of("Asia/Kolkata")
+        vm.setTimezone("Asia/Kolkata")
+        pumpUntil(label = "timezone pinned to Kolkata") {
+            vm.settings.value.timezoneId == "Asia/Kolkata" &&
+                vm.schedules.value.any {
+                    it.key.startsWith("plan_meal_lunch_") && TimeFmt.zdt(it.triggerAt, kolkata).hour == 13 && TimeFmt.zdt(it.triggerAt, kolkata).minute == 0
+                } &&
+                vm.schedules.value.any {
+                    it.key.startsWith("plan_meal_breakfast_") && TimeFmt.zdt(it.triggerAt, kolkata).hour == 8 && TimeFmt.zdt(it.triggerAt, kolkata).minute == 10
+                }
+        }
+        // An invalid zone id falls back to "follow phone" (blank) instead of crashing.
+        vm.setTimezone("Mars/Olympus_Mons")
+        pumpUntil(label = "invalid timezone sanitized") { vm.settings.value.timezoneId.isBlank() }
+        val deviceZone = java.time.ZoneId.systemDefault()
+        pumpUntil(label = "plans follow device timezone again") {
+            vm.schedules.value.any {
+                it.key.startsWith("plan_meal_lunch_") && TimeFmt.zdt(it.triggerAt, deviceZone).hour == 13
+            }
+        }
+        assertEquals("", runBlocking { ServiceLocator.settings.get() }.timezoneId)
 
         // ---------------------------------------------------------------- incoming-call notification
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

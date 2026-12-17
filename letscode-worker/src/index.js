@@ -19,6 +19,8 @@
  *     POST /api/room/broadcast   {kind:"message"|"call", title, body, at?, to?:"all"|deviceId}
  *     POST /api/room/cancel      {id}   (only while no phone has received it)
  *     POST /api/room/delete      {id}
+ *     POST /api/room/gaps        {deviceId, items:[{question, docTitle, count, latestAt}]}  handbook gaps from phones
+ *     POST /api/room/gaps/delete {id} | {all:true}   mark a gap resolved / clear all
  *   Legacy per-code inbox (still supported):
  *     GET  /api/inbox?code=CODE
  *     POST /api/reminders        {code, kind:"message"|"call", title, body, at?}
@@ -253,6 +255,12 @@ export class ControlRoom extends DurableObject {
     return Array.isArray(it) ? it : [];
   }
 
+  /** Aggregated handbook gaps reported by phones: questions Buddy couldn't answer from the handbook. */
+  async _gaps() {
+    const g = await this.ctx.storage.get("gaps");
+    return Array.isArray(g) ? g : [];
+  }
+
   async _receiptsFor(ids) {
     const out = {};
     if (!ids.length) return out;
@@ -456,6 +464,60 @@ export class ControlRoom extends DurableObject {
       return json({ ok: true, deliveredAt: map[deviceId] });
     }
 
+    // ---- phone: report handbook gaps (aggregated unanswered questions) for organizers
+    if (url.pathname === "/gaps" && request.method === "POST") {
+      const items = Array.isArray(body.items) ? body.items.slice(0, 40) : [];
+      const deviceId = String(body.deviceId ?? "").trim().toUpperCase().slice(0, 24);
+      let gaps = await this._gaps();
+      for (const raw of items) {
+        if (!raw || typeof raw !== "object") continue;
+        const question = String(raw.question ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+        if (question.length < 4) continue;
+        const key = question.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+        if (!key) continue;
+        const count = Math.max(1, Math.min(50, Math.round(Number(raw.count) || 1)));
+        const latestAt = Number(raw.latestAt) > 0 ? Math.min(now, Number(raw.latestAt)) : now;
+        const docTitle = String(raw.docTitle ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+        const existing = gaps.find((g) => g.key === key);
+        if (existing) {
+          existing.count = Math.max(existing.count || 1, count);
+          existing.lastAt = Math.max(existing.lastAt || 0, latestAt);
+          if (docTitle) existing.docTitle = docTitle;
+          existing.devices = Array.isArray(existing.devices) ? existing.devices : [];
+          if (deviceId && !existing.devices.includes(deviceId)) existing.devices.push(deviceId);
+          if (existing.devices.length > 20) existing.devices = existing.devices.slice(-20);
+        } else {
+          gaps.push({
+            id: crypto.randomUUID(),
+            key,
+            question,
+            docTitle,
+            count,
+            firstAt: latestAt,
+            lastAt: latestAt,
+            devices: deviceId ? [deviceId] : [],
+          });
+        }
+      }
+      gaps.sort((a, b) => (b.count || 0) - (a.count || 0) || (b.lastAt || 0) - (a.lastAt || 0));
+      if (gaps.length > 300) gaps = gaps.slice(0, 300);
+      await this.ctx.storage.put("gaps", gaps);
+      return json({ ok: true, gaps: gaps.slice(0, 100), total: gaps.length });
+    }
+
+    // ---- website: mark a gap resolved (or clear all) after updating the handbook
+    if (url.pathname === "/gaps/delete" && request.method === "POST") {
+      let gaps = await this._gaps();
+      if (body && body.all === true) {
+        gaps = [];
+      } else {
+        const id = String(body.id ?? "");
+        gaps = gaps.filter((g) => g.id !== id);
+      }
+      await this.ctx.storage.put("gaps", gaps);
+      return json({ ok: true, total: gaps.length });
+    }
+
     // ---- website: whole-room snapshot (phones + broadcasts + receipts)
     if (url.pathname === "/dashboard" && request.method === "GET") {
       let devices = await this._devices();
@@ -487,6 +549,7 @@ export class ControlRoom extends DurableObject {
         time: now,
         devices: deviceList,
         items: outItems,
+        gaps: (await this._gaps()).slice(0, 100),
         stats: { online: deviceList.filter((d) => d.online).length, total: deviceList.length },
       });
     }
@@ -879,6 +942,19 @@ export default {
           return json({ ok: false, error: "Invalid JSON body" }, 400);
         }
         const op = path.endsWith("/delete") ? "/delete" : (path.endsWith("/forget") ? "/forget" : "/cancel");
+        const res = await callRoom(env, op, "POST", body);
+        return json(await res.json(), res.status);
+      }
+
+      if ((path === "/api/room/gaps" || path === "/api/room/gaps/delete") && request.method === "POST") {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch {
+          return json({ ok: false, error: "Invalid JSON body" }, 400);
+        }
+        if (!env.ROOM) return json({ ok: false, error: "Room binding is not configured" }, 503);
+        const op = path === "/api/room/gaps" ? "/gaps" : "/gaps/delete";
         const res = await callRoom(env, op, "POST", body);
         return json(await res.json(), res.status);
       }

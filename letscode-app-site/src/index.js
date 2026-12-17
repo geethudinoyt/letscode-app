@@ -1,18 +1,19 @@
 const RELEASE = {
   name: "Let's Code",
-  version: "2.8.0",
-  build: 10,
-  fileName: "LetsCode-v2.8.0.apk",
-  sizeBytes: 194850489,
+  version: "2.9.0",
+  build: 11,
+  fileName: "LetsCode-v2.9.0.apk",
+  sizeBytes: 18618344,
   minAndroid: "8.0",
-  sha256: "9a0f5226910d84c246db3322c17938ad83501b96a5307a9d1d4f854baf421293",
-  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v2.8.0/LetsCode-v2.8.0.apk",
+  sha256: "226bb582c6986f16c84cbb0e5b9e042ef5160f40708b2ab2d8016460d2685076",
+  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v2.9.0/LetsCode-v2.9.0.apk",
 };
 
 const DOWNLOAD_PATHS = new Set([
   "/download",
   "/download/",
   "/download/LetsCode.apk",
+  "/download/LetsCode-v2.9.0.apk",
   "/download/LetsCode-v2.8.0.apk",
   "/download/LetsCode-v2.7.0.apk",
   "/download/LetsCode-v2.6.0.apk",
@@ -60,7 +61,7 @@ export default {
           headers: { allow: "GET, HEAD" },
         });
       }
-      // The 195 MB APK is hosted as a GitHub Release asset (clean filename, range requests,
+      // The 17 MB release APK is hosted as a GitHub Release asset (clean filename, range requests,
       // reliable bandwidth). Redirecting keeps this Worker fast and free.
       return new Response(null, {
         status: 302,

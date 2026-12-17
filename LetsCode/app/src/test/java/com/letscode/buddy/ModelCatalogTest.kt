@@ -1,7 +1,6 @@
 package com.letscode.buddy
 
 import com.letscode.buddy.ai.BuddyModels
-import com.letscode.buddy.ai.ModelFormat
 import com.letscode.buddy.core.ModelIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,7 +13,6 @@ class ModelCatalogTest {
         val smart = BuddyModels.SMART
         assertEquals(ModelIds.GEMMA_4_E2B, smart.id)
         assertEquals("Gemma 4 E2B Instruct", smart.name)
-        assertEquals(ModelFormat.LITERT_LM, smart.format)
         assertTrue(smart.fileName.endsWith(".litertlm"))
         assertTrue(smart.url.endsWith("/gemma-4-E2B-it.litertlm"))
         assertEquals(2_481_831_936L, smart.expectedBytes)
@@ -25,19 +23,17 @@ class ModelCatalogTest {
 
     @Test
     fun retiredModelsFallBackToTheSmartDefault() {
-        // Installs that still have the old 1.5B id saved transparently switch to Gemma 4 E2B.
+        // Installs that still have an old Qwen id saved transparently switch to Gemma 4 E2B.
         assertEquals(BuddyModels.SMART, BuddyModels.byId("qwen1.5b"))
-        assertTrue(BuddyModels.ALL.none { it.id == "qwen1.5b" })
+        assertEquals(BuddyModels.SMART, BuddyModels.byId("qwen0.5b"))
+        assertTrue(BuddyModels.ALL.none { it.id.startsWith("qwen") })
     }
 
     @Test
-    fun liteModelStaysOnMediaPipeAsASmallFallback() {
-        val lite = BuddyModels.LITE
-        assertEquals(ModelIds.QWEN_0_5B, lite.id)
-        assertEquals(ModelFormat.MEDIAPIPE_TASK, lite.format)
-        assertTrue(lite.fileName.endsWith(".task"))
-        assertTrue(lite.expectedBytes < BuddyModels.SMART.expectedBytes)
-        assertEquals(listOf(BuddyModels.SMART, BuddyModels.LITE), BuddyModels.ALL)
-        assertEquals(setOf("gemma4e2b", "qwen0.5b"), BuddyModels.ALL.map { it.id }.toSet())
+    fun coreShipsOneOptionalModelOnly() {
+        // The lightweight core APK bundles no model weights; Gemma 4 E2B is the single
+        // optional download, and the catalog no longer carries a second MediaPipe model.
+        assertEquals(listOf(BuddyModels.SMART), BuddyModels.ALL)
+        assertEquals(setOf("gemma4e2b"), BuddyModels.ALL.map { it.id }.toSet())
     }
 }

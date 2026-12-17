@@ -53,6 +53,11 @@ data class AppSettings(
     val autoPlan: Boolean = true,
     /** Planned-call keys the participant removed on purpose so the autopilot doesn't re-add them. */
     val dismissedPlanKeys: List<String> = emptyList(),
+    /**
+     * Pinned IANA time zone id for wall-clock plans and displayed times (e.g. "Asia/Kolkata").
+     * Blank means "follow the phone's current time zone".
+     */
+    val timezoneId: String = "",
 )
 
 class SettingsStore(private val context: Context) {
@@ -90,8 +95,10 @@ class SettingsStore(private val context: Context) {
         val eventName = s.eventName.trim().let {
             if (it.isBlank() || it.equals("HackNova 2026", ignoreCase = true)) "HackNite 2026" else it
         }
-        return if (canonical != s.modelId || url != s.workerUrl || s.role != role || eventName != s.eventName) {
-            s.copy(modelId = canonical, workerUrl = url, role = role, eventName = eventName)
+        // Invalid/retired time-zone ids fall back to "follow the phone".
+        val timezoneId = com.letscode.buddy.core.TimeZones.sanitize(s.timezoneId)
+        return if (canonical != s.modelId || url != s.workerUrl || s.role != role || eventName != s.eventName || timezoneId != s.timezoneId) {
+            s.copy(modelId = canonical, workerUrl = url, role = role, eventName = eventName, timezoneId = timezoneId)
         } else s
     }
 }

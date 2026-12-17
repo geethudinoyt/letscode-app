@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.sp
 import com.letscode.buddy.ai.BuddyModels
 import com.letscode.buddy.ai.ModelState
 import com.letscode.buddy.core.CallReason
+import com.letscode.buddy.core.HandbookHealth
 import com.letscode.buddy.core.TimeFmt
+import com.letscode.buddy.core.TimeZones
 import com.letscode.buddy.data.AppSettings
 import com.letscode.buddy.data.db.DocumentEntity
 import com.letscode.buddy.data.db.ScheduledCallEntity
@@ -91,6 +93,7 @@ fun HomeScreen(
     autoPlan: Boolean,
     onAutoPlan: () -> Unit,
     onAgentCommand: (String) -> Unit,
+    health: HandbookHealth? = null,
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -302,8 +305,8 @@ fun HomeScreen(
                                 "Your organizers can send reminders and Buddy calls straight to this phone · " +
                                     (if (settings.cloudAi) "large cloud model for answers & briefings" else "cloud AI off") +
                                     (if (settings.cloudVoice) " + natural neural voice." else ".") +
-                                    " Offline fallback: " +
-                                    (if (modelState is ModelState.Ready) modelSpec.shortName else "on-device model not installed yet") + ".",
+                                    " Optional offline model: " +
+                                    (if (modelState is ModelState.Ready) "${modelSpec.shortName} installed." else "not downloaded (not needed online)."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -518,8 +521,35 @@ fun HomeScreen(
                     Icon(Icons.Rounded.ArrowForward, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.height(12.dp))
+                val h = health
+                if (h != null) {
+                    val tint = if (h.score >= 90) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(
+                            text = "HANDBOOK ${h.score}% \u00b7 ${h.statusLabel.uppercase()}",
+                            tint = tint,
+                            container = tint.copy(alpha = 0.14f),
+                        )
+                        if (h.gaps.isNotEmpty()) {
+                            Text(
+                                "${h.gaps.size} topic gap${if (h.gaps.size == 1) "" else "s"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (h.gaps.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Missing: ${h.gaps.joinToString { it.label }} \u2014 add them or import an updated handbook in Docs.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
                 Text(
-                    "Tap to ask Buddy anything about it — every answer cites the page.",
+                    "Tap to ask Buddy anything about it \u2014 every answer cites the page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -530,25 +560,27 @@ fun HomeScreen(
 
 @Composable
 private fun CountdownHero(settings: AppSettings, now: Long, onOpenPlan: () -> Unit) {
+    val zone = TimeZones.zoneFor(settings.timezoneId)
+    val zoneLabel = TimeZones.label(zone, now)
     val startAt = settings.startAt
     val deadlineAt = settings.deadlineAt
     val (label, target, sub, finished) = when {
         startAt > now -> HeroMoment(
             label = "Kickoff in",
             target = startAt,
-            sub = "${TimeFmt.formatWeekday(startAt)} · ${TimeFmt.formatDateTime(startAt)}",
+            sub = "${TimeFmt.formatWeekday(startAt, zone)} · ${TimeFmt.formatDateTime(startAt, zone)} · ${TimeZones.offsetLabel(zone, startAt)}",
             finished = false,
         )
         deadlineAt > now -> HeroMoment(
             label = "Submission closes in",
             target = deadlineAt,
-            sub = "${TimeFmt.formatWeekday(deadlineAt)} · ${TimeFmt.formatDateTime(deadlineAt)}",
+            sub = "${TimeFmt.formatWeekday(deadlineAt, zone)} · ${TimeFmt.formatDateTime(deadlineAt, zone)} · ${TimeZones.offsetLabel(zone, deadlineAt)}",
             finished = false,
         )
         else -> HeroMoment(
             label = "Hackathon wrapped",
             target = 0L,
-            sub = if (deadlineAt > 0) "Deadline was ${TimeFmt.formatDateTime(deadlineAt)}. Hope you shipped!" else "Set your event times in Plan to arm countdowns.",
+            sub = if (deadlineAt > 0) "Deadline was ${TimeFmt.formatDateTime(deadlineAt, zone)}. Hope you shipped!" else "Set your event times in Plan to arm countdowns.",
             finished = true,
         )
     }
@@ -613,6 +645,12 @@ private fun CountdownHero(settings: AppSettings, now: Long, onOpenPlan: () -> Un
                 Spacer(Modifier.height(8.dp))
             }
             Text(sub, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Times in $zoneLabel" + if (settings.timezoneId.isBlank()) " \u00b7 following your phone" else " \u00b7 pinned in Settings",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (finished) {
                 Spacer(Modifier.height(6.dp))
                 PrimaryButton("Adjust event times", onClick = onOpenPlan, modifier = Modifier.fillMaxWidth())

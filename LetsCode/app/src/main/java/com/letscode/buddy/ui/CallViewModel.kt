@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.letscode.buddy.BuildConfig
 import com.letscode.buddy.ServiceLocator
 import com.letscode.buddy.agent.BuddyAgent
+import com.letscode.buddy.ai.AnswerGaps
 import com.letscode.buddy.ai.Prompting
 import com.letscode.buddy.calls.CallCoordinator
 import com.letscode.buddy.calls.CallNotifier
@@ -407,6 +408,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                             }
                         }
+                        if (AnswerGaps.isNotFound(answer)) runCatching { AnswerGaps.record(db, doc.title, question) }
                         Prompting.stripForSpeech(answer.text).ifBlank {
                             "I couldn't find that in the handbook. Try asking in a different way."
                         }

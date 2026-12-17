@@ -28,8 +28,9 @@ object BuddyAgent {
         "What's next?",
     )
 
-    suspend fun handle(raw: String, now: Long = System.currentTimeMillis()): AgentOutcome? {
-        val intent = AgentParser.parse(raw, now) ?: return null
+    suspend fun handle(raw: String, now: Long = System.currentTimeMillis(), zone: java.time.ZoneId? = null): AgentOutcome? {
+        val effectiveZone = zone ?: com.letscode.buddy.core.RuntimePrefs.zone()
+        val intent = AgentParser.parse(raw, now, effectiveZone) ?: return null
         return execute(intent, now)
     }
 

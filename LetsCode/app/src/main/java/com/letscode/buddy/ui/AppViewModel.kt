@@ -9,6 +9,7 @@ import com.letscode.buddy.BuildConfig
 import com.letscode.buddy.ServiceLocator
 import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.BuddyModels
+import com.letscode.buddy.async.AsyncAnswerWorker
 import com.letscode.buddy.ai.Chunker
 import com.letscode.buddy.ai.ModelManager
 import com.letscode.buddy.ai.ModelState
@@ -18,14 +19,18 @@ import com.letscode.buddy.calls.AppVisibility
 import com.letscode.buddy.calls.CallCoordinator
 import com.letscode.buddy.calls.CloudLinkService
 import com.letscode.buddy.calls.HackathonPlanSync
+import com.letscode.buddy.calls.SystemScheduleSync
 import com.letscode.buddy.core.CallReason
 import com.letscode.buddy.core.CallRequest
+import com.letscode.buddy.core.HandbookHealth
+import com.letscode.buddy.core.HandbookHealthAnalyzer
 import com.letscode.buddy.core.RuntimePrefs
 import com.letscode.buddy.core.ScheduleCalc
 import com.letscode.buddy.core.TimeFmt
 import com.letscode.buddy.data.AppSettings
 import com.letscode.buddy.data.db.ChunkEntity
 import com.letscode.buddy.data.db.DocumentEntity
+import com.letscode.buddy.data.db.HandbookGapEntity
 import com.letscode.buddy.data.db.MessageEntity
 import com.letscode.buddy.data.db.ScheduledCallEntity
 import com.letscode.buddy.data.db.TaskEntity
@@ -43,13 +48,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.security.SecureRandom
@@ -100,6 +104,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         db.callLogDao().observeAll().stateIn(scope, SharingStarted.Eagerly, emptyList())
     val recentMessages: StateFlow<List<MessageEntity>> =
         db.messageDao().observeRecent().stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** Most-asked questions the handbook didn't answer (shown in Docs and shared with organizers). */
+    val handbookGaps: StateFlow<List<HandbookGapEntity>> =
+        db.handbookGapDao().observeTop(8).stateIn(scope, SharingStarted.Eagerly, emptyList())
+    private val _handbookHealth = MutableStateFlow<HandbookHealth?>(null)
+    /** Offline topic coverage check of the active handbook (null until a handbook is loaded). */
+    val handbookHealth: StateFlow<HandbookHealth?> = _handbookHealth.asStateFlow()
 
     val modelStates: StateFlow<Map<String, ModelState>> = modelManager.states
     val modelState: StateFlow<ModelState> =
@@ -130,6 +140,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Keep the synchronous runtime mirror up to date (model id, worker url, code, voice...).
         scope.launch {
             settingsStore.settingsFlow.collect { s -> RuntimePrefs.sync(app, s) }
+        }
+        // Handbook health check for the active handbook; recomputed whenever the active doc changes.
+        scope.launch {
+            activeDoc.collectLatest { doc ->
+                _handbookHealth.value = if (doc == null) {
+                    null
+                } else {
+                    withContext(Dispatchers.Default) {
+                        val chunks = db.chunkDao().forDoc(doc.id)
+                        HandbookHealthAnalyzer.analyze(chunks.map { it.page to it.text }, doc.addedAt, doc.chunkCount)
+                    }
+                }
+            }
+        }
+        // Resume any async questions left pending from a previous session, and kick them again
+        // when the optional on-device model finishes downloading.
+        scope.launch {
+            runCatching { if (db.asyncQuestionDao().pending(1).isNotEmpty()) AsyncAnswerWorker.enqueue(app) }
+        }
+        scope.launch {
+            modelManager.states.collect { map ->
+                if (map.values.any { it is ModelState.Ready }) {
+                    runCatching { if (db.asyncQuestionDao().pending(1).isNotEmpty()) AsyncAnswerWorker.enqueue(app) }
+                }
+            }
         }
         scope.launch {
             runCatching {
@@ -227,136 +262,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------------ schedules
 
-    /** Serializes schedule syncs so overlapping triggers can never duplicate rows. */
-    private val scheduleSyncMutex = Mutex()
+    private suspend fun syncSchedules() {
+        SystemScheduleSync.sync(db, settingsStore, ServiceLocator.scheduler)
+    }
 
-    private suspend fun syncSchedules() = scheduleSyncMutex.withLock {
-        val s = settingsStore.get()
-        val dao = db.scheduleDao()
-        val scheduler = ServiceLocator.scheduler
-        val now = System.currentTimeMillis()
-
-        suspend fun upsertBuiltIn(
-            key: String,
-            title: String,
-            subtitle: String,
-            reason: CallReason,
-            triggerAt: Long,
-            repeatDaily: Boolean,
-            defaultEnabled: Boolean,
-            minuteOfDay: Int = -1,
-        ) {
-            if (triggerAt <= 0L) return
-            val existing = dao.byKey(key)
-            val future = triggerAt > now
-            val enabled = future && if (existing != null && existing.triggerAt == triggerAt) existing.enabled else defaultEnabled
-            val row = ScheduledCallEntity(
-                id = existing?.id ?: 0,
-                key = key,
-                title = title,
-                subtitle = subtitle,
-                reason = reason.key,
-                triggerAt = triggerAt,
-                repeatDaily = repeatDaily,
-                enabled = enabled,
-                isTest = false,
-                minuteOfDay = minuteOfDay,
+    /**
+     * Pins an IANA time zone for wall-clock plans and displayed times, or passes blank to follow
+     * the phone's current time zone again. Regenerates the autopilot + morning briefs in the new
+     * zone and re-arms every alarm.
+     */
+    fun setTimezone(zoneId: String) {
+        scope.launch {
+            val sanitized = com.letscode.buddy.core.TimeZones.sanitize(zoneId)
+            settingsStore.update { it.copy(timezoneId = sanitized) }
+            SystemScheduleSync.sync(db, settingsStore, ServiceLocator.scheduler, forceWallClock = true)
+            ServiceLocator.scheduler.rescheduleAll()
+            val zone = com.letscode.buddy.core.TimeZones.zoneFor(sanitized)
+            toast(
+                if (sanitized.isBlank()) "Time zone: following your phone (${com.letscode.buddy.core.TimeZones.label(zone)})."
+                else "Time zone set to ${com.letscode.buddy.core.TimeZones.label(zone)} \u2014 wall-clock calls updated.",
             )
-            val id = dao.upsert(row)
-            scheduler.schedule(row.copy(id = id))
         }
-
-        val event = s.eventName.ifBlank { "Hackathon" }
-        upsertBuiltIn(
-            key = "event_start",
-            title = "Hackathon starts now",
-            subtitle = "$event is kicking off — tap to get your brief",
-            reason = CallReason.EVENT_START,
-            triggerAt = s.startAt,
-            repeatDaily = false,
-            defaultEnabled = s.wakeOnStart,
-        )
-        upsertBuiltIn(
-            key = "deadline_2h",
-            title = "2 hours to submit",
-            subtitle = "Portal closes at ${TimeFmt.formatClock(s.deadlineAt)} — final checks",
-            reason = CallReason.DEADLINE_2H,
-            triggerAt = s.deadlineAt - 2 * 60 * 60 * 1000L,
-            repeatDaily = false,
-            defaultEnabled = true,
-        )
-        upsertBuiltIn(
-            key = "deadline_30m",
-            title = "30 minutes left",
-            subtitle = "Submit now: README, demo video, repository",
-            reason = CallReason.DEADLINE_30M,
-            triggerAt = s.deadlineAt - 30 * 60 * 1000L,
-            repeatDaily = false,
-            defaultEnabled = true,
-        )
-        val existingDaily = dao.byKey("daily_brief")
-        val dailyTrigger = if (
-            existingDaily != null && existingDaily.repeatDaily &&
-            existingDaily.triggerAt > now && existingDaily.minuteOfDay == s.dailyBriefMinute
-        ) existingDaily.triggerAt else ScheduleCalc.nextDailyOccurrence(s.dailyBriefMinute, now)
-        upsertBuiltIn(
-            key = "daily_brief",
-            title = "Morning brief",
-            subtitle = "Your $event game plan for today",
-            reason = CallReason.DAILY_BRIEF,
-            triggerAt = dailyTrigger,
-            repeatDaily = true,
-            defaultEnabled = s.dailyBriefEnabled,
-            minuteOfDay = s.dailyBriefMinute,
-        )
-
-        // ---- Calls scheduled on each hackathon day: a morning brief for every event day ----
-        val desiredEventDayKeys = mutableSetOf<String>()
-        if (s.startAt > 0L && s.deadlineAt > s.startAt) {
-            val zone = ZoneId.systemDefault()
-            val startDate = Instant.ofEpochMilli(s.startAt).atZone(zone).toLocalDate()
-            val endDate = Instant.ofEpochMilli(s.deadlineAt).atZone(zone).toLocalDate()
-            val minuteOfDay = s.dailyBriefMinute.coerceIn(0, 1439)
-            val safeLastMoment = s.deadlineAt - 30 * 60 * 1000L
-            var day = startDate
-            var dayNumber = 1
-            while (!day.isAfter(endDate) && dayNumber <= 14) {
-                val at = day.atTime(minuteOfDay / 60, minuteOfDay % 60)
-                    .atZone(zone)
-                    .toInstant()
-                    .toEpochMilli()
-                // Skip a morning slot that is before kickoff or too close to the submission lock.
-                if (at > s.startAt && at < safeLastMoment) {
-                    val key = "event_day_${day.toEpochDay()}_brief"
-                    desiredEventDayKeys += key
-                    upsertBuiltIn(
-                        key = key,
-                        title = "Day $dayNumber morning brief",
-                        subtitle = "${TimeFmt.formatDateTime(at)} · today's schedule, checkpoints and deadline",
-                        reason = CallReason.DAILY_BRIEF,
-                        triggerAt = at,
-                        repeatDaily = false,
-                        defaultEnabled = true,
-                        minuteOfDay = minuteOfDay,
-                    )
-                }
-                day = day.plusDays(1)
-                dayNumber++
-            }
-        }
-        // Remove event-day calls that no longer belong to the configured event window.
-        runCatching {
-            for (row in dao.all()) {
-                if (row.key.startsWith("event_day_") && row.key !in desiredEventDayKeys) {
-                    scheduler.cancel(row.id)
-                    dao.delete(row.id)
-                }
-            }
-        }
-
-        // Hackathon autopilot: stretch breaks, meals, hydration and milestone calls across the event.
-        runCatching { HackathonPlanSync.sync(dao, scheduler, settingsStore, now) }
-        Unit
     }
 
     /**
@@ -645,6 +571,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         scope.launch {
             db.chunkDao().deleteForDoc(doc.id)
             db.messageDao().clear(doc.id)
+            db.asyncQuestionDao().deleteForDoc(doc.id)
             db.documentDao().delete(doc.id)
             val s = settingsStore.get()
             if (s.activeDocId == doc.id) {

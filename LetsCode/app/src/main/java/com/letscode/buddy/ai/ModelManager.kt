@@ -24,15 +24,6 @@ import java.net.URL
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
-/** Which on-device runtime a model file uses (chosen from the file's extension). */
-enum class ModelFormat {
-    /** Google LiteRT-LM (`.litertlm`) — Gemma 4 E2B and other modern on-device models. */
-    LITERT_LM,
-
-    /** MediaPipe LLM Inference (`.task`) — the small Qwen2.5 Lite fallback. */
-    MEDIAPIPE_TASK,
-}
-
 /** Description of an on-device model option that can be downloaded and run on the phone. */
 data class ModelSpec(
     val id: String,
@@ -46,53 +37,36 @@ data class ModelSpec(
     val expectedBytes: Long,
     val fileName: String,
     val recommendedRamGb: Int,
-    val format: ModelFormat = ModelFormat.MEDIAPIPE_TASK,
 )
 
 /**
- * The on-device models Buddy can run.
+ * The on-device models Buddy can run. Only the lightweight runtime ships in the core APK; model
+ * weights are an optional download from Home / Settings so the APK stays small.
  *
- *  - **SMART (default): Gemma 4 E2B Instruct** — Google's Gemma 4 on-device model (2B effective
- *    parameters, mixed 2/4/8-bit "Gemma-4 mobile" quantization, native system prompt and
- *    configurable thinking, run by LiteRT-LM). It is dramatically better at grounded Q&A,
- *    multi-item lists, summaries and planning than the old 1.5B model, while still running
- *    completely offline on the phone's CPU. Apache-2.0, ungated, from litert-community.
- *  - **LITE: Qwen2.5 0.5B Instruct** — a 521 MB MediaPipe `.task` bundle for 4 GB phones.
+ *  - **Gemma 4 E2B Instruct** — Google's Gemma 4 on-device model (2B effective parameters,
+ *    mixed 2/4/8-bit "Gemma-4 mobile" quantization, native system prompt and configurable
+ *    thinking, run by LiteRT-LM). It is dramatically better at grounded Q&A, multi-item lists,
+ *    summaries and planning than smaller models, while still running completely offline on the
+ *    phone's CPU. Apache-2.0 runtime; weights are governed by the Gemma Terms of Use.
  */
 object BuddyModels {
     val SMART = ModelSpec(
         id = ModelIds.GEMMA_4_E2B,
         name = "Gemma 4 E2B Instruct",
         shortName = "Gemma 4 E2B",
-        tagline = "Smart default · Gemma-class reasoning, lists & summaries",
-        params = "2B effective params · Gemma 4",
-        quant = "Mixed 2/4/8-bit · LiteRT-LM",
+        tagline = "Optional offline brain \u00b7 Gemma-class reasoning, lists & summaries",
+        params = "2B effective params \u00b7 Gemma 4",
+        quant = "Mixed 2/4/8-bit \u00b7 LiteRT-LM",
         sizeLabel = "2.5 GB",
         url = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
         expectedBytes = 2_481_831_936L,
         fileName = "gemma-4-e2b-it.litertlm",
         recommendedRamGb = 6,
-        format = ModelFormat.LITERT_LM,
     )
 
-    val LITE = ModelSpec(
-        id = ModelIds.QWEN_0_5B,
-        name = "Qwen2.5 0.5B Instruct",
-        shortName = "Qwen2.5 0.5B",
-        tagline = "Lite · fastest, for 4 GB phones",
-        params = "0.5B parameters",
-        quant = "INT8 · MediaPipe",
-        sizeLabel = "521 MB",
-        url = "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
-        expectedBytes = 546_660_344L,
-        fileName = "qwen2.5-0.5b-instruct-q8.task",
-        recommendedRamGb = 3,
-        format = ModelFormat.MEDIAPIPE_TASK,
-    )
+    val ALL: List<ModelSpec> = listOf(SMART)
 
-    val ALL: List<ModelSpec> = listOf(SMART, LITE)
-
-    /** Unknown/legacy ids (e.g. the retired `qwen1.5b`) fall back to the smart default. */
+    /** Unknown/legacy ids (e.g. retired Qwen models) fall back to the smart default. */
     fun byId(id: String?): ModelSpec = ALL.firstOrNull { it.id == id } ?: SMART
 }
 
@@ -105,7 +79,7 @@ sealed interface ModelState {
     data class Error(val message: String, val downloaded: Long = 0L) : ModelState
 }
 
-/** Downloads and verifies the on-device LLM(s) once; they never leave the app's private storage. */
+/** Downloads and verifies the optional on-device LLM once; it never leaves the app's private storage. */
 class ModelManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -148,8 +122,8 @@ class ModelManager private constructor(context: Context) {
     }
 
     /**
-     * Deletes model files of retired options (e.g. the old 1.5B Qwen `.task`) so their storage
-     * is returned to the user. Only files that are not part of [BuddyModels.ALL] are touched.
+     * Deletes model files of retired options (e.g. old Qwen `.task` models) so their storage is
+     * returned to the user. Only files that are not part of [BuddyModels.ALL] are touched.
      */
     private fun sweepLegacyFiles() {
         val keep = BuddyModels.ALL.flatMap { listOf(it.fileName, it.fileName + ".part") }.toSet()
@@ -161,8 +135,8 @@ class ModelManager private constructor(context: Context) {
                 }
                 if (f.isFile && f.name.endsWith(".part") && f.length() == 0L) runCatching { f.delete() }
             }
-            // Drop MediaPipe/XNNPACK compile caches whose model file no longer exists (e.g. the
-            // retired 1.5B model); they can be over a gigabyte each.
+            // Drop MediaPipe/XNNPACK compile caches whose model file no longer exists; they can
+            // be over a gigabyte each.
             appContext.cacheDir.listFiles()?.forEach { c ->
                 if (c.isFile && c.name.contains(".xnnpack_cache_")) {
                     val modelName = c.name.substringBefore(".xnnpack_cache_")
@@ -227,9 +201,7 @@ class ModelManager private constructor(context: Context) {
         jobs.remove(spec.id)?.cancel()
         runCatching { fileFor(spec).delete() }
         runCatching { partFor(spec).delete() }
-        if (spec.format == ModelFormat.LITERT_LM) {
-            runCatching { File(appContext.cacheDir, "litertlm-${spec.fileName.substringBeforeLast('.')}").deleteRecursively() }
-        }
+        runCatching { File(appContext.cacheDir, "litertlm-${spec.fileName.substringBeforeLast('.')}").deleteRecursively() }
         setState(spec.id, ModelState.NotInstalled)
     }
 
@@ -268,7 +240,7 @@ class ModelManager private constructor(context: Context) {
                 connectTimeout = 25_000
                 readTimeout = 35_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "LetsCode-Android/2.0")
+                setRequestProperty("User-Agent", "LetsCode-Android/3.0")
                 if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
             }
             val code = conn.responseCode

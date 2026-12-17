@@ -134,7 +134,7 @@ fun PlanScreen(
                 Text("Stay ahead of the clock", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Turn your handbook into a checklist and decide exactly when Buddy should ring you.",
+                    "Turn your handbook into a checklist and decide exactly when Buddy should ring you. Wall-clock times use ${com.letscode.buddy.core.TimeZones.label(com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId))} \u2014 change it in Settings \u2192 Time zone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

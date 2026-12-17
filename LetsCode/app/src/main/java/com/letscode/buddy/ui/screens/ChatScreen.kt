@@ -34,7 +34,9 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +65,7 @@ import com.letscode.buddy.ai.ModelState
 import com.letscode.buddy.ai.Prompting
 import com.letscode.buddy.ai.TextGuard
 import com.letscode.buddy.data.AppSettings
+import com.letscode.buddy.data.db.AsyncQuestionEntity
 import com.letscode.buddy.data.db.DocumentEntity
 import com.letscode.buddy.data.db.MessageEntity
 import com.letscode.buddy.ui.AppViewModel
@@ -90,6 +93,7 @@ fun ChatScreen(
     onOpenSettings: () -> Unit,
 ) {
     val messages by chatVm.messages.collectAsStateWithLifecycle()
+    val pendingQuestions by chatVm.pendingQuestions.collectAsStateWithLifecycle()
     val gen by chatVm.gen.collectAsStateWithLifecycle()
     val queued by chatVm.queuedQuestion.collectAsStateWithLifecycle()
     val modelState by appVm.modelState.collectAsStateWithLifecycle()
@@ -201,7 +205,7 @@ fun ChatScreen(
 
         // ------------------------------------------------------------ messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (messages.isEmpty() && !gen.generating) {
+            if (messages.isEmpty() && pendingQuestions.isEmpty() && !gen.generating) {
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -258,6 +262,13 @@ fun ChatScreen(
                 ) {
                     items(messages, key = { it.id }) { msg ->
                         if (msg.role == "user") UserBubble(msg.content) else AssistantBubble(message = msg)
+                    }
+                    items(pendingQuestions, key = { "async-${it.id}" }) { q ->
+                        AsyncQuestionCard(
+                            q = q,
+                            onRetry = { chatVm.retryAsync(q) },
+                            onDismiss = { chatVm.dismissAsync(q) },
+                        )
                     }
                     if (gen.generating && gen.streamingText.isEmpty()) {
                         item(key = "agent-thinking") {
@@ -339,6 +350,66 @@ fun ChatScreen(
                     },
                     modifier = Modifier.size(24.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AsyncQuestionCard(
+    q: AsyncQuestionEntity,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val pending = q.status == "pending"
+    SurfaceCard(
+        padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        borderColor = if (pending) MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.error.copy(alpha = 0.45f),
+    ) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (pending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(top = 2.dp).size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            } else {
+                Icon(
+                    Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 2.dp).size(20.dp),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (pending) "Answering in the background" else "Couldn't answer this yet",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "\u201c${q.question.take(130)}\u201d",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (pending) {
+                        "I'll answer as soon as a connection or offline model is available and notify you. Keep using the app \u2014 the cited answer will appear here too."
+                    } else {
+                        q.error.ifBlank { "Something got in the way. Tap Retry to ask again." }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!pending) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostButton(text = "Retry", onClick = onRetry, icon = Icons.Rounded.Refresh)
+                        GhostButton(text = "Dismiss", onClick = onDismiss, icon = Icons.Rounded.Close)
+                    }
+                }
             }
         }
     }

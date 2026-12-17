@@ -2,7 +2,18 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v2.8.0 — Buddy Agent + Hackathon Autopilot.** Chat and live Buddy calls now share a deterministic agent that turns natural language into real actions on the phone — no handbook or model required:
+**New in v2.9.0 — lightweight core APK, time-zone-aware scheduling, async Q&A, handbook health & MIT license.**
+
+- **Lightweight core APK (17.8 MB, down from 185.8 MB).** The release build (`app-release.apk`) is R8-minified, resource-shrunk, arm64-v8a only and stores compressed native libraries; the MediaPipe runtime (old Qwen 0.5B Lite fallback) was removed, leaving only the modern LiteRT-LM runtime for the **optional** Gemma 4 E2B model. No model weights are bundled or required: the 2.5 GB Gemma download in Home/Settings is optional, and cloud AI + Buddy Agent + calls + autopilot + handbook health all work without it. The debug/emulator build (all ABIs) remains for development.
+- **Time-zone-aware scheduling.** `AppSettings.timezoneId` (blank = follow the phone) + `TimeZones` helpers + `RuntimePrefs.zone()` drive every wall-clock plan and displayed time. Settings → **Time zone** has a searchable IANA picker (common event zones first) with *Follow phone* vs *Pinned* modes; `SystemScheduleSync` regenerates breaks, meals, morning/event-day briefs and the autopilot in the chosen zone when it changes (also from `BootReceiver` on `TIMEZONE_CHANGED`/`TIME_SET`), `HackathonPlanSync` and `AgentParser`/`BuddyAgent` use the effective zone, and Home/Plan show the active zone.
+- **Async Q&A.** New Room v3 tables `async_questions` + `handbook_gaps` (migration 2→3). When handbook Q&A fails because the device is offline / cloud is unreachable and no on-device model is installed (`AsyncAnswerRunner.isQueueable`), `ChatViewModel` queues the question instead of erroring. `AsyncAnswerWorker` (WorkManager, network-constrained, exponential backoff, `APPEND_OR_REPLACE`) answers queued questions as soon as connectivity or a downloaded model allows, appends the cited assistant message to the thread, marks it answered and posts a high-priority “Buddy answered your question” notification. Pending questions resume on app start and when a model becomes ready. Chat shows “Answering in the background” cards; failed ones offer Retry/Dismiss (`retryAsync`/`dismissAsync`).
+- **Handbook health + support-load loop.** `HandbookHealthAnalyzer` (pure) checks the active handbook offline against nine must-have topics and returns a score, per-topic pages, gaps and hints. Docs shows a **Handbook health** card (score, status, missing topics with hints, **Import updated handbook**) plus **Questions the handbook didn't answer**; Home's Active handbook card shows the score/gaps badge. Answers where Buddy honestly couldn't find the answer (`AnswerGaps.isNotFound`, no citations) are recorded as deduplicated gaps (`count`, `lastAskedAt`, `synced=false`) and uploaded by `CloudSync` to the organizer Control Room (`POST /api/room/gaps`), where the new **Handbook gaps** card lists each question with its ask count and supports resolve/clear (`POST /api/room/gaps/delete`).
+- **MIT License.** Added `LICENSE` (MIT, © 2026 Let's Code contributors) and `THIRD_PARTY_NOTICES.md`, so the project can be reused, rebranded and redistributed as an event template with attribution.
+- **Tests:** 67 unit + Robolectric tests pass (new `TimeZonesTest`, `HandbookHealthTest`, timezone pin/switch/sanitize regeneration, async answer/gap/retry/failure lifecycle, health checks on sample vs thin handbooks, and updated UI smoke test for async cards, handbook health, time zone and single optional model).
+
+**APK:** `LetsCode-v2.9.0.apk` — 18,618,344 bytes (17.8 MB) · SHA-256 `226bb582c6986f16c84cbb0e5b9e042ef5160f40708b2ab2d8016460d2685076` · version 2.9.0 / versionCode 11 · Android 8.0+ · arm64-v8a.
+
+**v2.8.0 — Buddy Agent + Hackathon Autopilot.** Chat and live Buddy calls now share a deterministic agent that turns natural language into real actions on the phone — no handbook or model required:
 
 - **Reminders & wake-ups:** “Remind me in 25 minutes to push my branch”, “Wake me up at 7:30 am”, “Call me at 4 pm to review the demo” → a full-screen Buddy call (one-shot or daily). Titles are extracted from the sentence; missing titles get sensible defaults; missing times get a friendly clarification.
 - **Breaks:** “Break in 45 minutes”, “Break every 90 minutes”, “Take a 10-minute break” → stretch/hydration break calls, recurring breaks, or a break timer that calls you back to work.
@@ -14,7 +25,7 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 
 **Hackathon autopilot behaviour:** on by default (`AppSettings.autoPlan = true`). `HackathonPlanSync` keeps `plan_*` rows in sync with the event window, preserves manual off-toggles while a planned moment hasn't moved, remembers deleted planned calls in `dismissedPlanKeys` until an explicit rebuild, and serializes syncs with a mutex so overlapping syncs never duplicate rows. Home shows a **Buddy Agent** card with **Rebuild hackathon plan**, **Focus 50 min** and **Break in 30m**; Plan shows the autopilot switch, live count and **Rebuild plan**; every planned call is a normal scheduled call with its own Switch/Delete in Plan. Built-in kickoff/deadline calls, morning briefs and organizer alerts are untouched.
 
-**Verification (v2.8.0):** 59 unit + Robolectric tests pass (new `AgentParserTest` covering 50+ phrasings, `HackathonPlanTest` covering the sample 39h window, 47h window, short overnight fallback and past/invalid windows, and the `AppIntegrationTest` agent lifecycle). Live-verified on the Android 15 emulator: Home Agent card shows "AUTOPILOT ON · 15 ahead"; chat chip "Plan my hackathon" returns the scheduled plan; typed "remind me in 20 minutes to drink water" → "Reminder set — Drink water"; "whats next" lists it first; during a live Buddy call, typed "remind me in 15 minutes to stretch" → "Reminder set — Stretch" spoken back, and the "Stretch" call appears in Plan. APK: `LetsCode-v2.8.0.apk` (194,850,489 bytes, SHA-256 `9a0f5226910d84c246db3322c17938ad83501b96a5307a9d1d4f854baf421293`), version 2.8.0 / versionCode 10.
+**Verification (v2.8.0):** 59 unit + Robolectric tests pass (new `AgentParserTest` covering 50+ phrasings, `HackathonPlanTest` covering the sample 39h window, 47h window, short overnight fallback and past/invalid windows, and the `AppIntegrationTest` agent lifecycle). Live-verified on the Android 15 emulator: Home Agent card shows "AUTOPILOT ON · 15 ahead"; chat chip "Plan my hackathon" returns the scheduled plan; typed "remind me in 20 minutes to drink water" → "Reminder set — Drink water"; "whats next" lists it first; during a live Buddy call, typed "remind me in 15 minutes to stretch" → "Reminder set — Stretch" spoken back, and the "Stretch" call appears in Plan. APK: `LetsCode-v2.9.0.apk` (194,850,489 bytes, SHA-256 `9a0f5226910d84c246db3322c17938ad83501b96a5307a9d1d4f854baf421293`), version 2.8.0 / versionCode 10.
 
 **v2.7.0 — HackNite 2026 + reliable call voice & typing.** Microphone permission is requested automatically when a call starts. Speech recognition now uses the phone language and allows the online recognizer (the forced offline-only flag that broke voice even with permission granted was removed), and start/listen calls are marshalled to the main looper. When speech recognition is unavailable or you prefer typing, the Type box opens automatically with the keyboard: send a typed question, Buddy answers out loud, and the keyboard returns for the next question. The hackathon was renamed from HackNova to **HackNite 2026** across the app, sample handbook, onboarding, tests, download page and organizer control panel; existing profiles migrate automatically.
 
@@ -71,7 +82,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v2.8.0.apk` · v2.8.0 build 10)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v2.9.0.apk` · v2.9.0 build 11 · 17.8 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
@@ -678,3 +689,10 @@ broadcast / notification / call / neural-voice flow described in the table at th
   send them broadcasts, so share the link only with organizers. To lock it down, put Cloudflare Access
   in front of the Worker or add a shared admin key; items older than 3 days and phones unseen for 30
   days are pruned automatically, and the queue is capped at 80 items.
+
+
+---
+
+## License
+
+Let's Code is released under the **MIT License** — see [`../LICENSE`](../LICENSE) and [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). You may reuse, rebrand and redistribute it as an event template with attribution. The optional Gemma 4 E2B weights are downloaded by the participant from Hugging Face and remain under Google's Gemma Terms of Use; they are not bundled in the APK or repository.

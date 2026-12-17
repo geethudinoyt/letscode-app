@@ -247,6 +247,16 @@
   .item-foot .spacer { margin-right: auto; }
   .err-box { display: none; margin-top: 10px; font-size: 13px; color: #ffd7d2; background: rgba(255,107,94,.12); border: 1px solid rgba(255,107,94,.3); padding: 10px 12px; border-radius: 12px; }
 
+  /* handbook gaps */
+  .gaps { display: flex; flex-direction: column; gap: 8px; }
+  .gap { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(8,9,12,.4); border: 1px solid rgba(43,48,64,.75); }
+  .gap-main { flex: 1; min-width: 0; }
+  .gap-q { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.45; word-break: break-word; }
+  .gap-meta { font-family: var(--mono); font-size: 10px; color: var(--dim); margin-top: 4px; letter-spacing: .2px; }
+  .gap-count { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--lime); background: rgba(201,247,58,.1); border: 1px solid rgba(201,247,58,.28); border-radius: 999px; padding: 4px 8px; flex: none; }
+  .gap-x { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 13px; line-height: 1; padding: 4px 6px; border-radius: 8px; }
+  .gap-x:hover { color: var(--text); background: rgba(255,255,255,.07); }
+
   /* rules */
   .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
   @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } }
@@ -374,6 +384,21 @@
         <p class="refresh-note" id="queueNote">Auto-refreshes every 5 seconds</p>
       </section>
 
+      <!-- Handbook gaps -->
+      <section class="card" aria-labelledby="gapsTitle">
+        <div class="queue-head">
+          <div>
+            <p class="overline mint">Support load</p>
+            <h2 id="gapsTitle">Handbook gaps</h2>
+          </div>
+          <button id="gapsClearBtn" class="btn btn-ghost btn-sm" type="button" title="Mark every gap resolved">Clear all</button>
+        </div>
+        <p class="sub" id="gapsSub">Questions participants asked that the handbook couldn't answer. Update the handbook where these appear, then broadcast a note — or clear the gaps once resolved.</p>
+        <div id="gapsBody">
+          <div class="empty">No unanswered questions reported yet.</div>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="howTitle">
         <p class="overline mint">Under the hood</p>
         <h2 id="howTitle">One Worker, three superpowers</h2>
@@ -442,12 +467,15 @@
     queueBody: document.getElementById("queueBody"),
     queueSub: document.getElementById("queueSub"),
     queueNote: document.getElementById("queueNote"),
+    gapsBody: document.getElementById("gapsBody"),
+    gapsClearBtn: document.getElementById("gapsClearBtn"),
     toast: document.getElementById("toast"),
   };
 
   const state = {
     devices: [],
     items: [],
+    gaps: [],
     stats: { online: 0, total: 0 },
     target: "all",
     kind: "message",
@@ -856,6 +884,7 @@
       const data = await api("/api/room");
       state.devices = Array.isArray(data.devices) ? data.devices : [];
       state.items = Array.isArray(data.items) ? data.items : [];
+      state.gaps = Array.isArray(data.gaps) ? data.gaps : [];
       state.stats = data.stats || { online: 0, total: state.devices.length };
       if (state.target !== "all" && !deviceById(state.target)) state.target = "all";
       state.lastSync = Date.now();
@@ -863,6 +892,7 @@
       renderPhones();
       renderTargets();
       renderQueue();
+      renderGaps();
       updateSendLabel();
     } catch (e) {
       if (showErrors) els.queueNote.textContent = "Sync failed: " + (e.message || "network error") + " · retrying automatically";
@@ -1011,6 +1041,75 @@
       list.appendChild(card);
     });
     body.appendChild(list);
+  }
+
+  function renderGaps() {
+    const body = els.gapsBody;
+    if (!body) return;
+    body.innerHTML = "";
+    const gaps = state.gaps || [];
+    if (els.gapsClearBtn) els.gapsClearBtn.style.display = gaps.length ? "" : "none";
+    if (!gaps.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "No unanswered questions reported yet. When participants ask something the handbook doesn't cover, it shows up here so you can update it.";
+      body.appendChild(empty);
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "gaps";
+    gaps.forEach(function (g) {
+      const row = document.createElement("div");
+      row.className = "gap";
+      const count = document.createElement("span");
+      count.className = "gap-count";
+      count.textContent = "\u00d7" + (g.count || 1);
+      count.title = "Asked " + (g.count || 1) + " time" + ((g.count || 1) === 1 ? "" : "s");
+      const main = document.createElement("div");
+      main.className = "gap-main";
+      const q = document.createElement("div");
+      q.className = "gap-q";
+      q.textContent = "\u201c" + (g.question || "") + "\u201d";
+      const meta = document.createElement("div");
+      meta.className = "gap-meta";
+      const when = g.lastAt ? new Date(g.lastAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+      meta.textContent = [g.docTitle ? "From " + g.docTitle : "", when ? "last asked " + when : ""].filter(Boolean).join(" \u00b7 ");
+      main.appendChild(q);
+      main.appendChild(meta);
+      const x = document.createElement("button");
+      x.type = "button";
+      x.className = "gap-x";
+      x.title = "Mark resolved";
+      x.setAttribute("aria-label", "Mark resolved: " + (g.question || ""));
+      x.textContent = "\u2715";
+      x.addEventListener("click", async function () {
+        try {
+          await api("/api/room/gaps/delete", { id: g.id });
+          await loadRoom(false);
+          toast("Gap marked resolved");
+        } catch (e) {
+          toast(e.message || "Couldn't remove gap", true);
+        }
+      });
+      row.appendChild(count);
+      row.appendChild(main);
+      row.appendChild(x);
+      wrap.appendChild(row);
+    });
+    body.appendChild(wrap);
+  }
+
+  if (els.gapsClearBtn) {
+    els.gapsClearBtn.addEventListener("click", async function () {
+      if (!state.gaps.length) return;
+      try {
+        await api("/api/room/gaps/delete", { all: true });
+        await loadRoom(false);
+        toast("Handbook gaps cleared");
+      } catch (e) {
+        toast(e.message || "Couldn't clear gaps", true);
+      }
+    });
   }
 
   els.refreshBtn.addEventListener("click", function () { loadRoom(true); toast("Refreshed"); });

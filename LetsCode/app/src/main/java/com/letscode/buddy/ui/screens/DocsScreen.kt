@@ -42,8 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.letscode.buddy.core.HandbookHealth
 import com.letscode.buddy.core.TimeFmt
 import com.letscode.buddy.data.db.DocumentEntity
+import com.letscode.buddy.data.db.HandbookGapEntity
 import com.letscode.buddy.ui.components.BuddyTextField
 import com.letscode.buddy.ui.components.CircleIconButton
 import com.letscode.buddy.ui.components.EmptyState
@@ -65,6 +67,8 @@ fun DocsScreen(
     onSetActive: (Long) -> Unit,
     onDelete: (DocumentEntity) -> Unit,
     onOpenChat: () -> Unit,
+    health: HandbookHealth? = null,
+    gaps: List<HandbookGapEntity> = emptyList(),
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportUri(uri)
@@ -149,6 +153,17 @@ fun DocsScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val activeForCheck = activeDoc
+                if (activeForCheck != null && health != null && docs.any { it.id == activeForCheck.id }) {
+                    item(key = "health") {
+                        HandbookHealthCard(
+                            doc = activeForCheck,
+                            health = health,
+                            gaps = gaps,
+                            onImportUpdated = { picker.launch(arrayOf("application/pdf", "text/*")) },
+                        )
+                    }
+                }
                 items(docs, key = { it.id }) { doc ->
                     val isActive = activeDoc?.id == doc.id
                     DocCard(
@@ -253,6 +268,99 @@ fun DocsScreen(
                     Text("Keep it", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
+        )
+    }
+}
+
+/**
+ * Handbook completeness + freshness check: which must-have topics the active handbook covers,
+ * what's missing, and recent questions the handbook couldn't answer (also sent to organizers).
+ */
+@Composable
+private fun HandbookHealthCard(
+    doc: DocumentEntity,
+    health: HandbookHealth,
+    gaps: List<HandbookGapEntity>,
+    onImportUpdated: () -> Unit,
+) {
+    val tint = when {
+        health.score >= 90 -> MaterialTheme.colorScheme.tertiary
+        health.score >= 60 -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.error
+    }
+    SurfaceCard(padding = PaddingValues(16.dp), borderColor = tint.copy(alpha = 0.45f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconTile(Icons.Rounded.CheckCircle, tint = tint, size = 44.dp)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Handbook health", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Pill("${health.score}%", tint = tint)
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "${health.statusLabel} \u00b7 imported ${TimeFmt.relative(health.updatedAt)} \u00b7 ${"%,d".format(health.wordCount)} words \u00b7 ${health.checks.size} topics checked",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (health.gaps.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Missing topics \u2014 add these to your handbook so Buddy can answer:",
+                style = MaterialTheme.typography.labelMedium,
+                color = tint,
+            )
+            Spacer(Modifier.height(4.dp))
+            health.gaps.forEach { gap ->
+                Text(
+                    "\u2022 ${gap.label}: ${gap.hint}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "All must-have topics are covered: dates, submission, teams, judging, tracks & prizes, agenda, rules, venue and contacts.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        GhostButton(
+            text = "Import updated handbook",
+            onClick = onImportUpdated,
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.Add,
+        )
+        if (gaps.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Questions the handbook didn't answer (${gaps.size})",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Automatically shared with organizers so they know exactly what to update.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            gaps.take(4).forEach { g ->
+                Text(
+                    "\u2022 \u201c${g.question.take(96)}\u201d" + (if (g.count > 1) " \u00b7 asked ${g.count}\u00d7" else ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "“${doc.title.take(48)}” \u00b7 import a newer copy any time; the newest import becomes active and Buddy cites from it.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

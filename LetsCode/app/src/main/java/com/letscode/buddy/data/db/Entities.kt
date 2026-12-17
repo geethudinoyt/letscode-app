@@ -89,3 +89,40 @@ data class CloudEventEntity(
     val receivedAt: Long,
     val status: String,
 )
+
+/**
+ * A question queued for background ("async") answering: when Buddy can't answer right now
+ * (offline, cloud unreachable and no on-device model installed) the question is saved here and
+ * a WorkManager job answers it as soon as a model or connection is available, then notifies.
+ * [status] is "pending", "answered" or "failed".
+ */
+@Entity(tableName = "async_questions", indices = [Index("status"), Index("docId")])
+data class AsyncQuestionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val docId: Long,
+    val question: String,
+    val status: String = "pending",
+    val answer: String = "",
+    val citations: String = "",
+    val engine: String = "",
+    val error: String = "",
+    val attempts: Int = 0,
+    val createdAt: Long,
+    val answeredAt: Long = 0L,
+)
+
+/**
+ * A question Buddy couldn't answer from the handbook — a concrete "handbook gap" surfaced in
+ * the app and synced to the organizer Control Room so organizers know what to update.
+ */
+@Entity(tableName = "handbook_gaps", indices = [Index("normKey"), Index("synced")])
+data class HandbookGapEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val normKey: String,
+    val question: String,
+    val docTitle: String,
+    val count: Int = 1,
+    val createdAt: Long,
+    val lastAskedAt: Long,
+    val synced: Boolean = false,
+)

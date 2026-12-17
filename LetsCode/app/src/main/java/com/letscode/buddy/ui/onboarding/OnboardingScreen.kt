@@ -348,7 +348,7 @@ private fun MomentsPage(
         Text("When does it all happen?", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Buddy schedules your kickoff and deadline calls — plus a full autopilot plan of stretch breaks, meals and milestone reminders around these two moments. Fine-tune everything later in Plan.",
+            "Buddy schedules your kickoff and deadline calls — plus a full autopilot plan of stretch breaks, meals and milestone reminders around these two moments. Times use your phone's time zone (pin another zone in Settings \u2192 Time zone). Fine-tune everything later in Plan.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

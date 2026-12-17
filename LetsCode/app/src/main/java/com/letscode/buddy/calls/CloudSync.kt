@@ -11,6 +11,7 @@ import com.letscode.buddy.data.db.CloudEventEntity
 import com.letscode.buddy.data.db.ScheduleDao
 import com.letscode.buddy.data.db.ScheduledCallEntity
 import com.letscode.buddy.net.CloudClient
+import com.letscode.buddy.net.CloudGapReport
 import com.letscode.buddy.net.CloudReminder
 import com.letscode.buddy.net.CloudResult
 import kotlinx.coroutines.sync.Mutex
@@ -55,6 +56,19 @@ class CloudSync(
 
     private data class Wiring(val base: String, val deviceId: String)
 
+    /** Uploads unsynced handbook gaps and marks them synced when the Control Room accepted them. */
+    private suspend fun pushGaps(base: String, deviceId: String) {
+        val dao = db.handbookGapDao()
+        val pending = dao.unsynced(25)
+        if (pending.isEmpty()) return
+        val ok = cloud.reportGaps(
+            base = base,
+            deviceId = deviceId,
+            gaps = pending.map { CloudGapReport(it.question, it.docTitle, it.count, it.lastAskedAt) },
+        )
+        if (ok) dao.markSynced(pending.map { it.id })
+    }
+
     private suspend fun wiring(): Wiring? {
         val s = settings.get()
         val base = cloud.normalizeBase(s.workerUrl)
@@ -90,6 +104,8 @@ class CloudSync(
             scheduled += sc
         }
         runCatching { dao.deleteOlderThan(now - 7L * 24 * 3600 * 1000) }
+        // Push handbook gaps (questions Buddy couldn't answer) to the organizer Control Room.
+        runCatching { pushGaps(w.base, w.deviceId) }
         val head = when {
             feed.items.isEmpty() -> "Connected"
             else -> "Synced · ${feed.items.size} item${if (feed.items.size == 1) "" else "s"}"

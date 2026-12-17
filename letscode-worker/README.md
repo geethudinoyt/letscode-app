@@ -28,6 +28,17 @@ It is cached for 5 minutes and does not require a key. It lets participants sign
 Kilo account from the app; AI traffic goes directly from the phone to `https://ai-gateway.kilo.ai`
 and never passes through this Worker.
 
+## Handbook gaps (v2.9.0)
+
+Phones report questions Buddy couldn't answer from the handbook (answers with no page citations) via
+`POST /api/room/gaps` with `{deviceId, items:[{question, docTitle, count, latestAt}]}`. The Durable
+Object merges duplicates case-insensitively, keeps the highest ask count and latest time, caps the
+list at 300, and returns the aggregated gaps. `GET /api/room` (the dashboard snapshot) now includes
+`gaps`, and the Control Room page renders a **Handbook gaps** card (question, ask count, source
+handbook, last asked) with per-gap resolve (`POST /api/room/gaps/delete {id}`) and **Clear all**
+(`{all:true}`). This closes the support loop: participants see gaps under Docs → Handbook health,
+organizers see exactly what to update, then broadcast a note and clear the gap.
+
 ## Deploy
 
 **Live now:** `https://letscode-buddy.djalokyt27.workers.dev` (deployed on the Cloudflare account signed

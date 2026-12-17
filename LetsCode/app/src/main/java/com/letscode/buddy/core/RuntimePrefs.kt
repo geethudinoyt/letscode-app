@@ -6,10 +6,8 @@ import com.letscode.buddy.data.AppSettings
 
 /** Model ids shared between settings, the model manager and the runtime cache. */
 object ModelIds {
-    /** Gemma 4 E2B via LiteRT-LM — the smart default on-device model. */
+    /** Gemma 4 E2B via LiteRT-LM — the optional on-device model. */
     const val GEMMA_4_E2B = "gemma4e2b"
-    /** Qwen2.5 0.5B via MediaPipe — the small Lite fallback for low-RAM phones. */
-    const val QWEN_0_5B = "qwen0.5b"
 }
 
 /**
@@ -27,6 +25,7 @@ object RuntimePrefs {
     private const val KEY_CLOUD_VOICE = "cloud_voice"
     private const val KEY_SPEECH_RATE = "speech_rate"
     private const val KEY_LINK = "background_link"
+    private const val KEY_TIMEZONE = "timezone_id"
     private val DEVICE_ID_RE = Regex("^[A-Z0-9_-]{6,40}$")
 
     @Volatile
@@ -48,6 +47,7 @@ object RuntimePrefs {
             ?.putBoolean(KEY_CLOUD_VOICE, s.cloudVoice)
             ?.putFloat(KEY_SPEECH_RATE, s.speechRate)
             ?.putBoolean(KEY_LINK, s.backgroundLink)
+            ?.putString(KEY_TIMEZONE, s.timezoneId)
             ?.apply()
     }
 
@@ -65,6 +65,12 @@ object RuntimePrefs {
     fun speechRate(): Float = prefs?.getFloat(KEY_SPEECH_RATE, 1.0f) ?: 1.0f
 
     fun backgroundLinkEnabled(): Boolean = prefs?.getBoolean(KEY_LINK, true) ?: true
+
+    /** Pinned time-zone id; blank means "follow the phone's current time zone". */
+    fun timeZoneId(): String = prefs?.getString(KEY_TIMEZONE, "") ?: ""
+
+    /** Effective time zone for all user-facing times and wall-clock schedules. */
+    fun zone(): java.time.ZoneId = com.letscode.buddy.core.TimeZones.zoneFor(timeZoneId())
 
     /** True when a Worker URL and this phone's room id are available (no pairing code needed). */
     fun cloudConfigured(): Boolean {
