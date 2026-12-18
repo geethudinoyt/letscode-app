@@ -1,8 +1,8 @@
 # Let's Code — app landing page
 
 A public download landing page for the Let's Code Android app, hosted on Cloudflare Workers (worker
-`letscode-app`). The APK is attached as an asset on the GitHub Release `v3.1.0`
-([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.0));
+`letscode-app`). The APK is attached as an asset on the GitHub Release `v3.1.1`
+([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.1));
 the Worker redirects `/download/LetsCode.apk` to that asset so the branded link stays stable and
 the 17 MB binary never has to pass through Worker CPU limits. The page is self-contained for
 sharing by email — it does not link to any organizer dashboard or control panel.
@@ -14,7 +14,7 @@ sharing by email — it does not link to any organizer dashboard or control pane
 | Path | Behaviour |
 | --- | --- |
 | `/` | Landing page (`public/index.html`) with screenshots, features, install steps and download buttons |
-| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v3.1.0.apk`, 18,715,260 bytes, SHA-256 in `src/index.js`) |
+| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v3.1.1.apk`, 18,715,616 bytes, SHA-256 in `src/index.js`) |
 | `/release.json` | Release metadata: version, size, SHA-256, URLs |
 | `/healthz` | `{ ok: true, service, version }` |
 | `/download/LetsCode.apk/` | `308` → `/download/LetsCode.apk` |
@@ -41,7 +41,7 @@ curl.exe -sS -L -r 0-99 -D - -o NUL https://letscode-app.djalokyt27.workers.dev/
 ```
 
 The final response should be `206 Partial Content` (or `200`) with
-`content-disposition: attachment; filename=LetsCode-v3.1.0.apk`.
+`content-disposition: attachment; filename=LetsCode-v3.1.1.apk`.
 
 ## Design
 

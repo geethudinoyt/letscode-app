@@ -26,28 +26,40 @@ class SpeechRecognizerManager(private val context: Context) {
 
     fun isAvailable(): Boolean = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
 
-    fun start() {
+    /**
+     * Starts a listening session. The online recogniser is tried first (it is much more
+     * accurate); if it keeps failing the caller can retry with [preferOffline] = true so a
+     * phone with a downloaded offline speech model still understands the user. Shorter
+     * end-of-speech timings make Buddy reply faster after the user stops talking.
+     */
+    fun start(preferOffline: Boolean = false) {
         if (!isAvailable()) {
             onError?.invoke(SpeechRecognizer.ERROR_CLIENT)
             return
         }
         // SpeechRecognizer.createSpeechRecognizer / startListening must run on the main looper.
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { start() }
+            Handler(Looper.getMainLooper()).post { start(preferOffline) }
             return
         }
-        ensureRecognizer()
+        if (!ensureRecognizer()) {
+            isListening = false
+            onError?.invoke(SpeechRecognizer.ERROR_CLIENT)
+            return
+        }
         val language = Locale.getDefault().toLanguageTag().takeIf { it.isNotBlank() } ?: "en-US"
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            // Use the phone's language (e.g. en-IN / en-US) and allow the online recognizer.
-            // Do NOT set EXTRA_PREFER_OFFLINE: it forces an offline model that many phones
-            // don't have installed, which makes voice fail even when RECORD_AUDIO is granted.
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            // Reply promptly once the user has finished a sentence.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1050L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1050L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 500L)
+            if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
         runCatching {
             if (isListening) recognizer?.cancel()
@@ -55,8 +67,18 @@ class SpeechRecognizerManager(private val context: Context) {
             isListening = true
         }.onFailure {
             isListening = false
+            recreate()
             onError?.invoke(SpeechRecognizer.ERROR_CLIENT)
         }
+    }
+
+    /** Tears down the speech recogniser so the next start gets a fresh connection. */
+    fun recreate() {
+        isListening = false
+        runCatching { recognizer?.cancel() }
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+        ensureRecognizer()
     }
 
     fun stop() {
@@ -75,12 +97,14 @@ class SpeechRecognizerManager(private val context: Context) {
         recognizer = null
     }
 
-    private fun ensureRecognizer() {
-        if (recognizer == null) {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(context).also { r ->
+    private fun ensureRecognizer(): Boolean {
+        if (recognizer != null) return true
+        return runCatching {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(context)?.also { r ->
                 r.setRecognitionListener(listener)
             }
-        }
+            recognizer != null
+        }.getOrDefault(false)
     }
 
     private val listener = object : RecognitionListener {

@@ -484,7 +484,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         CallCoordinator.ring(
             CallRequest(
                 title = "Buddy · Voice call",
-                subtitle = "Ask anything about your handbook",
+                subtitle = "Ask anything — handbook or general",
                 reason = CallReason.VOICE_ASK,
                 autoAccept = true,
             ),
@@ -499,7 +499,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             CallReason.DEADLINE_2H -> "2 hours to submit" to "Final checks before the portal closes"
             CallReason.DAILY_BRIEF -> "Morning brief" to "Your ${s.eventName} game plan"
             CallReason.TEST -> "Let's Code · Test call" to "A quick hello from Buddy"
-            else -> "Buddy · Voice call" to "Ask anything about your handbook"
+            else -> "Buddy · Voice call" to "Ask anything — handbook or general"
         }
         CallCoordinator.ring(CallRequest(title = title, subtitle = subtitle, reason = reason, autoAccept = true))
     }

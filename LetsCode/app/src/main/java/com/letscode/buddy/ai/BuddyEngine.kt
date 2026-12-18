@@ -171,7 +171,12 @@ class BuddyEngine(
                 if (cloudTarget() == null) throw t else null
             }
             if (raw != null) {
-                val text = finishGeneral(raw).ifBlank { "I'm here! Ask me a short question and I'll do my best." }
+                val base = finishGeneral(raw).ifBlank { "I'm here! Ask me a short question and I'll do my best." }
+                val text = withHandbookNote(base, spoken)
+                // The disclaimer is part of the answer too: stream it after the body for local answers.
+                if (!raw.contains("not from your handbook", ignoreCase = true)) {
+                    onDelta(if (spoken) " " + SPOKEN_NOTE else "\n\n" + CHAT_NOTE)
+                }
                 return BuddyAnswer(text, emptyList(), "${local.shortName} \u00b7 on-device")
             }
         }
@@ -187,8 +192,9 @@ class BuddyEngine(
         )
         if (res is CloudResult.Ok) {
             val engine = "${prettyModelName(res.value.model)} \u00b7 Cloudflare Workers AI"
-            val text = finishGeneral(res.value.text)
-            if (text.isNotBlank()) {
+            val base = finishGeneral(res.value.text)
+            if (base.isNotBlank()) {
+                val text = withHandbookNote(base, spoken)
                 if (BuildConfig.DEBUG) Log.d("BuddyEngine", "GENERAL cloud model=${res.value.model} ms=${res.value.ms}")
                 streamText(text, onDelta)
                 return BuddyAnswer(text, emptyList(), engine)
@@ -419,7 +425,7 @@ class BuddyEngine(
                 if (ranked.isNotEmpty()) {
                     append("Use only facts from the handbook excerpts in the user message; never invent a fact, date or time that is not there.")
                 } else {
-                    append("No handbook is loaded, so keep it general and warmly tell them to load their handbook in the app for specific answers.")
+                    append("No handbook excerpts are available for this call, so give a short, genuinely useful general briefing for the situation. Never say you lack a handbook, and invite them to ask anything.")
                 }
             }
             val user = buildString {
@@ -452,7 +458,7 @@ class BuddyEngine(
             if (ranked.isNotEmpty()) {
                 append("Use only facts from the handbook excerpts below; never invent a fact that is not there.")
             } else {
-                append("No handbook is loaded, so keep it general and warmly tell them to load their handbook in the app for specific answers.")
+                append("No handbook excerpts are available for this call, so give a short, genuinely useful general briefing for the situation. Never say you lack a handbook, and invite them to ask anything.")
             }
         }
         val context = if (ranked.isEmpty()) "" else "HANDBOOK EXCERPTS:\n" + buildContext(ranked.map { it.chunk }, withPages = false)
@@ -610,5 +616,29 @@ class BuddyEngine(
             "Give me 3 demo ideas",
             "How do I pitch in 60 seconds?",
         )
+
+        /** End-of-answer note for general (non-handbook) answers in Chat / async notifications. */
+        const val CHAT_NOTE = "_Not from your handbook \u2014 this is a general AI answer._"
+
+        /** End-of-answer note for general answers spoken on a live call. */
+        const val SPOKEN_NOTE = "This is not from your handbook."
+
+        /**
+         * Appends the explicit end-of-answer note that this answer did not come from the handbook.
+         * Chat/async answers use a short italic markdown line; spoken call answers end with a plain
+         * sentence so the participant hears it too. Idempotent: never adds the note twice.
+         */
+        fun withHandbookNote(text: String, spoken: Boolean = false): String {
+            val body = text.trim().trimEnd()
+            if (body.isEmpty()) return body
+            if (body.contains("not from your handbook", ignoreCase = true)) return body
+            return if (spoken) {
+                val last = body.lastOrNull()
+                val period = if (last == '.' || last == '!' || last == '?') "" else "."
+                "$body$period $SPOKEN_NOTE"
+            } else {
+                "$body\n\n$CHAT_NOTE"
+            }
+        }
     }
 }

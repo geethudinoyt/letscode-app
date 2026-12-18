@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v3.1.0 - General AI answers (local model first), live call captions, first-run permissions, custom ringtone & calmer Home](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.0)  
+> **Current release:** [v3.1.1 - “Not from your handbook” note on general answers, handbook-free calls, robust speech recognition & handbook export](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.1)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -22,20 +22,20 @@ tappable citation sources, and WhatsApp-style background wake-ups backed by a 9-
 watchdog so organizer messages and calls still reach the phone when the app is closed, swiped away,
 locked or dozing.
 
-## Download v3.1.0 — lightweight core APK
+## Download v3.1.1 — lightweight core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v3.1.0.apk` (attached to the GitHub Release) |
-| Size | 17.8 MB (18,715,260 bytes) |
+| File | `LetsCode-v3.1.1.apk` (attached to the GitHub Release) |
+| Size | 17.8 MB (18,715,616 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 3.1.0, build 13 (versionCode 13) |
-| SHA-256 | `4b109399815cdb0aec896d9752a62bc1a80bbea6690d9baf911a985b19a0888d` |
+| Version | 3.1.1, build 14 (versionCode 14) |
+| SHA-256 | `501ce4de4d2e74ec5910adbe3a68f75aa97d11f66b087377872260161e961341` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v3.1.0.apk
+adb install -r LetsCode-v3.1.1.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -54,6 +54,11 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **"Not from your handbook" note on every general answer (v3.1.1)** — general AI answers in Chat and async notifications end with an italic final line `Not from your handbook — this is a general AI answer.`; on live calls the spoken and captioned answer ends with `This is not from your handbook.` so TTS reads it out loud. Handbook-cited answers don't get the note; the note is never duplicated.
+- **Calls are first-class, with or without a handbook (v3.1.1)** — Buddy never says "I have no handbook": call greetings say "I can help with your hackathon or any question you have", built-in call briefings run with or without a handbook, and the call subtitle is "Ask anything — handbook or general". Speech recognition falls back to the phone's on-device recogniser after online errors, recreates a stuck/busy recogniser, uses shorter end-of-speech timings for faster replies, and keeps the live "YOU'RE SAYING" captions + transcript working. Queued async questions whose handbook was removed fall back to a general answer instead of failing.
+- **Handbook included:** published HackNite 2026 Handbook + Organizer FAQ auto-syncs on install; `HackNite-2026-Handbook.txt` is exported alongside the APK for offline reading.
+- **General AI answers (on-device model first, v3.1.0)** — basic and general questions ("what is HTML?", "explain APIs", brainstorming) are answered in Chat, on live calls and in the background queue, preferring the optional Gemma 4 E2B model when installed and cloud AI otherwise; handbook Q&A keeps page citations and falls back to a general answer when the handbook doesn't cover a question.
+- **Live call captions & calmer Home (v3.1.0)** — live "YOU'RE SAYING" strip while listening, captioned Buddy replies, transcript saved; first-run permission walkthrough; custom musical ringtone + message chime; clean single-column Home.
 - **Ask anything — general AI with on-device model first (v3.1.0)** — basic and general questions (“what is HTML?”, “explain APIs”, brainstorming) are answered in Chat, on live call and in the background queue. When the optional Gemma 4 E2B model is installed, general questions use the **on-device model first** (private, offline); cloud AI is the fallback. Answers are labelled *General answer* and never fake page citations. If a handbook question isn't covered, Buddy records the gap for organizers and still answers it generally instead of saying “I couldn't find it”. Chat shows general starter chips when no handbook is loaded and renders fenced code blocks.
 - **Live call captions — see what you're saying (v3.1.0)** — while Buddy listens on a call, a live **“YOU'RE SAYING”** strip shows your interim speech as it is recognised (hidden while muted), final YOU / BUDDY turns and streaming replies are captioned, and the conversation is saved to Call history. When speech recognition isn't available the Type box opens automatically and typed words show the same way.
 - **First-run permission walkthrough (v3.1.0)** — right after onboarding a single calm screen lists Notifications, Microphone, Exact alarms, Full-screen calls and Unrestricted battery with live ALLOWED / ALLOW status. **Allow all permissions** chains the system dialogs and settings pages; rows can be granted individually and **Continue to app** always works. You can revisit everything in Plan → Reliability check.
@@ -207,7 +212,7 @@ text in `public/index.html` when publishing a new APK.
 1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
 2. Build the lightweight core APK with `./gradlew :app:assembleRelease` (signed with the debug key
    for direct install) and verify its size and SHA-256.
-3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.1.0.apk`).
+3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.1.1.apk`).
 4. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
    download links in `letscode-app-site/public/index.html`; deploy the site Worker.
 5. Verify the branded download redirects to the asset and the full downloaded file matches the

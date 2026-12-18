@@ -64,7 +64,7 @@ object AsyncAnswerRunner {
         for (q in batch) {
             val ts = now()
             val doc = if (q.docId > 0) db.documentDao().get(q.docId) else null
-            if (q.docId > 0 && doc == null) {
+            if (q.docId > 0 && doc == null && askGeneral == null) {
                 dao.markFailed(q.id, "That handbook was removed from your library. Load a handbook and ask again.", q.attempts + 1)
                 failed++
                 continue

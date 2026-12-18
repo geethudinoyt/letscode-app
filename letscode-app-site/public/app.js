@@ -108,7 +108,7 @@
   // Download feedback. The anchor itself is never prevented — the browser starts the download.
   document.querySelectorAll("[data-download]").forEach((link) => {
     link.addEventListener("click", () => {
-      showToast("Starting download · LetsCode-v3.1.0.apk");
+      showToast("Starting download · LetsCode-v3.1.1.apk");
     });
   });
 })();

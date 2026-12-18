@@ -371,10 +371,10 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("No handbook yet", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Add a handbook (optional)", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Load the sample handbook or import a PDF / TXT for page-cited answers. You can also ask general questions like \u201cwhat is HTML?\u201d in Chat right now.",
+                            "Buddy already answers general questions like \u201cwhat is HTML?\u201d in Chat and on calls. Load the sample handbook or import a PDF / TXT for page-cited answers too.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

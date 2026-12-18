@@ -92,6 +92,8 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
     private var answering = false
     private var ttsWaiter: CancellableContinuation<Unit>? = null
     private var sttFailures = 0
+    /** True after an online recogniser network error: retry with the on-device recogniser instead. */
+    private var preferOfflineStt = false
 
     /** Bumped whenever a call starts/ends so stale LLM deltas from a previous turn are ignored. */
     private var callEpoch = 0
@@ -148,6 +150,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
         answering = false
         speakingNow = false
         sttFailures = 0
+        preferOfflineStt = false
         ttsWaiter = null
         _state.value = CallUiState(visible = true, phase = CallPhase.INCOMING, request = request)
         if (request.autoAccept) {
@@ -246,7 +249,9 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (wantsBriefing) {
                 val aiOk = ServiceLocator.buddy.aiAvailable()
-                if (doc != null && aiOk) {
+                if (aiOk) {
+                    // Works with or without a handbook: with one it quotes excerpts, without
+                    // one it gives a short general briefing — never "I have no handbook".
                     setPhase(CallPhase.THINKING)
                     val brief = try {
                         engine.briefing(request, doc)
@@ -262,8 +267,8 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                         setPhase(CallPhase.SPEAKING)
                         speakSuspending(brief)
                     }
-                } else if (!aiOk) {
-                    val note = "By the way, I can't reach my AI brain right now, so I can only give you the headlines. " +
+                } else {
+                    val note = "By the way, I can't reach my AI right now, so I can only give you the headlines. " +
                         "Check your connection or download the offline model in Settings, then call me back and I'll brief you properly."
                     addTurn(CallTurn(false, note))
                     setPhase(CallPhase.SPEAKING)
@@ -286,7 +291,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
         val name = s.name.trim().ifBlank { "there" }
         val event = s.eventName.ifBlank { "the hackathon" }
         val docRef = if (doc != null) "I've got ${doc.title.take(40)} right in front of me."
-        else "No handbook is loaded, but I can still answer general questions and help with reminders."
+        else "I can help with your hackathon or any question you have."
         return when (request.reason) {
             CallReason.VOICE_ASK -> "Hey $name, it's Buddy. $docRef What do you want to know?"
             CallReason.EVENT_START ->
@@ -361,7 +366,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun sttStartSafe() {
         sttFailures = 0
-        runCatching { stt.start() }.onFailure { onSttError(SpeechRecognizer.ERROR_CLIENT) }
+        runCatching { stt.start(preferOffline = preferOfflineStt) }.onFailure { onSttError(SpeechRecognizer.ERROR_CLIENT) }
     }
 
     private fun onHeard(text: String) {
@@ -371,6 +376,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
         if (clean.isEmpty()) return
         _state.update { it.copy(livePartial = "") }
         sttFailures = 0
+        preferOfflineStt = false
         addTurn(CallTurn(true, clean))
         answerQuestion(clean)
     }
@@ -504,9 +510,33 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 retryListening(if (sttFailures > 5) 900L else 350L)
             }
 
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT,
             SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_NETWORK,
-            SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_AUDIO,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+            -> {
+                sttFailures++
+                if (!preferOfflineStt) {
+                    // Online recognition failed (patchy Wi-Fi / airplane mode): switch to the
+                    // phone's on-device recogniser so the call keeps hearing the user.
+                    preferOfflineStt = true
+                    stt.recreate()
+                    retryListening(300L)
+                } else if (!stt.isAvailable() || sttFailures > 6) {
+                    _state.update {
+                        it.copy(
+                            micAvailable = false,
+                            typing = true,
+                            livePartial = "",
+                            error = "Voice input isn't available right now - type your question below and Buddy will answer out loud.",
+                        )
+                    }
+                } else {
+                    stt.recreate()
+                    retryListening(500L)
+                }
+            }
+
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT,
+            SpeechRecognizer.ERROR_AUDIO,
             -> {
                 sttFailures++
                 if (!stt.isAvailable() || sttFailures > 4) {
@@ -519,7 +549,9 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 } else {
-                    retryListening(500L)
+                    // A fresh recogniser fixes most "busy"/"client" errors on the first retry.
+                    if (sttFailures >= 2) stt.recreate()
+                    retryListening(450L)
                 }
             }
 
@@ -535,6 +567,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 } else {
+                    if (sttFailures >= 2) stt.recreate()
                     retryListening(500L)
                 }
             }
@@ -546,7 +579,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
             delay(delayMs)
             val st = _state.value
             if (st.visible && st.phase == CallPhase.LISTENING && !st.muted && !st.typing && st.micAvailable && !answering && !speakingNow) {
-                runCatching { stt.start() }.onFailure { onSttError(SpeechRecognizer.ERROR_CLIENT) }
+                runCatching { stt.start(preferOffline = preferOfflineStt) }.onFailure { onSttError(SpeechRecognizer.ERROR_CLIENT) }
             }
         }
     }
@@ -570,6 +603,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
         val cur = _state.value
         if (cur.phase == CallPhase.LISTENING && !cur.muted && !answering && !speakingNow) {
             sttFailures = 0
+            preferOfflineStt = false
             sttStartSafe()
         }
     }
@@ -612,6 +646,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 return
             }
             _state.update { it.copy(typing = false, error = null) }
+            preferOfflineStt = false
             if (!cur.muted && cur.phase == CallPhase.LISTENING) sttStartSafe()
         }
     }

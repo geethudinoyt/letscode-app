@@ -2,7 +2,18 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v3.1.0 — general AI answers (on-device model first), live “YOU'RE SAYING” call captions, first-run permission walkthrough, custom ringtone + chime, and a calmer Home.**
+**New in v3.1.1 — general answers end with a clear “Not from your handbook” note, calls work with or without a handbook, and speech recognition is more robust.**
+
+- **Explicit end-of-answer note on every general answer.** `BuddyEngine.answerGeneral()` now appends a deterministic closing line: in Chat / async notifications **`_Not from your handbook — this is a general AI answer._`** (rendered as an italic final line after the answer), and on live calls the spoken & captioned answer ends with **`This is not from your handbook.`** so TTS reads it aloud. It is streamed as part of the answer, never duplicated, and never added to page-cited handbook answers. Works identically whether a handbook is loaded or not (including the not-found fallback).
+- **Never “I have no handbook”.** No-handbook call greetings now say “I can help with your hackathon or any question you have”; built-in call briefings run with or without a handbook (prompt asks for a useful general briefing and never to say it lacks a handbook); the “Call me now” / preview subtitle is “Ask anything — handbook or general”; Home's empty-library card is “Add a handbook (optional)” and notes that general questions already work. Removed the last handbook-loaded wording from call prompts.
+- **Calls are the priority.** Speech recognition now retries with the phone's **on-device recogniser** (`EXTRA_PREFER_OFFLINE`) after online network/server errors, recreates a stuck/busy recogniser automatically, uses shorter end-of-speech timings so Buddy replies faster once you stop talking, and resets cleanly after each recognised turn. Live “YOU'RE SAYING” captions, final YOU/BUDDY turns, typed fallback and saved transcripts all keep working together. Verified live on 3.1.1: Chat and live call both answered “what is html” with the ending “Not from your handbook” / “This is not from your handbook.” (call transcript included it), including after removing the handbook from the device.
+- **Stability.** `AsyncAnswerRunner` answers queued questions generally (with the note) if their handbook was removed instead of failing; `SpeechRecognizerManager` guards recogniser creation and errors; `BuddyEngine.withHandbookNote` is idempotent and covered by tests.
+- **Handbook ready.** The published **HackNite 2026 Handbook + Organizer FAQ** stays auto-synced for new installs; `HackNite-2026-Handbook.txt` (12,226 chars, includes the FAQ addendum) is exported next to the APKs for offline reading, and the emulator has the sample handbook active.
+- **Tests:** 79 unit + Robolectric tests pass (general AI local-first, streamed closing note, spoken closing note, general briefing without handbook, queued general Q&A with note, handbook-gap general fallback, call caption strip, permissions, custom channel sounds and UI smoke flow).
+
+**APK:** `LetsCode-v3.1.1.apk` — 18,715,616 bytes (17.8 MB) · SHA-256 `501ce4de4d2e74ec5910adbe3a68f75aa97d11f66b087377872260161e961341` · version 3.1.1 / versionCode 14 · Android 8.0+ · arm64-v8a.
+
+**v3.1.0 — general AI answers (on-device model first), live “YOU'RE SAYING” call captions, first-run permission walkthrough, custom ringtone + chime, and a calmer Home.**
 
 - **Ask anything — no handbook required.** `BuddyEngine.answerGeneral()` answers basic/general questions (“what is HTML?”, “explain APIs”, brainstorming) in Chat, on live calls and in the async queue. It prefers the **on-device Gemma 4 E2B model** whenever it is installed (private, works offline) and falls back to cloud AI otherwise; general answers are labelled *General answer*, never carry page citations, and spoken call answers ask for short plain sentences. When a grounded handbook question isn't covered, Buddy records the gap (for organizers) **and then answers the question generally** instead of refusing — in Chat, on calls and in `AsyncAnswerRunner` (including queued no-handbook questions with `docId = 0`). Chat shows general starter chips (“What is HTML?”, “Explain APIs simply”, “Give me 3 demo ideas”) when no handbook is loaded, and `BuddyMarkdown` renders fenced code blocks cleanly.
 - **Live call captions — see what you're saying.** While a call is in `LISTENING`, the call surface shows a live **“YOU'RE SAYING”** strip with the interim speech-recognition text (or “Listening… speak naturally and your words show up here”), hides while muted, and keeps final “YOU” / “BUDDY” turns plus streaming drafts in the transcript (saved to Call history). Typed call input appears the same way when speech recognition isn't available. Covered by the new Compose `CallCaptionUiTest` (3 tests).
@@ -13,7 +24,6 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 - **Tests:** 79 unit + Robolectric tests pass (new `CallCaptionUiTest` (3), `PromptingTest.stripForSpeechRemovesHtmlTags`, general AI local-first + spoken-prompt assertions, queued general Q&A + handbook-gap general fallback in `AppIntegrationTest`, permission walkthrough + custom channel-sound assertions, and updated `UiSmokeTest` covering the first-run permission screen and the new Home).
 - **Live verification (v3.1.0, Android 15 emulator + deployed Worker):** fresh install (`pm clear`) walked onboarding → **Let Buddy reach you** → Allow all permissions (microphone + notification dialogs; battery settings dialog) → all five rows **ALLOWED** → Home with the new clean layout. Chat “what is html” returned a **General answer · Llama 3.3 70B · Cloudflare Workers AI** with a working `<p>Hello World!</p>` example (no “couldn't find it in the handbook”), and the same question on a live Buddy call was answered out loud and in the captions. On the fresh install `incoming_calls_v2` / `buddy_reminders_v2` / `buddy_answers_v2` show the bundled sound URIs; no MediaPlayer/FATAL errors on an incoming call. With the app swiped away + screen asleep, an organizer message still posted its notification in ~3 s and an organizer call woke the screen and rang full-screen over the lock screen. Watchdog alarm armed, 100% handbook health on organizer sync.
 
-**APK:** `LetsCode-v3.1.0.apk` — 18,715,260 bytes (17.8 MB) · SHA-256 `4b109399815cdb0aec896d9752a62bc1a80bbea6690d9baf911a985b19a0888d` · version 3.1.0 / versionCode 13 · Android 8.0+ · arm64-v8a.
 
 **v3.0.0 — WhatsApp-style background wake-ups, Submission Pack & deadline coach, Team Rooms, Get unstuck mentor queue, and live organizer handbook updates.**
 
@@ -106,7 +116,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v3.1.0.apk` — v3.1.0 build 13 — 17.8 MB core APK)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v3.1.1.apk` — v3.1.1 build 14 — 17.8 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
@@ -650,7 +660,7 @@ npx wrangler deploy          # uses the signed-in account → https://letscode-b
 
 ## Tests & verification status
 
-`assembleDebug` ✅ · `testDebugUnitTest` ✅ **79/79 passing** (v3.1.0; see the v3.1.0 section at the top for the current suites) · `assembleRelease` ✅ (R8, arm64-v8a) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare and exercised via the app ✅.
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **79/79 passing** (v3.1.1) · `assembleRelease` ✅ (R8, arm64-v8a) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
 
 | Suite | Tests | What it proves |
 | --- | --- | --- |

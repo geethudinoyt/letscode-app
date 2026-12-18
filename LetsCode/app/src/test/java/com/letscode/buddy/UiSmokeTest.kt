@@ -114,7 +114,7 @@ class UiSmokeTest {
 
         // ---------------------------------------------------------------- home
         waitText("Hey, Ari")
-        waitText("No handbook yet")
+        waitText("Add a handbook (optional)")
         assertTrue(showsText("HackNite 2026"))
         assertTrue(showsText("Ask Buddy"))
         assertTrue(showsText("Call me now"))

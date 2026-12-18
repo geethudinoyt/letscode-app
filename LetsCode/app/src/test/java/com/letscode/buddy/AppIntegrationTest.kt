@@ -382,10 +382,25 @@ class AppIntegrationTest {
         assertTrue(fake.lastPrompt.contains("general question", ignoreCase = true))
         assertTrue(fake.lastPrompt.contains("What is HTML?"))
         assertFalse(fake.lastPrompt.contains("HANDBOOK EXCERPTS"))
-        // On a live call the general answer prompt asks for short, plain spoken sentences.
-        runBlocking { engine.answerGeneral("What is HTML?", emptyList(), spoken = true) {} }
+        // The answer always ends with an explicit "not from your handbook" note (also streamed),
+        // and never says "I don't have a handbook".
+        assertTrue("general answer must end with handbook note: ${general.text}", general.text.trimEnd().endsWith("_Not from your handbook \u2014 this is a general AI answer._"))
+        assertFalse(general.text.contains("I don't have a handbook", ignoreCase = true))
+        assertTrue("stream should include the closing note", generalDeltas.toString().contains("Not from your handbook"))
+        // On a live call the general answer prompt asks for short, plain spoken sentences and
+        // the spoken answer ends with a plain sentence the TTS reads out loud.
+        val spokenGeneral = runBlocking { engine.answerGeneral("What is HTML?", emptyList(), spoken = true) {} }
         assertTrue(fake.lastPrompt.contains("speaking OUT LOUD"))
         assertFalse(fake.lastPrompt.contains("fenced code block"))
+        assertTrue("spoken general answer must end with disclaimer: ${spokenGeneral.text}", spokenGeneral.text.trimEnd().endsWith("This is not from your handbook."))
+        assertFalse(spokenGeneral.text.contains("_Not from your handbook"))
+        // Briefings work with no handbook too and never ask the model to say "no handbook".
+        val generalBrief = runBlocking {
+            engine.briefing(com.letscode.buddy.core.CallRequest(title = "Your hackathon starts now", reason = CallReason.EVENT_START), null)
+        }
+        assertTrue(generalBrief.isNotBlank())
+        assertTrue(fake.lastPrompt.contains("Never say you lack a handbook"))
+        assertFalse(fake.lastPrompt.contains("No handbook is loaded"))
 
         // A section lead-in pulls in the list items that follow it on the page.
         runBlocking { engine.ask(doc, "What do I need to submit?", emptyList()) {} }
@@ -696,7 +711,10 @@ class AppIntegrationTest {
                 context = app,
                 db = ServiceLocator.database,
                 ask = { _, _ -> error("grounded ask must not run for a no-handbook question") },
-                askGeneral = { q -> com.letscode.buddy.ai.BuddyAnswer("HTML structures web pages ($q).", emptyList(), "Fake \u00b7 on-device") },
+                askGeneral = { q ->
+                    val text = com.letscode.buddy.ai.BuddyEngine.withHandbookNote("HTML structures web pages ($q).")
+                    com.letscode.buddy.ai.BuddyAnswer(text, emptyList(), "Fake \u00b7 on-device")
+                },
                 notify = { _, _, _ -> },
             )
         }
@@ -704,6 +722,7 @@ class AppIntegrationTest {
         val genRow = runBlocking { asyncDao.get(genQid) }!!
         assertEquals("answered", genRow.status)
         assertTrue(genRow.answer.contains("HTML structures web pages"))
+        assertTrue("async general answer keeps the closing note", genRow.answer.contains("HTML structures web pages") && genRow.answer.contains("not from your handbook", ignoreCase = true))
         val genMsg = runBlocking { ServiceLocator.database.messageDao().recent(0L, 1).first() }
         assertEquals("assistant", genMsg.role)
         assertTrue(genMsg.engine.contains("async"))
@@ -730,7 +749,10 @@ class AppIntegrationTest {
                 context = app,
                 db = ServiceLocator.database,
                 ask = { _, _ -> com.letscode.buddy.ai.BuddyAnswer("I couldn't find that in the handbook.", emptyList(), "Fake Cloud") },
-                askGeneral = { _ -> com.letscode.buddy.ai.BuddyAnswer("A variable is a named box that stores a value.", emptyList(), "Fake \u00b7 on-device") },
+                askGeneral = { _ ->
+                    val text = com.letscode.buddy.ai.BuddyEngine.withHandbookNote("A variable is a named box that stores a value.")
+                    com.letscode.buddy.ai.BuddyAnswer(text, emptyList(), "Fake \u00b7 on-device")
+                },
                 notify = { _, _, _ -> },
             )
         }
