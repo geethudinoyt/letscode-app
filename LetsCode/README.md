@@ -2,7 +2,19 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v3.1.1 — general answers end with a clear “Not from your handbook” note, calls work with or without a handbook, and speech recognition is more robust.**
+**New in v3.2.0 — ask Buddy right from Home, copy answers, share call transcripts and share the app — plus a cleaner, professional download page.**
+
+- **Ask Buddy from Home.** A one-line `Ask Buddy anything — e.g. what is HTML?` bar sits under the greeting on Home. Sending a question (button or keyboard Send) hides the keyboard, queues the question through `ChatViewModel.queueQuestion()`, switches to the Chat tab and answers immediately — with a handbook (page-cited if covered, otherwise general) or without one. The Chat queued-question effect no longer requires a handbook.
+- **Copy any answer.** Finished assistant bubbles in Chat now show a subtle `Copy` action beside the engine footer that copies the answer text to the clipboard and confirms with a toast.
+- **Share call transcripts.** The call-ended summary has a `Share transcript` action that opens the Android share sheet with the full YOU / BUDDY conversation (in addition to saving it in Call history).
+- **Share Let's Code.** Settings → About has a `Share Let's Code` button that sends the download link and a one-line description to teammates.
+- **Professional download page.** `letscode-app-site/public/index.html` was rebuilt as a polished app listing instead of a version-by-version “what's new” page: compact app header (icon, name, FREE · MIT · Android 8+ · 17.9 MB), a short hero with three real screenshots, four at-a-glance highlights, a swipeable screenshot gallery with captions, nine clean feature cards with no release tags, three install steps, a download card with version/file/size/SHA-256 and a single collapsible “What's new in version 3.2.0” notes box, eight concise FAQs and a tidy footer. New CSS components (`.app-head`, `.pro-strip`, `.shot-rail`, `.release-notes`, `.download-facts`) were added to `styles.css`; the old “NEW IN 3.x” tags, live-verification pills and 18-card changelog grid are gone.
+- **Tests:** 79 unit + Robolectric tests pass (Home Ask Buddy bar presence added to `UiSmokeTest`; all existing general AI, call caption, permissions, ringtone, Submission Pack, Team Rooms and integration suites stay green).
+- **Live verified (v3.2.0, Android 15 emulator):** typing `What is HTML` in the Home Ask Buddy bar jumped to Chat and returned a general answer ending with “Not from your handbook — this is a general AI answer.” with the new Copy action; a second Home-bar question (`what is an api`) also answered once. Calls still work with the spoken closing note, and the emulator now runs 3.2.0 (versionCode 15) with the handbook active.
+
+**APK:** `LetsCode-v3.2.0.apk` — 18,717,372 bytes (17.9 MB) · SHA-256 `bb0a1c87d40f0f5de879ac4f2a38eeb27bc82e146ae41da65a35a0f0b9c46832` · version 3.2.0 / versionCode 15 · Android 8.0+ · arm64-v8a.
+
+**v3.1.1 — general answers end with a clear “Not from your handbook” note, calls work with or without a handbook, and speech recognition is more robust.**
 
 - **Explicit end-of-answer note on every general answer.** `BuddyEngine.answerGeneral()` now appends a deterministic closing line: in Chat / async notifications **`_Not from your handbook — this is a general AI answer._`** (rendered as an italic final line after the answer), and on live calls the spoken & captioned answer ends with **`This is not from your handbook.`** so TTS reads it aloud. It is streamed as part of the answer, never duplicated, and never added to page-cited handbook answers. Works identically whether a handbook is loaded or not (including the not-found fallback).
 - **Never “I have no handbook”.** No-handbook call greetings now say “I can help with your hackathon or any question you have”; built-in call briefings run with or without a handbook (prompt asks for a useful general briefing and never to say it lacks a handbook); the “Call me now” / preview subtitle is “Ask anything — handbook or general”; Home's empty-library card is “Add a handbook (optional)” and notes that general questions already work. Removed the last handbook-loaded wording from call prompts.
@@ -11,7 +23,6 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 - **Handbook ready.** The published **HackNite 2026 Handbook + Organizer FAQ** stays auto-synced for new installs; `HackNite-2026-Handbook.txt` (12,226 chars, includes the FAQ addendum) is exported next to the APKs for offline reading, and the emulator has the sample handbook active.
 - **Tests:** 79 unit + Robolectric tests pass (general AI local-first, streamed closing note, spoken closing note, general briefing without handbook, queued general Q&A with note, handbook-gap general fallback, call caption strip, permissions, custom channel sounds and UI smoke flow).
 
-**APK:** `LetsCode-v3.1.1.apk` — 18,715,616 bytes (17.8 MB) · SHA-256 `501ce4de4d2e74ec5910adbe3a68f75aa97d11f66b087377872260161e961341` · version 3.1.1 / versionCode 14 · Android 8.0+ · arm64-v8a.
 
 **v3.1.0 — general AI answers (on-device model first), live “YOU'RE SAYING” call captions, first-run permission walkthrough, custom ringtone + chime, and a calmer Home.**
 
@@ -116,7 +127,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v3.1.1.apk` — v3.1.1 build 14 — 17.8 MB core APK)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v3.2.0.apk` — v3.2.0 build 15 — 17.9 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
@@ -660,7 +671,7 @@ npx wrangler deploy          # uses the signed-in account → https://letscode-b
 
 ## Tests & verification status
 
-`assembleDebug` ✅ · `testDebugUnitTest` ✅ **79/79 passing** (v3.1.1) · `assembleRelease` ✅ (R8, arm64-v8a) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **79/79 passing** (v3.2.0) · `assembleRelease` ✅ (R8, arm64-v8a) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
 
 | Suite | Tests | What it proves |
 | --- | --- | --- |

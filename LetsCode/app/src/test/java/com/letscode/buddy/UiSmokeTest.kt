@@ -119,6 +119,7 @@ class UiSmokeTest {
         assertTrue(showsText("Ask Buddy"))
         assertTrue(showsText("Call me now"))
         assertTrue(showsText("Ring in 10s"))
+        assertTrue(showsText("Ask Buddy anything", substring = true))
 
         // Load the bundled sample handbook from the empty state (scroll it into view first).
         clickText("Load sample", scrollFirst = true)

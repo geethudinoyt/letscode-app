@@ -1,5 +1,6 @@
 package com.letscode.buddy.ui.screens
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PhoneInTalk
@@ -54,9 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -152,11 +157,12 @@ fun ChatScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val chatModel = BuddyModels.byId(settings.modelId)
 
-    // Consume a question queued from elsewhere (e.g. Home shortcuts).
+    // Consume a question queued from elsewhere (Home "Ask Buddy" bar or shortcuts).
+    // Works with or without a handbook — general questions are answered by AI too.
     LaunchedEffect(queued) {
         val q = queued ?: return@LaunchedEffect
         chatVm.consumeQueued()
-        if (doc != null && !gen.generating) chatVm.send(q)
+        if (!gen.generating) chatVm.send(q)
     }
 
     // Keep the latest message / streamed token in view.
@@ -573,20 +579,53 @@ private fun AssistantBubble(
                     }
                 }
             }
+            val clipboard = LocalClipboardManager.current
+            val context = LocalContext.current
             AnimatedVisibility(visible = !streaming && message != null) {
-                Text(
-                    when {
-                        message == null -> ""
-                        message.engine == "Buddy Agent" -> "Buddy Agent \u00b7 done on this phone"
-                        message.content.startsWith("I couldn't find that") -> "Not in your handbook \u00b7 ask it as a general question"
-                        message.citations.isBlank() && message.engine.isNotBlank() -> "General answer \u00b7 ${message.engine}"
-                        message.engine.isNotBlank() -> "Answer by ${message.engine} \u00b7 citations verified"
-                        else -> "On-device answer \u00b7 grounded in your document"
-                    },
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.3.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(start = 6.dp, top = 5.dp),
-                )
+                val label = when {
+                    message == null -> ""
+                    message.engine == "Buddy Agent" -> "Buddy Agent \u00b7 done on this phone"
+                    message.content.startsWith("I couldn't find that") -> "Not in your handbook \u00b7 ask it as a general question"
+                    message.citations.isBlank() && message.engine.isNotBlank() -> "General answer \u00b7 ${message.engine}"
+                    message.engine.isNotBlank() -> "Answer by ${message.engine} \u00b7 citations verified"
+                    else -> "On-device answer \u00b7 grounded in your document"
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 6.dp, top = 5.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.3.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (message != null) {
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(message.content))
+                                    Toast.makeText(context, "Copied answer", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.ContentCopy,
+                                contentDescription = "Copy answer",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                "Copy",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.3.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.width(18.dp))

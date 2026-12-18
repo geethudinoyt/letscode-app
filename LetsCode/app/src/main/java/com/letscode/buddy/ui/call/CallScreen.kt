@@ -1,6 +1,7 @@
 package com.letscode.buddy.ui.call
 
 import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -800,11 +801,34 @@ private fun EndedCall(state: CallUiState, onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Saved to Call history in Plan.",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
-                    color = CallDim,
-                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Saved to Call history in Plan.",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                        color = CallDim,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val context = LocalContext.current
+                    Text(
+                        "Share transcript",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                        color = Buddy.Lime,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Buddy call transcript \u00b7 ${log?.title ?: state.request?.title ?: "Buddy call"}")
+                                    putExtra(Intent.EXTRA_TEXT, transcript)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(send, "Share call transcript")) }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             PrimaryButton(

@@ -1,8 +1,8 @@
 # Let's Code — app landing page
 
 A public download landing page for the Let's Code Android app, hosted on Cloudflare Workers (worker
-`letscode-app`). The APK is attached as an asset on the GitHub Release `v3.1.1`
-([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.1));
+`letscode-app`). The APK is attached as an asset on the GitHub Release `v3.2.0`
+([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.2.0));
 the Worker redirects `/download/LetsCode.apk` to that asset so the branded link stays stable and
 the 17 MB binary never has to pass through Worker CPU limits. The page is self-contained for
 sharing by email — it does not link to any organizer dashboard or control panel.
@@ -14,7 +14,7 @@ sharing by email — it does not link to any organizer dashboard or control pane
 | Path | Behaviour |
 | --- | --- |
 | `/` | Landing page (`public/index.html`) with screenshots, features, install steps and download buttons |
-| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v3.1.1.apk`, 18,715,616 bytes, SHA-256 in `src/index.js`) |
+| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v3.2.0.apk`, 18,717,372 bytes, SHA-256 in `src/index.js`) |
 | `/release.json` | Release metadata: version, size, SHA-256, URLs |
 | `/healthz` | `{ ok: true, service, version }` |
 | `/download/LetsCode.apk/` | `308` → `/download/LetsCode.apk` |
@@ -41,12 +41,12 @@ curl.exe -sS -L -r 0-99 -D - -o NUL https://letscode-app.djalokyt27.workers.dev/
 ```
 
 The final response should be `206 Partial Content` (or `200`) with
-`content-disposition: attachment; filename=LetsCode-v3.1.1.apk`.
+`content-disposition: attachment; filename=LetsCode-v3.2.0.apk`.
 
 ## Design
 
-- Midnight ink (`#08090c`) + acid lime (`#c9f73a`) + soft violet, matching the Android app.
+- Dark ink (`#08090c`) + acid lime (`#c9f73a`) + soft violet, matching the Android app.
 - Local fonts copied from the app (`Space Grotesk`, `JetBrains Mono`); no external CDNs at runtime.
-- Real emulator screenshots in `public/shots/` (calmer Home with countdown and Up next, HQ Home card, first-run permission walkthrough, general AI answer in Chat, Submission Pack 6/6 checks + demo timer, Organizer FAQ answer with citation pills, agent chat, agent call, handbook health, async answered chat, AI Bridge, incoming organizer call, grouped reminders).
-- Responsive down to small phones, keyboard focus styles, reduced-motion support, semantic HTML, CSP
-  and security headers on HTML responses.
+- Structured as a professional app listing: app header, short hero with three phone shots, four at-a-glance highlights, swipeable screenshot gallery, nine feature cards (no release tags), three install steps, download card with SHA-256, one collapsible "What's new" notes box and concise FAQs.
+- Real emulator screenshots in `public/shots/` (Home with Ask Buddy bar, general AI answer with the closing note + Copy, call captions, permission walkthrough, Submission Pack, handbook answer with citation pills, incoming organizer call, and older AI Bridge / docs / reminders captures).
+- Responsive down to small phones, keyboard focus styles, reduced-motion support, semantic HTML, CSP and security headers on HTML responses.

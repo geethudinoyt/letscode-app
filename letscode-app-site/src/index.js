@@ -1,18 +1,19 @@
 const RELEASE = {
   name: "Let's Code",
-  version: "3.1.1",
-  build: 14,
-  fileName: "LetsCode-v3.1.1.apk",
-  sizeBytes: 18715616,
+  version: "3.2.0",
+  build: 15,
+  fileName: "LetsCode-v3.2.0.apk",
+  sizeBytes: 18717372,
   minAndroid: "8.0",
-  sha256: "501ce4de4d2e74ec5910adbe3a68f75aa97d11f66b087377872260161e961341",
-  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v3.1.1/LetsCode-v3.1.1.apk",
+  sha256: "bb0a1c87d40f0f5de879ac4f2a38eeb27bc82e146ae41da65a35a0f0b9c46832",
+  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v3.2.0/LetsCode-v3.2.0.apk",
 };
 
 const DOWNLOAD_PATHS = new Set([
   "/download",
   "/download/",
   "/download/LetsCode.apk",
+  "/download/LetsCode-v3.2.0.apk",
   "/download/LetsCode-v3.1.1.apk",
   "/download/LetsCode-v3.1.0.apk",
   "/download/LetsCode-v3.0.0.apk",

@@ -18,11 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -39,14 +42,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +72,7 @@ import com.letscode.buddy.data.db.DocumentEntity
 import com.letscode.buddy.data.db.ScheduledCallEntity
 import com.letscode.buddy.data.db.TaskEntity
 import com.letscode.buddy.ui.components.BuddyOrb
+import com.letscode.buddy.ui.components.BuddyTextField
 import com.letscode.buddy.ui.components.GhostButton
 import com.letscode.buddy.ui.components.IconTile
 import com.letscode.buddy.ui.components.OrbMode
@@ -105,12 +114,22 @@ fun HomeScreen(
     onOpenSubmission: () -> Unit = {},
     onOpenTeam: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
+    onAskBuddy: (String) -> Unit = {},
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(1000)
             value = System.currentTimeMillis()
         }
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var askText by rememberSaveable { mutableStateOf("") }
+    fun submitAsk() {
+        val q = askText.trim()
+        if (q.isEmpty()) return
+        askText = ""
+        keyboard?.hide()
+        onAskBuddy(q)
     }
 
     Column(
@@ -144,7 +163,44 @@ fun HomeScreen(
             )
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
+
+        // ---------------------------------------------------------------- ask Buddy bar
+        // Type any question right from Home (handbook or general) — it jumps to Chat and answers.
+        SurfaceCard(padding = PaddingValues(8.dp), shape = RoundedCornerShape(24.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BuddyTextField(
+                    value = askText,
+                    onValueChange = { askText = it.take(240) },
+                    modifier = Modifier.weight(1f),
+                    placeholder = "Ask Buddy anything \u2014 e.g. what is HTML?",
+                    shape = RoundedCornerShape(18.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { submitAsk() }),
+                )
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(if (askText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = askText.isNotBlank()) { submitAsk() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.ArrowUpward,
+                        contentDescription = "Ask Buddy",
+                        tint = if (askText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
 
         // ---------------------------------------------------------------- slim reliability banner
         val ctx = LocalContext.current

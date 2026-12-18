@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v3.1.1 - “Not from your handbook” note on general answers, handbook-free calls, robust speech recognition & handbook export](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.1)  
+> **Current release:** [v3.2.0 - Ask Buddy from Home, copy answers, share call transcripts & app, professional download page](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.2.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -22,20 +22,20 @@ tappable citation sources, and WhatsApp-style background wake-ups backed by a 9-
 watchdog so organizer messages and calls still reach the phone when the app is closed, swiped away,
 locked or dozing.
 
-## Download v3.1.1 — lightweight core APK
+## Download v3.2.0 — lightweight core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v3.1.1.apk` (attached to the GitHub Release) |
-| Size | 17.8 MB (18,715,616 bytes) |
+| File | `LetsCode-v3.2.0.apk` (attached to the GitHub Release) |
+| Size | 17.9 MB (18,717,372 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 3.1.1, build 14 (versionCode 14) |
-| SHA-256 | `501ce4de4d2e74ec5910adbe3a68f75aa97d11f66b087377872260161e961341` |
+| Version | 3.2.0, build 15 (versionCode 15) |
+| SHA-256 | `bb0a1c87d40f0f5de879ac4f2a38eeb27bc82e146ae41da65a35a0f0b9c46832` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v3.1.1.apk
+adb install -r LetsCode-v3.2.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -54,6 +54,12 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **Ask Buddy from Home (v3.2.0)** — a one-line `Ask Buddy anything — e.g. what is HTML?` bar under the Home greeting sends any question straight to Chat (with or without a handbook) and answers immediately.
+- **Copy answers, share transcripts & the app (v3.2.0)** — finished Chat answers have a one-tap Copy action; the call-ended summary shares the full YOU/BUDDY transcript; Settings → About has Share Let's Code with the download link.
+- **Professional app listing page (v3.2.0)** — the download site was rebuilt from a version-heavy changelog into a clean app landing page: app header, short hero, swipeable screenshot gallery, nine feature cards, three install steps, download card with SHA-256, one collapsible "What's new in version 3.2.0" box and concise FAQs.
+- **"Not from your handbook" note & handbook-free calls (v3.1.1)** — general answers end with an italic "Not from your handbook — this is a general AI answer." line; on calls Buddy says "This is not from your handbook." out loud. Calls greet and brief naturally without a handbook; speech recognition falls back to the on-device recogniser, recovers a stuck recogniser and replies faster.
+- **General AI answers (local model first), live call captions, first-run permissions, custom ringtone & calm Home (v3.1.0)** — ask basic or general questions in Chat/calls/background offline or online; a live "YOU'RE SAYING" strip on calls; one permission walkthrough on first launch; bundled musical ringtone + message chime; clean single-column Home.
+- **Hackathon HQ (v3.0.0)** — Submission Pack with six live checks and a 3-minute demo timer, Team Rooms, Get unstuck mentor queue, live organizer handbook updates/FAQ addenda, WhatsApp-style wake-ups and tappable citation sources.
 - **"Not from your handbook" note on every general answer (v3.1.1)** — general AI answers in Chat and async notifications end with an italic final line `Not from your handbook — this is a general AI answer.`; on live calls the spoken and captioned answer ends with `This is not from your handbook.` so TTS reads it out loud. Handbook-cited answers don't get the note; the note is never duplicated.
 - **Calls are first-class, with or without a handbook (v3.1.1)** — Buddy never says "I have no handbook": call greetings say "I can help with your hackathon or any question you have", built-in call briefings run with or without a handbook, and the call subtitle is "Ask anything — handbook or general". Speech recognition falls back to the phone's on-device recogniser after online errors, recreates a stuck/busy recogniser, uses shorter end-of-speech timings for faster replies, and keeps the live "YOU'RE SAYING" captions + transcript working. Queued async questions whose handbook was removed fall back to a general answer instead of failing.
 - **Handbook included:** published HackNite 2026 Handbook + Organizer FAQ auto-syncs on install; `HackNite-2026-Handbook.txt` is exported alongside the APK for offline reading.
@@ -212,7 +218,7 @@ text in `public/index.html` when publishing a new APK.
 1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
 2. Build the lightweight core APK with `./gradlew :app:assembleRelease` (signed with the debug key
    for direct install) and verify its size and SHA-256.
-3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.1.1.apk`).
+3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.2.0.apk`).
 4. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
    download links in `letscode-app-site/public/index.html`; deploy the site Worker.
 5. Verify the branded download redirects to the asset and the full downloaded file matches the

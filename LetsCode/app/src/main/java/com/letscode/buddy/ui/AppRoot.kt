@@ -184,6 +184,10 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onOpenSubmission = { hqScreen = "submission" },
                                         onOpenTeam = { hqScreen = "team" },
                                         onOpenHelp = { hqScreen = "help" },
+                                        onAskBuddy = { question ->
+                                            chatVm.queueQuestion(question)
+                                            tabName = MainTab.CHAT.name
+                                        },
                                     )
                                 }
 

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -571,6 +572,23 @@ fun SettingsScreen(
                     onClick = onReplayOnboarding,
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Rounded.Refresh,
+                )
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "Share Let's Code",
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Let's Code \u2014 HackNite 2026")
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Let's Code is a free Android hackathon buddy \u2014 AI answers anything, live call captions, reminder calls, handbook Q&A with citations and more.\nDownload: https://letscode-app.djalokyt27.workers.dev/",
+                            )
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, "Share Let's Code")) }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Share,
                 )
             }
         }
