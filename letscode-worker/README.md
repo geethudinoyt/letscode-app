@@ -39,6 +39,14 @@ handbook, last asked) with per-gap resolve (`POST /api/room/gaps/delete {id}`) a
 (`{all:true}`). This closes the support loop: participants see gaps under Docs → Handbook health,
 organizers see exactly what to update, then broadcast a note and clear the gap.
 
+## General AI answers (v3.1.0)
+
+The app's `/api/ai/answer` route already accepts any `system` + `prompt` pair, so v3.1.0 also
+uses it for general-knowledge questions (e.g. “what is HTML?”) with no handbook excerpts. The
+phone prefers its optional on-device Gemma model for those questions and only calls this Worker as
+the fallback; handbook Q&amp;A still sends the retrieved excerpts for page-cited answers. No route
+changes were needed for v3.1.0.
+
 ## Team Rooms, mentor help, handbook publishing & FAQ addenda (v3.0.0)
 
 - **Team Rooms:** `POST /api/room/team/{create,join,leave,state,task/add,task/toggle,task/delete,status,nudge}`

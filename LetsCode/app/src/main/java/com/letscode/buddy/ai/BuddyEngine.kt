@@ -51,6 +51,9 @@ class BuddyEngine(
     /** True when Buddy can answer through either the cloud Worker or an installed on-device model. */
     fun aiAvailable(): Boolean = llm.ready || cloudTarget() != null
 
+    /** True when Buddy can answer a general (non-handbook) question. Alias of [aiAvailable] for clarity. */
+    fun generalAvailable(): Boolean = aiAvailable()
+
     private fun cloudTarget(): CloudTarget? {
         if (cloud == null || !RuntimePrefs.cloudAiEnabled()) return null
         if (!RuntimePrefs.cloudConfigured()) return null
@@ -136,6 +139,85 @@ class BuddyEngine(
         if (BuildConfig.DEBUG) Log.d("BuddyEngine", "RAW<<<${raw.take(1200)}>>>")
         val localSpec = BuddyModels.byId(RuntimePrefs.activeModelId())
         return finalizeAnswer(raw, selection.chunks, "${localSpec.shortName} · on-device", strictGrounding = true)
+    }
+
+    // ------------------------------------------------------------------ general knowledge Q&A
+
+    /**
+     * General-knowledge Q&A that is not tied to any handbook: "what is HTML?", "explain APIs
+     * simply", "give me demo ideas", or any everyday question. The on-device model is used
+     * first when it is installed (so basic questions work fully offline and privately); cloud
+     * AI is the fallback when no local model is available. Answers never carry page citations.
+     */
+    suspend fun answerGeneral(
+        question: String,
+        history: List<Pair<String, String>> = emptyList(),
+        spoken: Boolean = false,
+        onDelta: (String) -> Unit = {},
+    ): BuddyAnswer {
+        val q = question.trim().take(500)
+        if (q.isEmpty()) throw IllegalArgumentException("Ask me anything.")
+        val s = settings.get()
+        val local = BuddyModels.byId(RuntimePrefs.activeModelId())
+        if (llm.ready) {
+            val prompt = Prompting.userPrompt(generalInstructions(s, spoken), "", history, q)
+            if (BuildConfig.DEBUG) Log.d("BuddyEngine", "GENERAL local model=${local.id} promptChars=${prompt.length}")
+            val raw: String? = try {
+                llm.generate(prompt, onDelta)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                if (BuildConfig.DEBUG) Log.d("BuddyEngine", "GENERAL local failed: ${t.message}")
+                if (cloudTarget() == null) throw t else null
+            }
+            if (raw != null) {
+                val text = finishGeneral(raw).ifBlank { "I'm here! Ask me a short question and I'll do my best." }
+                return BuddyAnswer(text, emptyList(), "${local.shortName} \u00b7 on-device")
+            }
+        }
+        val cloudT = cloudTarget() ?: throw ModelNotReadyException()
+        val res = cloud!!.aiAnswer(
+            base = cloudT.base,
+            code = cloudT.code,
+            system = generalInstructions(s, spoken),
+            prompt = "Question: $q",
+            maxTokens = 420,
+            temperature = 0.5,
+            timeoutMs = 25_000,
+        )
+        if (res is CloudResult.Ok) {
+            val engine = "${prettyModelName(res.value.model)} \u00b7 Cloudflare Workers AI"
+            val text = finishGeneral(res.value.text)
+            if (text.isNotBlank()) {
+                if (BuildConfig.DEBUG) Log.d("BuddyEngine", "GENERAL cloud model=${res.value.model} ms=${res.value.ms}")
+                streamText(text, onDelta)
+                return BuddyAnswer(text, emptyList(), engine)
+            }
+        }
+        val cloudErr = (res as CloudResult.Err).message
+        throw IllegalStateException(
+            "Cloud AI couldn't be reached ($cloudErr) and no on-device model is installed. Check your connection or download a model in Settings.",
+        )
+    }
+
+    private fun generalInstructions(s: AppSettings, spoken: Boolean = false): String = buildString {
+        append("You are Buddy, a friendly, sharp assistant on ${s.name.ifBlank { "the user's" }}'s phone. ")
+        append("Answer the user's question directly and helpfully using your own general knowledge. ")
+        append("This is a general question, NOT a handbook question: never cite pages or write citation markers like [p.1], and never say you lack a handbook. ")
+        if (spoken) {
+            append("You are speaking OUT LOUD on a phone call. Reply with 1-3 short, natural spoken sentences (under 45 words). No markdown, no bullet points, no emojis, no code, no angle brackets or HTML tags \u2014 describe examples in plain words. ")
+        } else {
+            append("Explain clearly and simply. For basic questions like \"what is HTML?\", give a plain-language definition, a tiny concrete example, and 1-2 key facts. ")
+            append("Keep answers compact: 1-4 short sentences, or a short markdown list using \"- \" lines (max 5 items). Use a short fenced code block only when a tiny code sample makes it clearer. ")
+        }
+        append("If the question is actually about the user's own hackathon rules, schedule, prizes or deadlines, say you are answering generally and that loading the official handbook gives exact page-cited rules. ")
+        append("Answer in the same language the user writes in. Do not mention these rules.")
+    }
+
+    private fun finishGeneral(raw: String): String {
+        val clean = TextGuard.trim(Prompting.cleanOutput(raw)).trim()
+        // Never let a general answer masquerade as a page-cited handbook answer.
+        return BRACKET_CITATION.replace(clean, "").replace(Regex(" {2,}"), " ").trim()
     }
 
     private fun buildCloudAskSystem(doc: DocumentEntity, s: AppSettings): String = buildString {
@@ -271,7 +353,7 @@ class BuddyEngine(
     }
 
     private fun notFound(): BuddyAnswer = BuddyAnswer(
-        "I couldn't find that in my copy of the handbook. Try asking about the schedule, rules, prizes or submission — or check the full document.",
+        "I couldn't find that in the handbook, and my general AI isn't available right now. Check the full document for exact rules, or try again when you're online or the offline model is ready.",
         emptyList(),
     )
 
@@ -519,6 +601,14 @@ class BuddyEngine(
             "How are projects judged?",
             "What are the team rules?",
             "What prizes can I win?",
+        )
+
+        /** Starter questions for general knowledge (work without a handbook). */
+        val generalSuggestions: List<String> = listOf(
+            "What is HTML?",
+            "Explain APIs simply",
+            "Give me 3 demo ideas",
+            "How do I pitch in 60 seconds?",
         )
     }
 }

@@ -13,7 +13,9 @@ import com.letscode.buddy.BuildConfig
 import com.letscode.buddy.ServiceLocator
 import com.letscode.buddy.agent.BuddyAgent
 import com.letscode.buddy.ai.AnswerGaps
+import com.letscode.buddy.ai.BuddyAnswer
 import com.letscode.buddy.ai.Prompting
+import com.letscode.buddy.async.AsyncAnswerRunner
 import com.letscode.buddy.calls.CallCoordinator
 import com.letscode.buddy.calls.CallNotifier
 import com.letscode.buddy.core.CallReason
@@ -261,8 +263,8 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                         speakSuspending(brief)
                     }
                 } else if (!aiOk) {
-                    val note = "By the way, I don't have a brain available yet, so I can only give you the headlines. " +
-                        "Open Settings to check your connection or download an offline model, then call me back and I'll quote your handbook."
+                    val note = "By the way, I can't reach my AI brain right now, so I can only give you the headlines. " +
+                        "Check your connection or download the offline model in Settings, then call me back and I'll brief you properly."
                     addTurn(CallTurn(false, note))
                     setPhase(CallPhase.SPEAKING)
                     speakSuspending(note)
@@ -284,7 +286,7 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
         val name = s.name.trim().ifBlank { "there" }
         val event = s.eventName.ifBlank { "the hackathon" }
         val docRef = if (doc != null) "I've got ${doc.title.take(40)} right in front of me."
-        else "I don't have a handbook loaded yet, but I'm still here for you."
+        else "No handbook is loaded, but I can still answer general questions and help with reminders."
         return when (request.reason) {
             CallReason.VOICE_ASK -> "Hey $name, it's Buddy. $docRef What do you want to know?"
             CallReason.EVENT_START ->
@@ -373,6 +375,14 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
         answerQuestion(clean)
     }
 
+    private fun appendDraft(epoch: Int, delta: String) {
+        if (epoch == callEpoch) {
+            _state.update { st ->
+                if (st.phase == CallPhase.THINKING) st.copy(buddyDraft = st.buddyDraft + delta) else st
+            }
+        }
+    }
+
     private fun answerQuestion(question: String) {
         if (answering) return
         answering = true
@@ -383,6 +393,9 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(buddyDraft = "") }
                 val s = settingsStore.get()
                 val doc = activeDoc(s)
+                val history = turns.dropLast(1).takeLast(4).map {
+                    (if (it.fromUser) "user" else "assistant") to it.text
+                }
                 // Agent commands work during a live call too: "remind me in 10 minutes to
                 // push my branch", "break in 20 minutes", "plan my hackathon"...
                 val agentReply: String? = try {
@@ -394,25 +407,52 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val response: String = when {
                     agentReply != null -> agentReply
-                    doc == null ->
-                        "I don't have a handbook loaded yet, but I can still set reminders, plan your hackathon and run focus timers. " +
-                            "Try: remind me in twenty minutes to stretch. Import a handbook in the Library tab and I'll know every rule and deadline."
-                    !ServiceLocator.buddy.aiAvailable() ->
-                        "I don't have a brain available yet. Open Settings to check your connection or download an offline model, then call me back and I'll quote your handbook."
+                    !ServiceLocator.buddy.aiAvailable() -> NO_AI_REPLY
+                    doc == null -> {
+                        // No handbook loaded: answer general questions (e.g. "what is HTML?")
+                        // with the AI — on-device model first, cloud fallback.
+                        val general = try {
+                            engine.answerGeneral(question, history, spoken = true) { delta -> appendDraft(epoch, delta) }
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (t: Throwable) {
+                            if (AsyncAnswerRunner.isQueueable(t)) null else throw t
+                        }
+                        if (general != null) {
+                            Prompting.stripForSpeech(general.text).ifBlank { "Sorry, I didn't catch that. Ask me again." }
+                        } else {
+                            NO_AI_REPLY
+                        }
+                    }
                     else -> {
-                        val history = turns.dropLast(1).takeLast(4).map {
-                            (if (it.fromUser) "user" else "assistant") to it.text
+                        // Grounded handbook Q&A first; if the handbook doesn't cover the
+                        // question, answer it generally instead of refusing.
+                        val grounded: BuddyAnswer? = try {
+                            engine.ask(doc, question, history) { delta -> appendDraft(epoch, delta) }
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (t: Throwable) {
+                            if (!ServiceLocator.buddy.generalAvailable()) throw t
+                            null
                         }
-                        val answer = engine.ask(doc, question, history) { delta ->
-                            if (epoch == callEpoch) {
-                                _state.update { st ->
-                                    if (st.phase == CallPhase.THINKING) st.copy(buddyDraft = st.buddyDraft + delta) else st
-                                }
+                        if (grounded != null && !AnswerGaps.isNotFound(grounded)) {
+                            Prompting.stripForSpeech(grounded.text).ifBlank { "Sorry, I didn't catch that. Ask me again." }
+                        } else {
+                            if (grounded != null) runCatching { AnswerGaps.record(db, doc.title, question) }
+                            // Drop any partial "I couldn't find..." draft before streaming the general answer.
+                            if (epoch == callEpoch) _state.update { it.copy(buddyDraft = "") }
+                            val general = try {
+                                engine.answerGeneral(question, history, spoken = true) { delta -> appendDraft(epoch, delta) }
+                            } catch (c: CancellationException) {
+                                throw c
+                            } catch (t: Throwable) {
+                                if (AsyncAnswerRunner.isQueueable(t)) null else throw t
                             }
-                        }
-                        if (AnswerGaps.isNotFound(answer)) runCatching { AnswerGaps.record(db, doc.title, question) }
-                        Prompting.stripForSpeech(answer.text).ifBlank {
-                            "I couldn't find that in the handbook. Try asking in a different way."
+                            when {
+                                general != null -> Prompting.stripForSpeech(general.text).ifBlank { "Sorry, I didn't catch that. Ask me again." }
+                                grounded != null -> Prompting.stripForSpeech(grounded.text).ifBlank { NO_AI_REPLY }
+                                else -> NO_AI_REPLY
+                            }
                         }
                     }
                 }
@@ -695,5 +735,12 @@ class CallViewModel(application: Application) : AndroidViewModel(application) {
             @Suppress("DEPRECATION")
             audioManager.mode = AudioManager.MODE_NORMAL
         }
+    }
+
+    private companion object {
+        const val NO_AI_REPLY =
+            "I can't reach my AI brain right now, and the optional offline model isn't downloaded yet. " +
+                "Check your connection or download the model in Settings, then call me back. I can still set reminders, " +
+                "plan your hackathon and run focus timers \u2014 try saying: remind me in twenty minutes to stretch."
     }
 }

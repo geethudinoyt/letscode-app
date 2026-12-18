@@ -249,6 +249,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Marks the first-run permission walkthrough as finished so Home opens next. */
+    fun completePermissionsSetup() {
+        scope.launch {
+            settingsStore.update { it.copy(permissionsSetupDone = true) }
+        }
+    }
+
     fun updateProfileFull(
         name: String,
         role: String,

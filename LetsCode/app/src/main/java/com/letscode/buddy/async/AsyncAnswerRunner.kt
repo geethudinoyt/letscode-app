@@ -53,6 +53,8 @@ object AsyncAnswerRunner {
         attemptLimit: Int = MAX_ATTEMPTS,
         now: () -> Long = { System.currentTimeMillis() },
         notify: (question: String, answer: String, id: Long) -> Unit = { q, a, id -> CallNotifier.showAnswer(context, q, a, id) },
+        /** General-knowledge answerer used for no-handbook questions (docId == 0) and as a fallback when the handbook doesn't cover a question. */
+        askGeneral: (suspend (String) -> BuddyAnswer)? = null,
     ): AsyncRunSummary {
         val dao = db.asyncQuestionDao()
         val batch = dao.pending(maxItems)
@@ -62,13 +64,36 @@ object AsyncAnswerRunner {
         for (q in batch) {
             val ts = now()
             val doc = if (q.docId > 0) db.documentDao().get(q.docId) else null
-            if (doc == null) {
+            if (q.docId > 0 && doc == null) {
                 dao.markFailed(q.id, "That handbook was removed from your library. Load a handbook and ask again.", q.attempts + 1)
                 failed++
                 continue
             }
             try {
-                val answer = ask(doc, q.question)
+                var gapTitle: String? = null
+                val answer: BuddyAnswer = if (doc != null) {
+                    val grounded = ask(doc, q.question)
+                    if (AnswerGaps.isNotFound(grounded) && askGeneral != null) {
+                        // The handbook doesn't cover it. Still record the gap so organizers can improve
+                        // the handbook, but answer the participant using general AI instead of refusing.
+                        gapTitle = doc.title
+                        try {
+                            askGeneral(q.question)
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (t: Throwable) {
+                            if (isQueueable(t)) throw t
+                            grounded
+                        }
+                    } else {
+                        if (AnswerGaps.isNotFound(grounded)) gapTitle = doc.title
+                        grounded
+                    }
+                } else if (askGeneral != null) {
+                    askGeneral(q.question)
+                } else {
+                    throw ModelNotReadyException()
+                }
                 val finalText = answer.text.ifBlank { "I couldn't find that in the handbook." }
                 db.messageDao().insert(
                     MessageEntity(
@@ -81,9 +106,7 @@ object AsyncAnswerRunner {
                     ),
                 )
                 dao.markAnswered(q.id, finalText, answer.citations.joinToString(","), answer.engine, ts)
-                if (AnswerGaps.isNotFound(answer)) {
-                    runCatching { AnswerGaps.record(db, doc.title, q.question, ts) }
-                }
+                gapTitle?.let { title -> runCatching { AnswerGaps.record(db, title, q.question, ts) } }
                 runCatching { notify(q.question, finalText, q.id) }
                 answered++
             } catch (c: CancellationException) {

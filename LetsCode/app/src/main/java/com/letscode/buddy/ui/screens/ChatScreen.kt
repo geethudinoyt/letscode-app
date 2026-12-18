@@ -271,9 +271,9 @@ fun ChatScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (doc == null) {
-                            "I set reminders and alarms, plan your hackathon day with breaks and meals, run focus timers and track tasks. Load a handbook and I'll answer from it with page citations."
+                            "Ask me anything \u2014 basic questions like \u201cwhat is HTML?\u201d are answered by your AI (on-device model first, cloud fallback). I also set reminders, plan your hackathon and run focus timers. Load a handbook for page-cited answers."
                         } else {
-                            "I read \u201c${doc.title.take(42)}\u201d and answer with page citations \u2014 or ask me to set reminders, breaks and focus sessions."
+                            "I read \u201c${doc.title.take(42)}\u201d and answer with page citations \u2014 or ask anything else and I'll use general AI. Ask me to set reminders, breaks and focus sessions too."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -289,6 +289,11 @@ fun ChatScreen(
                         }
                         if (doc != null) {
                             BuddyEngine.suggestions(doc.title).take(3).forEach { q ->
+                                SuggestionChip(q) { submit(q) }
+                            }
+                        } else {
+                            // General-knowledge starters: answered by AI even with no handbook loaded.
+                            BuddyEngine.generalSuggestions.forEach { q ->
                                 SuggestionChip(q) { submit(q) }
                             }
                         }
@@ -573,6 +578,8 @@ private fun AssistantBubble(
                     when {
                         message == null -> ""
                         message.engine == "Buddy Agent" -> "Buddy Agent \u00b7 done on this phone"
+                        message.content.startsWith("I couldn't find that") -> "Not in your handbook \u00b7 ask it as a general question"
+                        message.citations.isBlank() && message.engine.isNotBlank() -> "General answer \u00b7 ${message.engine}"
                         message.engine.isNotBlank() -> "Answer by ${message.engine} \u00b7 citations verified"
                         else -> "On-device answer \u00b7 grounded in your document"
                     },

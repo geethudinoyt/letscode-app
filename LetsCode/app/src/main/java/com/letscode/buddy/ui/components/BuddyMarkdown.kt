@@ -1,15 +1,20 @@
 package com.letscode.buddy.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -20,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.letscode.buddy.ui.theme.JetBrainsMono
 
 /** Tiny markdown renderer built for Buddy's short, model-generated answers. */
@@ -27,6 +33,7 @@ private sealed interface MdBlock {
     data class Heading(val text: String) : MdBlock
     data class Paragraph(val text: String) : MdBlock
     data class Bullet(val marker: String, val text: String) : MdBlock
+    data class Code(val text: String) : MdBlock
 }
 
 private object MdParser {
@@ -37,14 +44,35 @@ private object MdParser {
     fun blocks(src: String): List<MdBlock> {
         val out = mutableListOf<MdBlock>()
         val para = StringBuilder()
+        val code = StringBuilder()
+        var inCode = false
         fun flush() {
             if (para.isNotBlank()) {
                 out += MdBlock.Paragraph(para.toString().trim())
                 para.clear()
             }
         }
+        fun flushCode() {
+            if (code.isNotBlank()) out += MdBlock.Code(code.toString().trimEnd())
+            code.clear()
+        }
         for (raw in src.replace("\r\n", "\n").lines()) {
             val line = raw.trimEnd()
+            if (line.trimStart().startsWith("```")) {
+                if (inCode) {
+                    flushCode()
+                    inCode = false
+                } else {
+                    flush()
+                    inCode = true
+                }
+                continue
+            }
+            if (inCode) {
+                if (code.isNotEmpty()) code.append('\n')
+                code.append(line)
+                continue
+            }
             val heading = headingRe.matchEntire(line)
             val bullet = bulletRe.matchEntire(line)
             val numbered = numberedRe.matchEntire(line)
@@ -68,7 +96,7 @@ private object MdParser {
                 }
             }
         }
-        flush()
+        if (inCode) flushCode() else flush()
         return out
     }
 }
@@ -107,6 +135,19 @@ fun BuddyMarkdown(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                is MdBlock.Code -> Text(
+                    text = block.text,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = JetBrainsMono,
+                        color = color,
+                        lineHeight = 18.sp,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(codeBg.copy(alpha = 0.85f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
         }
     }

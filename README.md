@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v2.9.0 — Lightweight core APK, time zones, async Q&A & handbook health](https://github.com/geethudinoyt/letscode-app/releases/tag/v2.9.0)  
+> **Current release:** [v3.1.0 - General AI answers (local model first), live call captions, first-run permissions, custom ringtone & calmer Home](https://github.com/geethudinoyt/letscode-app/releases/tag/v3.1.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -22,20 +22,20 @@ tappable citation sources, and WhatsApp-style background wake-ups backed by a 9-
 watchdog so organizer messages and calls still reach the phone when the app is closed, swiped away,
 locked or dozing.
 
-## Download v3.0.0 — lightweight core APK
+## Download v3.1.0 — lightweight core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v3.0.0.apk` (attached to the GitHub Release) |
-| Size | 17.8 MB (18,662,736 bytes) |
+| File | `LetsCode-v3.1.0.apk` (attached to the GitHub Release) |
+| Size | 17.8 MB (18,715,260 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 3.0.0, build 12 (versionCode 12) |
-| SHA-256 | `6a3bafab469b9199a8ef92d64d2dd9505553bd1ddc3e2c17dba71740283d3786` |
+| Version | 3.1.0, build 13 (versionCode 13) |
+| SHA-256 | `4b109399815cdb0aec896d9752a62bc1a80bbea6690d9baf911a985b19a0888d` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v3.0.0.apk
+adb install -r LetsCode-v3.1.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -54,6 +54,11 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **Ask anything — general AI with on-device model first (v3.1.0)** — basic and general questions (“what is HTML?”, “explain APIs”, brainstorming) are answered in Chat, on live call and in the background queue. When the optional Gemma 4 E2B model is installed, general questions use the **on-device model first** (private, offline); cloud AI is the fallback. Answers are labelled *General answer* and never fake page citations. If a handbook question isn't covered, Buddy records the gap for organizers and still answers it generally instead of saying “I couldn't find it”. Chat shows general starter chips when no handbook is loaded and renders fenced code blocks.
+- **Live call captions — see what you're saying (v3.1.0)** — while Buddy listens on a call, a live **“YOU'RE SAYING”** strip shows your interim speech as it is recognised (hidden while muted), final YOU / BUDDY turns and streaming replies are captioned, and the conversation is saved to Call history. When speech recognition isn't available the Type box opens automatically and typed words show the same way.
+- **First-run permission walkthrough (v3.1.0)** — right after onboarding a single calm screen lists Notifications, Microphone, Exact alarms, Full-screen calls and Unrestricted battery with live ALLOWED / ALLOW status. **Allow all permissions** chains the system dialogs and settings pages; rows can be granted individually and **Continue to app** always works. You can revisit everything in Plan → Reliability check.
+- **Custom ringtone + soft message chime (v3.1.0)** — bundled `buddy_ringtone.ogg` (8-second musical arpeggio loop) and `buddy_message.ogg` (two-note bell) power incoming calls and reminders/answers (new v2 notification channels replace the old ones on upgrade).
+- **Calmer Home + quieter background (v3.1.0)** — clean single-column Home with a large countdown, three quick actions, Up next, Hackathon HQ, Buddy Agent, compact service rows and softer backdrop glows/dots; Submission Pack adds a native Share button.
 - **WhatsApp-style background wake-ups (v3.0.0)** — a foreground WebSocket link plus a 9-minute exact-alarm watchdog (`RoomWatchdog` / `RoomWatchReceiver`) that reconciles over HTTP, delivers queued items and revives the link; a 20-second quick check when the app is swiped from recents; `stopWithTask=false`; wake locks held while pushed items post so heads-up notifications and full-screen calls land after Doze; 45 s resync while connected; boot/update re-arm via `BootReceiver`; 15-minute WorkManager fallback; offline catch-up on reconnect; per-phone delivery receipts. Home shows a reliability banner and **Plan → Reliability check** includes an **Unrestricted battery** row.
 - **Submission Pack, 6-hour call & "what should I do now?" coach (v3.0.0)** — Home → Hackathon HQ → Submission Pack holds title, description (live word count, 100-word limit), repository link, demo video link, build/run instructions, README four-section confirmation and judge-access confirmation. Six live checks, readiness %, copy-ready portal text, a 3-minute demo timer and auto-save. A new call rings six hours before the deadline, and asking Buddy "what should I do now?" / "what should I do next?" / "coach me" returns **Do this next** + **Why now**.
 - **Team Rooms (v3.0.0)** — create a room or join with a 6-character code: shared checklist with done-by names, status + note, online dots and one-tap nudges delivered as Buddy notifications. State lives on the Worker.
@@ -151,7 +156,7 @@ wrapper `gradle-8.14.3` is included.
 ```powershell
 cd LetsCode
 # local.properties should point at your Android SDK (not committed)
-./gradlew :app:testDebugUnitTest          # 75 unit + Robolectric tests
+./gradlew :app:testDebugUnitTest          # 79 unit + Robolectric tests
 ./gradlew :app:assembleDebug              # dev/emulator APK (all ABIs)
 ./gradlew :app:assembleRelease            # lightweight core APK (arm64-v8a, R8, signed with debug key)
 ```
@@ -164,7 +169,7 @@ grouped/ongoing/missed-call notifications, the Buddy Agent parser (50+ phrasings
 timeline generator, the agent lifecycle in chat/calls, time-zone offsets/sanitization and
 zone-aware plan regeneration, the handbook health analyzer, async Q&A processing (answer, gap
 recording, retry, failure), and Robolectric UI/integration flows. Current result:
-**75 tests, 0 failures**.
+**79 tests, 0 failures**.
 
 ## Deploy the Workers
 
@@ -202,7 +207,7 @@ text in `public/index.html` when publishing a new APK.
 1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
 2. Build the lightweight core APK with `./gradlew :app:assembleRelease` (signed with the debug key
    for direct install) and verify its size and SHA-256.
-3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.0.0.apk`).
+3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.1.0.apk`).
 4. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
    download links in `letscode-app-site/public/index.html`; deploy the site Worker.
 5. Verify the branded download redirects to the asset and the full downloaded file matches the

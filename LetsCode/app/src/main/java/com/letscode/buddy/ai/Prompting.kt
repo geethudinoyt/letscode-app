@@ -79,6 +79,8 @@ object Prompting {
         s = s.replace(Regex("\\[(?:p\\.?|page|pg\\.?)\\s*\\d+\\]", RegexOption.IGNORE_CASE), "")
         s = s.replace(Regex("\\(p\\.?\\s*\\d+\\)", RegexOption.IGNORE_CASE), "")
         s = s.replace(Regex("\\[([^\\]]+)\\]\\([^)]+\\)"), "$1")
+        // Spoken answers shouldn't read angle-bracket markup like <p> or </p> out loud.
+        s = s.replace(Regex("</?[a-zA-Z][^>]{0,60}>"), " ")
         s = s.replace(Regex("[`*_#>]+"), "")
         s = s.replace(Regex("(?m)^\\s*[-•]\\s+"), "")
         s = s.replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")

@@ -29,6 +29,7 @@ class AsyncAnswerWorker(appContext: Context, params: WorkerParameters) : Corouti
                 context = app,
                 db = ServiceLocator.database,
                 ask = { doc, question -> ServiceLocator.buddy.ask(doc, question, emptyList()) {} },
+                askGeneral = { question -> ServiceLocator.buddy.answerGeneral(question, emptyList()) {} },
             )
         } catch (c: CancellationException) {
             throw c
@@ -43,8 +44,12 @@ class AsyncAnswerWorker(appContext: Context, params: WorkerParameters) : Corouti
 
         fun enqueue(context: Context) {
             runCatching {
+                val app = context.applicationContext
+                runCatching { ServiceLocator.init(app) }
+                // An installed on-device model can answer basic questions with no network at all.
+                val localReady = runCatching { ServiceLocator.llm.ready }.getOrDefault(false)
                 val constraints = Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .setRequiredNetworkType(if (localReady) NetworkType.NOT_REQUIRED else NetworkType.CONNECTED)
                     .build()
                 val request = OneTimeWorkRequestBuilder<AsyncAnswerWorker>()
                     .setConstraints(constraints)

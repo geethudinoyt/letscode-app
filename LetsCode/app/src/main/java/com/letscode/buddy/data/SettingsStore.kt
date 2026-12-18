@@ -17,6 +17,8 @@ private val Context.dataStore by preferencesDataStore(name = "buddy_settings")
 @Serializable
 data class AppSettings(
     val onboardingDone: Boolean = false,
+    /** True once the first-run permission walkthrough has been shown/completed. */
+    val permissionsSetupDone: Boolean = false,
     val name: String = "",
     val role: String = "Participant",
     val eventName: String = "HackNite 2026",

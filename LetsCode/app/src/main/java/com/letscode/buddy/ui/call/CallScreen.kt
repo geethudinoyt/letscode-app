@@ -472,8 +472,7 @@ private fun ActiveCall(
             val scroll = rememberScrollState()
             val visibleTurns = state.turns.takeLast(4)
             val draft = Prompting.cleanOutput(state.buddyDraft).trim()
-            val live = state.livePartial.trim()
-            LaunchedEffect(visibleTurns.size, draft.length, live.length, state.error) {
+            LaunchedEffect(visibleTurns.size, draft.length, state.error) {
                 scroll.animateScrollTo(scroll.maxValue)
             }
             Column(
@@ -481,7 +480,7 @@ private fun ActiveCall(
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
                 horizontalAlignment = Alignment.Start,
             ) {
-                if (visibleTurns.isEmpty() && draft.isEmpty() && live.isEmpty()) {
+                if (visibleTurns.isEmpty() && draft.isEmpty()) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
                             if (request?.reason == CallReason.VOICE_ASK) "Connecting you to Buddy…" else "Buddy is getting your brief ready…",
@@ -495,9 +494,6 @@ private fun ActiveCall(
                 if (state.phase == CallPhase.THINKING && draft.isNotEmpty()) {
                     CaptionRow(CallTurn(false, draft), typing = true)
                 }
-                if (live.isNotEmpty()) {
-                    CaptionRow(CallTurn(true, live), typing = true)
-                }
                 if (state.error != null) {
                     Text(
                         text = state.error,
@@ -507,6 +503,40 @@ private fun ActiveCall(
                             .clip(RoundedCornerShape(14.dp))
                             .background(Buddy.Amber.copy(alpha = 0.12f))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        // Live listening strip: what YOU are saying right now appears here while you speak,
+        // so you can always see whether Buddy heard you even before the final answer.
+        if (state.phase == CallPhase.LISTENING && !state.muted && !state.typing) {
+            val liveSpeech = state.livePartial.trim()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Buddy.Lime.copy(alpha = if (liveSpeech.isEmpty()) 0.08f else 0.16f))
+                    .border(1.dp, Buddy.Lime.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Rounded.Mic, contentDescription = null, tint = Buddy.Lime, modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "YOU'RE SAYING",
+                        style = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 9.5.sp, letterSpacing = 1.2.sp),
+                        color = Buddy.Lime.copy(alpha = 0.9f),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (liveSpeech.isNotEmpty()) liveSpeech else "Listening\u2026 speak naturally and your words show up here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (liveSpeech.isNotEmpty()) CallText else CallDim,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

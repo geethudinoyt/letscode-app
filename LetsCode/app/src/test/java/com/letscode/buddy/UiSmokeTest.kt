@@ -100,6 +100,18 @@ class UiSmokeTest {
 
         clickText("Start hacking")
 
+        // ---------------------------------------------------------------- first-run permissions
+        pump(10_000, "permission walkthrough") { showsText("Let Buddy reach you") || showsText("Hey, Ari") }
+        if (showsText("Let Buddy reach you")) {
+            assertTrue(showsText("Allow all permissions"))
+            assertTrue(showsText("Notifications"))
+            assertTrue(showsText("Microphone"))
+            assertTrue(showsText("Exact alarms"))
+            assertTrue(showsText("Full-screen calls"))
+            assertTrue(showsText("Unrestricted battery"))
+            clickText("Continue to app", scrollFirst = true)
+        }
+
         // ---------------------------------------------------------------- home
         waitText("Hey, Ari")
         waitText("No handbook yet")

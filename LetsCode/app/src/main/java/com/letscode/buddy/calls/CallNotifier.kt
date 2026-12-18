@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.letscode.buddy.MainActivity
@@ -18,12 +17,20 @@ import com.letscode.buddy.core.CallRequest
 
 /** Builds the "incoming call" notification with a full-screen intent, like a real phone call. */
 object CallNotifier {
-    const val CHANNEL_CALLS = "incoming_calls"
+    // v2 channel ids: fresh channels pick up Buddy's custom bundled ringtone / chime on upgrade
+    // (Android never changes the sound of an existing channel once it has been created).
+    const val CHANNEL_CALLS = "incoming_calls_v2"
     const val CHANNEL_ONGOING_CALL = "ongoing_calls"
     const val CHANNEL_GENERAL = "buddy_updates"
-    const val CHANNEL_REMINDERS = "buddy_reminders"
-    const val CHANNEL_ANSWERS = "buddy_answers"
+    const val CHANNEL_REMINDERS = "buddy_reminders_v2"
+    const val CHANNEL_ANSWERS = "buddy_answers_v2"
     const val GROUP_REMINDERS = "com.letscode.buddy.REMINDERS"
+    private const val LEGACY_CHANNEL_CALLS = "incoming_calls"
+    private const val LEGACY_CHANNEL_REMINDERS = "buddy_reminders"
+    private const val LEGACY_CHANNEL_ANSWERS = "buddy_answers"
+
+    /** Resource URI for a bundled raw sound, usable as a notification channel sound. */
+    fun soundUri(context: Context, resId: Int) = android.net.Uri.parse("android.resource://${context.packageName}/$resId")
 
     const val ACTION_OPEN_CALL = "com.letscode.buddy.action.OPEN_CALL"
     const val EXTRA_TITLE = "call_title"
@@ -49,10 +56,10 @@ object CallNotifier {
         ).apply {
             description = "Rings like a phone call when the hackathon starts or a deadline is close."
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 800, 600, 800, 1200)
+            vibrationPattern = longArrayOf(0, 420, 220, 420, 700)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                soundUri(context, R.raw.buddy_ringtone),
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -86,7 +93,7 @@ object CallNotifier {
             vibrationPattern = longArrayOf(0, 250, 150, 250)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                soundUri(context, R.raw.buddy_message),
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -102,12 +109,25 @@ object CallNotifier {
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 200, 120, 200)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(
+                soundUri(context, R.raw.buddy_message),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
         }
         nm.createNotificationChannel(calls)
         nm.createNotificationChannel(ongoing)
         nm.createNotificationChannel(general)
         nm.createNotificationChannel(reminders)
         nm.createNotificationChannel(answers)
+        // Remove the old v1 channels so Sound settings doesn't list duplicate Buddy channels.
+        runCatching {
+            nm.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
+            nm.deleteNotificationChannel(LEGACY_CHANNEL_REMINDERS)
+            nm.deleteNotificationChannel(LEGACY_CHANNEL_ANSWERS)
+        }
     }
 
     fun openCallIntent(context: Context, request: CallRequest, answer: Boolean): Intent =

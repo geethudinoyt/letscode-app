@@ -124,19 +124,6 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
             if (bridgeOpenSignal > 0L) bridgeOpen = true
         }
 
-        // Ask once for notification permission right after onboarding so calls can reach the user.
-        val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-        ) { }
-        LaunchedEffect(booted, settings.onboardingDone, replayOnboarding) {
-            if (booted && settings.onboardingDone && !replayOnboarding &&
-                android.os.Build.VERSION.SDK_INT >= 33 &&
-                !com.letscode.buddy.core.PermissionChecks.canPostNotifications(context)
-            ) {
-                runCatching { notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
-            }
-        }
-
         LaunchedEffect(Unit) {
             delay(1150)
             booted = true
@@ -156,6 +143,12 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                         onSkip = if (replayOnboarding) {
                             { replayOnboarding = false }
                         } else null,
+                    )
+
+                    // First run: ask for every permission Buddy needs (notifications, microphone,
+                    // exact alarms, full-screen calls, unrestricted battery) before Home opens.
+                    !settings.permissionsSetupDone -> com.letscode.buddy.ui.onboarding.PermissionSetupScreen(
+                        onContinue = { appVm.completePermissionsSetup() },
                     )
 
                     else -> {

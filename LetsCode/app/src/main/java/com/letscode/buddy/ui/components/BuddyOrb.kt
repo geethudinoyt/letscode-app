@@ -183,21 +183,23 @@ fun BuddyBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            // Whisper-quiet ambience: much softer glows and a sparse, faint dot grid so the
+            // content cards stay the focus instead of competing with a busy "cockpit" backdrop.
             drawRect(
                 brush = Brush.radialGradient(
-                    listOf(secondary.copy(alpha = 0.14f), Color.Transparent),
+                    listOf(secondary.copy(alpha = 0.075f), Color.Transparent),
                     center = Offset(w * 0.05f, h * 0.02f),
                     radius = w * 0.95f,
                 ),
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    listOf(primary.copy(alpha = 0.085f), Color.Transparent),
+                    listOf(primary.copy(alpha = 0.045f), Color.Transparent),
                     center = Offset(w * 1.02f, h * 0.4f),
                     radius = w * 0.9f,
                 ),
             )
-            val step = 30.dp.toPx()
+            val step = 36.dp.toPx()
             val points = ArrayList<Offset>()
             var y = step / 2f
             while (y < h) {
@@ -212,8 +214,8 @@ fun BuddyBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
                 drawPoints(
                     points = points,
                     pointMode = PointMode.Points,
-                    color = fg.copy(alpha = 0.075f),
-                    strokeWidth = 2.2.dp.toPx(),
+                    color = fg.copy(alpha = 0.035f),
+                    strokeWidth = 1.8.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             }

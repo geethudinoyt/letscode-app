@@ -114,6 +114,11 @@ class AppIntegrationTest {
 
         vm.completeOnboarding("Ari", "Participant", "HackNite 2026", startAt, deadlineAt, true)
         pumpUntil(label = "onboarding saved") { vm.settings.value.onboardingDone }
+        // First run: the permission walkthrough flag starts off and is persisted once finished.
+        assertFalse(vm.settings.value.permissionsSetupDone)
+        vm.completePermissionsSetup()
+        pumpUntil(label = "permission walkthrough done") { vm.settings.value.permissionsSetupDone }
+        assertTrue(runBlocking { ServiceLocator.settings.get() }.permissionsSetupDone)
         pumpUntil(label = "built-in + hackathon-day + autopilot calls scheduled") {
             val keys = vm.schedules.value.map { it.key }.toSet()
             keys.containsAll(baseKeys + setOf(day1Key, day2Key)) &&
@@ -295,6 +300,9 @@ class AppIntegrationTest {
                 prompt.contains("What time does the submission portal close?") ->
                     // The model forgets to cite anything and leaks a stray numeric artifact.
                     "[20] The submission portal closes Sunday at 09:00 sharp.<|im_end|>"
+                prompt.contains("What is HTML?") ->
+                    // General-knowledge answer (no handbook): page-citation markers are stripped.
+                    "HTML stands for HyperText Markup Language. It describes the structure of web pages using tags like `<h1>` and `<p>`.\n\n```html\n<h1>Hello, hackathon!</h1>\n```\nBrowsers read HTML and display the page [p.9].<|im_end|>"
                 prompt.contains("Who won the football world cup") ->
                     // The model emits a nonsense token instead of admitting it doesn't know.
                     "[football]"
@@ -358,6 +366,26 @@ class AppIntegrationTest {
         }
         assertTrue(confabulated.text.startsWith("I couldn't find that"))
         assertTrue(confabulated.citations.isEmpty())
+
+        // ---------------------------------------------------------------- general AI (no handbook, local model first)
+        assertTrue(engine.generalAvailable())
+        val generalDeltas = StringBuilder()
+        val general = runBlocking {
+            engine.answerGeneral("What is HTML?", emptyList()) { d -> generalDeltas.append(d) }
+        }
+        assertTrue("general answer should stream on the local model", generalDeltas.isNotEmpty())
+        assertTrue(general.text.contains("HyperText Markup Language"))
+        assertTrue(general.text.contains("<h1>Hello, hackathon!</h1>"))
+        assertFalse("general answers never carry page citations", general.text.contains("[p.9]"))
+        assertTrue(general.citations.isEmpty())
+        assertTrue("local model must be preferred: ${general.engine}", general.engine.contains("on-device"))
+        assertTrue(fake.lastPrompt.contains("general question", ignoreCase = true))
+        assertTrue(fake.lastPrompt.contains("What is HTML?"))
+        assertFalse(fake.lastPrompt.contains("HANDBOOK EXCERPTS"))
+        // On a live call the general answer prompt asks for short, plain spoken sentences.
+        runBlocking { engine.answerGeneral("What is HTML?", emptyList(), spoken = true) {} }
+        assertTrue(fake.lastPrompt.contains("speaking OUT LOUD"))
+        assertFalse(fake.lastPrompt.contains("fenced code block"))
 
         // A section lead-in pulls in the list items that follow it on the page.
         runBlocking { engine.ask(doc, "What do I need to submit?", emptyList()) {} }
@@ -476,12 +504,17 @@ class AppIntegrationTest {
             msgs.size >= 2 && msgs.last().role == "assistant" && msgs.last().engine == "Buddy Agent" &&
                 msgs.last().content.contains("Reminder set")
         }
-        chatVm.send("What are the judging criteria?")
-        pumpUntil(label = "no-handbook chat falls back to agent help") {
-            val msgs = chatVm.messages.value
-            msgs.size >= 4 && msgs.last().engine == "Buddy Agent" && msgs.last().content.contains("no handbook needed")
+        // A general question with no handbook goes to the general AI (not a canned refusal).
+        // In this offline sandbox it is queued for background answering instead of failing.
+        chatVm.send("What is HTML?")
+        pumpUntil(label = "no-handbook general question queued for AI") {
+            chatVm.pendingQuestions.value.any { it.question == "What is HTML?" && it.docId == 0L }
         }
-        runBlocking { ServiceLocator.database.messageDao().clear(0L) }
+        assertTrue(chatVm.messages.value.none { it.role == "assistant" && it.content.contains("no handbook needed") })
+        runBlocking {
+            ServiceLocator.database.asyncQuestionDao().deleteForDoc(0L)
+            ServiceLocator.database.messageDao().clear(0L)
+        }
 
         // Cancel the next reminder (the 10-minute stretch reminder is earliest), then cancel all timers.
         val cancelledOut = runAgent("cancel my next reminder")
@@ -650,6 +683,65 @@ class AppIntegrationTest {
             ServiceLocator.database.asyncQuestionDao().delete(answeredQid)
         }
 
+        // Async general Q&A: no-handbook questions (docId 0) are answered by the general AI.
+        val genQid = runBlocking {
+            asyncDao.insert(
+                com.letscode.buddy.data.db.AsyncQuestionEntity(
+                    docId = 0, question = "What is HTML?", status = "pending", createdAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+        val genSummary = runBlocking {
+            com.letscode.buddy.async.AsyncAnswerRunner.processPending(
+                context = app,
+                db = ServiceLocator.database,
+                ask = { _, _ -> error("grounded ask must not run for a no-handbook question") },
+                askGeneral = { q -> com.letscode.buddy.ai.BuddyAnswer("HTML structures web pages ($q).", emptyList(), "Fake \u00b7 on-device") },
+                notify = { _, _, _ -> },
+            )
+        }
+        assertEquals(1, genSummary.answered)
+        val genRow = runBlocking { asyncDao.get(genQid) }!!
+        assertEquals("answered", genRow.status)
+        assertTrue(genRow.answer.contains("HTML structures web pages"))
+        val genMsg = runBlocking { ServiceLocator.database.messageDao().recent(0L, 1).first() }
+        assertEquals("assistant", genMsg.role)
+        assertTrue(genMsg.engine.contains("async"))
+        assertEquals("", genMsg.citations)
+        runBlocking {
+            asyncDao.delete(genQid)
+            ServiceLocator.database.messageDao().clear(0L)
+        }
+
+        // Handbook gap: when the handbook can't answer, the gap is recorded AND the participant
+        // still gets a helpful general answer instead of a refusal.
+        val fbQid = runBlocking {
+            asyncDao.insert(
+                com.letscode.buddy.data.db.AsyncQuestionEntity(
+                    docId = doc.id,
+                    question = "Explain what a variable is in programming",
+                    status = "pending",
+                    createdAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+        val fbSummary = runBlocking {
+            com.letscode.buddy.async.AsyncAnswerRunner.processPending(
+                context = app,
+                db = ServiceLocator.database,
+                ask = { _, _ -> com.letscode.buddy.ai.BuddyAnswer("I couldn't find that in the handbook.", emptyList(), "Fake Cloud") },
+                askGeneral = { _ -> com.letscode.buddy.ai.BuddyAnswer("A variable is a named box that stores a value.", emptyList(), "Fake \u00b7 on-device") },
+                notify = { _, _, _ -> },
+            )
+        }
+        assertEquals(1, fbSummary.answered)
+        val fbRow = runBlocking { asyncDao.get(fbQid) }!!
+        assertEquals("answered", fbRow.status)
+        assertTrue(fbRow.answer.contains("named box"))
+        pumpUntil(label = "fallback gap recorded") {
+            vm.handbookGaps.value.any { it.question.contains("variable is in programming", ignoreCase = true) }
+        }
+        runBlocking { asyncDao.delete(fbQid) }
 
         val daily = vm.schedules.value.first { it.key == "daily_brief" }
         vm.setScheduleEnabled(daily.id, true)
@@ -799,6 +891,16 @@ class AppIntegrationTest {
         val channel = nm.getNotificationChannel(CallNotifier.CHANNEL_CALLS)
         assertNotNull(channel)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        // Custom bundled sounds: Buddy's musical ringtone for calls, chime for messages/answers.
+        assertEquals(CallNotifier.soundUri(app, R.raw.buddy_ringtone), channel.sound)
+        val msgChannel = nm.getNotificationChannel(CallNotifier.CHANNEL_REMINDERS)
+        assertNotNull(msgChannel)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, msgChannel.importance)
+        assertEquals(CallNotifier.soundUri(app, R.raw.buddy_message), msgChannel.sound)
+        val ansChannel = nm.getNotificationChannel(CallNotifier.CHANNEL_ANSWERS)
+        assertNotNull(ansChannel)
+        assertEquals(CallNotifier.soundUri(app, R.raw.buddy_message), ansChannel.sound)
+        assertNull("legacy v1 call channel should be removed", nm.getNotificationChannel("incoming_calls"))
 
         val request = CallRequest(
             title = "2 hours to submit",

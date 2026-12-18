@@ -1,5 +1,6 @@
 package com.letscode.buddy.ui.screens
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -331,9 +333,28 @@ fun SubmissionScreen(
         }
 
         // ------------------------------------------------------------ actions
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleIconButton(
+                icon = Icons.Rounded.Share,
+                contentDescription = "Share Submission Pack",
+                onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Submission Pack \u00b7 ${title.trim().ifBlank { "Project" }}")
+                        putExtra(Intent.EXTRA_TEXT, SubmissionPack.portalText(draft))
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, "Share Submission Pack")) }
+                },
+                tint = MaterialTheme.colorScheme.primary,
+                container = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                size = 48.dp,
+            )
             GhostButton(
-                text = "Copy portal pack",
+                text = "Copy pack",
                 onClick = {
                     clipboard.setText(AnnotatedString(SubmissionPack.portalText(draft)))
                     Toast.makeText(context, "Copied submission text", Toast.LENGTH_SHORT).show()

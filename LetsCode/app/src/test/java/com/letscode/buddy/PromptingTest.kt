@@ -80,6 +80,15 @@ class PromptingTest {
     }
 
     @Test
+    fun stripForSpeechRemovesHtmlTags() {
+        val spoken = Prompting.stripForSpeech("HTML uses <p>Hello World!</p> for a paragraph. [p.3]")
+        assertFalse(spoken.contains("<"))
+        assertFalse(spoken.contains(">"))
+        assertFalse(spoken.contains("[p.3]"))
+        assertTrue(spoken.contains("Hello World!"))
+    }
+
+    @Test
     fun extractTasksParsesPipeFormatAndSanitises() {
         val raw = """
             Here are the action items:

@@ -425,7 +425,7 @@ object BuddyAgent {
 • “What's next?” · “How long until the deadline?” · “What should I do now?”
 • “Cancel my next reminder” · “Cancel my breaks” · “Cancel my hackathon plan”
 
-I'll call you for every one of them — and answer them out loud during Buddy calls too. For handbook questions, load a handbook and ask; every answer cites the page.
+I'll call you for every one of them — and answer them out loud during Buddy calls too. Ask me anything general (“what is HTML?”, “explain APIs”) and I'll answer with AI — the on-device model first when it's installed, cloud AI otherwise. For handbook questions, load a handbook and every answer cites the page.
 """.trim()
 
     private fun normalize(s: String): String =
