@@ -14,6 +14,7 @@
     "Smooth install permission hand-off: allow installs from Let's Code once, come back, and the installer opens automatically. Your data stays after updating.",
     "Kept from 4.3.0: AI Bridge elevated as a core connector, smoother Home and Plan, and the handcrafted dark download page."
   ],
-  "downloadEndpoint": "https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk",
-  "generatedAt": "2026-12-18T16:50:00.000Z"
+  "downloadEndpoint": "https://letscode-app-site.pages.dev/download/LetsCode.apk",
+  "generatedAt": "2026-12-18T16:50:00.000Z",
+  "siteUrl": "https://letscode-app-site.pages.dev/"
 }

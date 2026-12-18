@@ -1,72 +1,78 @@
-# Let's Code — app download page & update feed
+# Let's Code — static download page & update feed
 
-The handcrafted dark download page and release feed for the Let's Code Android app, hosted on Cloudflare Workers (worker `letscode-app`). The APK is attached as an asset on the GitHub Release `v4.4.0` ([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)); the Worker redirects `/download/LetsCode.apk` to that asset so the branded link stays stable and the 18.0 MB binary never has to pass through Worker CPU limits. The page is self-contained for sharing by email — it does not link to any organizer dashboard or control panel.
+The handcrafted dark download page for the Let's Code Android app, now hosted as a **fully static site** — no Worker in the download path.
 
-**Live:** https://letscode-app.djalokyt27.workers.dev  
-**Always-on mirror (GitHub Pages, served from `/docs`):** https://geethudinoyt.github.io/letscode-app/
+- **Primary (Cloudflare Pages, static direct upload):** https://letscode-app-site.pages.dev/
+- **Mirror (GitHub Pages, built from `/docs`):** https://geethudinoyt.github.io/letscode-app/
+- **Direct APK (GitHub Releases):** https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.0/LetsCode-v4.4.0.apk
+- **Static update feed:** https://letscode-app-site.pages.dev/release.json
+- **Branded download:** https://letscode-app-site.pages.dev/download/LetsCode.apk → static 302 to the GitHub Release asset
+- **Legacy Worker URL:** https://letscode-app.djalokyt27.workers.dev/ (kept only as a legacy mirror; Cloudflare Workers free plan counts total requests and rate-limits at its daily cap, so the site no longer depends on it)
 
-## Endpoints
+## Why static (the 200k / 429 explanation)
+
+Cloudflare Workers free-plan limits are **request counts**, not unique visitors: every page load, stylesheet/script/image fetch routed through a Worker, redirect, `/release.json` poll and bot/prefetch hit counts toward the daily Workers request cap. A static site avoids that completely — Cloudflare Pages serves static assets without counting Workers requests, and GitHub Pages is a second independent static host. Downloads go straight to GitHub's release asset (not proxied), and the update feed is a plain JSON file.
+
+## Endpoints (Cloudflare Pages)
 
 | Path | Behaviour |
 | --- | --- |
-| `/` | Download page (`public/index.html`) — editorial dark hero, annotated screenshot rail, AI Bridge story, bento features, auto-update release notes, install + checksum card and 12 FAQ/release details |
-| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v4.4.0.apk`, 18,889,812 bytes, SHA-256 in `src/index.js`) |
-| `/release.json` | Machine-readable update feed: version, build, fileName, sizeBytes, minAndroid, sha256, downloadUrl, downloadEndpoint, releaseNotes, generatedAt |
-| `/healthz` | `{ ok: true, service, version }` |
-| `/download/LetsCode.apk/` | `308` → `/download/LetsCode.apk` |
+| `/` | Static page (`public/index.html` mirrored to `docs/`) — editorial dark hero, annotated screenshot rail, AI Bridge story, bento features, auto-update notes, install + checksum card, 12 FAQ/release details |
+| `/download/LetsCode.apk` | `302` via `_redirects` → GitHub Release asset `LetsCode-v4.4.0.apk` (18,889,812 bytes) |
+| `/download` | `302` → `/download/LetsCode.apk` |
+| `/release.json` | Static release feed with `releaseNotes` and `downloadEndpoint` (`Cache-Control: no-cache` via `_headers`) |
+| `/404.html` | Styled 404 page |
 
-The same release JSON is mirrored at `release.json` in the repository root; the Android updater falls back to `raw.githubusercontent.com/geethudinoyt/letscode-app/main/release.json` if the Worker feed is unreachable or rate-limited.
-
-## In-app auto update (v4.4.0)
-
-- App checks `/release.json` automatically ~1.4 s after launch and on foreground resume when the last check is 30+ minutes old; throttled, silent on failure and controllable with the **Automatic update checks** switch.
-- Newer `build` → **Update available** banner on Home with version/size, live download percentage/progress bar, then **Update ready to install**; tapping opens the App update screen.
-- The App update screen shows installed vs latest build, Sideload-safe release notes, Check for updates, Download update, Install update, automatic-check toggle and “How updates work”.
-- Download flow: HTTPS with redirect following → private `cache/updates/*.part` → streaming SHA-256 + exact byte size check → rename; bad/partial files deleted. Then FileProvider + `ACTION_VIEW` hands the APK to Android's package installer. Missing install permission opens the one-time “Install unknown apps” page; on resume the installer opens automatically.
-- `releaseNotes` in `/release.json` drives the “What's new” list in the updater UI.
-
-## Run / deploy
-
-```powershell
-cd D:\games\hackthonapps\letscode-app-site
-# wrangler is already installed in ../letscode-worker/node_modules
-..\letscode-worker\node_modules\.bin\wrangler.cmd dev
-..\letscode-worker\node_modules\.bin\wrangler.cmd deploy
-```
-
-## Updating the APK
-
-1. Bump `versionName` / `versionCode` in `../LetsCode/app/build.gradle.kts` and rebuild.
-2. Upload the new APK as a release asset on GitHub (or replace the existing asset for the same tag).
-3. Update `RELEASE` in `src/index.js` (version, build, fileName, sizeBytes, sha256, downloadUrl, releaseNotes) and the version text, file name, size and checksum in `public/index.html`. Update `RELEASE_FILE` in `public/app.js`. Update `release.json` at the repo root to match (fallback feed).
-4. Deploy the Worker and verify:
-
-```powershell
-curl.exe -sS -I https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
-curl.exe -sS -L -r 0-99 -D - -o NUL https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk
-curl.exe -sS https://letscode-app.djalokyt27.workers.dev/release.json
-```
-
-The final response should be `206 Partial Content` (or `200`) with `content-disposition: attachment; filename=LetsCode-v4.4.0.apk`; `/release.json` must include `releaseNotes`.
-
-## Design (handcrafted dark editorial site)
-
-- **Ambient backdrop:** fixed midnight-ink canvas, lime/violet/teal radial glows and a dot grid.
-- **Editorial hero:** app head + icon, mono meta line, huge headline `Your HACKNITE,` with a lime → pale-lime → violet gradient phrase, lead mentioning AI Bridge, lime Download APK button, ghost See screenshots button, trust row (including **In-app auto update**) and version line (`4.4.0 · Build 20`).
-- **Hero showcase:** large phone stage (`home.png`) surrounded by four floating explanation cards — DO THIS NEXT, **AI BRIDGE · LIVE · 127.0.0.1:8787/v1**, AI JUDGE, PANIC MODE.
-- **Pro strip + How it works:** four glass highlights and the 3-step grid.
-- **14-screen annotated carousel:** each card has a colored mono kicker (`01 · TODAY HOME`, `02 · CORE CONNECTOR`, …), bold title and explanatory caption; working arrows, disabled states and separate desktop/mobile hints.
-- **AI Bridge split (`#bridge`):** capability check-list beside a terminal code card with cURL snippet, Copy cURL and `HTTP 200` footer, with `bridge.png` overlapping.
-- **Bento feature grid:** 2 wide cards + 6 regular + full-width banner (banner mentions in-app auto update with SHA-256 verification).
-- **Install + download card:** 3 steps, ADB filename `LetsCode-v4.4.0.apk`, gradient card with 4.4.0 build 20 facts, Download button, SHA-256 row with Copy and GitHub release link.
-- **Release notes:** “What's new in version 4.4.0 — in-app auto update” plus 11 FAQs including “How do in-app updates work?” and checksum verification.
-- Fully responsive down to 390px with no horizontal overflow; focus-visible outlines, reduced-motion support, OG/meta tags, CSP and security headers.
-- Page JS (`public/app.js`) handles sticky header shadow, reveal-on-scroll, rail arrows, clipboard copy with fallback, lime toast feedback and download feedback.
+- `_headers` adds CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`, cache hints for assets/fonts/shots and no-cache for `release.json`.
+- All links on the page point directly at the GitHub Release asset, so the GitHub Pages mirror works identically without redirects (it ignores `_redirects`/`_headers`).
+- Relative asset paths (`./styles.css`, `./app.js`, `./shots/*`, `./fonts/*`) make the same `docs/` output work at both `letscode-app-site.pages.dev/` and `geethudinoyt.github.io/letscode-app/`.
+- Canonical/OG URLs point at `https://letscode-app-site.pages.dev/`.
 
 ## Files
 
-- `src/index.js` — Worker: release metadata + `releaseNotes`, download redirect, `/release.json`, `/healthz`, asset fetch + security headers.
-- `public/index.html`, `public/styles.css`, `public/app.js` — the page.
-- `public/shots/` — dark emulator screenshots (Home, AI Bridge live, Help & how-to, Settings, etc.).
-- `public/fonts/`, `public/favicon.svg`, `robots.txt`, `sitemap.xml`.
-- `../release.json` (repo root) — static fallback copy of the update feed.
+- `src/index.js`, `wrangler.jsonc` — legacy Cloudflare Worker (still present but no longer the primary site).
+- `public/` — source page, CSS, JS, fonts, screenshots, favicon.
+- `../repo/docs/` (GitHub repo `docs/`) — the deployable static site built from `public/` with relative asset paths + direct release links + static `release.json` + `_headers` + `_redirects` + `404.html`.
+- Mirror `release.json` at repo root is the raw-GitHub fallback feed used by the Android updater when a network path is unavailable.
+
+## Deploy
+
+### Cloudflare Pages (primary, static direct upload)
+
+```powershell
+cd D:\games\hackthonapps\tools\inspect\repo_stage_v41\docs
+$env:CI = "1"
+D:\games\hackthonapps\letscode-worker\node_modules\.bin\wrangler.cmd pages deploy . --project-name=letscode-app-site --branch=main --commit-dirty=true
+```
+
+Project `letscode-app-site` was created directly as a Pages project (`--force` once; do not pass `--force` on later deploys). Static Pages deployments do not consume Workers request quota.
+
+### GitHub Pages (mirror)
+
+Push `docs/` to `main`; Pages is enabled with source `main` / `/docs`. Builds are automatic.
+
+### Rebuild the static output for a new release
+
+1. Bump `versionName` / `versionCode` in `../LetsCode/app/build.gradle.kts`, build and upload the GitHub Release asset.
+2. Update `release_notes`, version, file name, size and SHA-256 in `../letscode-app-site/public/index.html`, `../release.json` (repo root) and the legacy Worker `src/index.js`.
+3. Run the static builder (`build_static_site_v44.mjs` in `tools/inspect`, updated with the new version/filename): it rewrites `docs/index.html` relative links + canonical/OG URLs, updates `_redirects`, copies `release.json`, fonts and shots.
+4. Deploy `docs/` to Cloudflare Pages and push `docs/` to GitHub for the mirror.
+5. Verify:
+   - `/` and all assets 200 with relative paths
+   - `/download/LetsCode.apk` 302 → the exact GitHub asset
+   - downloaded asset SHA-256 matches `release.json`
+   - `release.json` has `releaseNotes`, `downloadEndpoint` = Pages URL + `download/LetsCode.apk`, `siteUrl`
+   - headers include CSP + nosniff; `/release.json` cache-control no-cache; unknown path gives styled 404.
+
+## Design (handcrafted dark editorial site)
+
+- Ambient midnight-ink canvas with lime/violet/teal glows and dot grid.
+- Full-bleed editorial hero: app head/icon, mono meta line, huge `Your HACKNITE,` headline with lime→violet gradient phrase, lead mentioning AI Bridge, lime Download APK button, ghost See screenshots, trust row (including **In-app auto update**) and version line.
+- Phone stage with four floating explanation cards: DO THIS NEXT, **AI BRIDGE · LIVE · 127.0.0.1:8787/v1**, AI JUDGE, PANIC MODE.
+- 4-item pro strip, 3-step How it works grid.
+- 14-screen annotated carousel: every card has a colored mono kicker, bold title and explanatory caption; working arrows + desktop/mobile hints.
+- AI Bridge split (`#bridge`): capability check-list next to a terminal-style code card with cURL snippet, Copy cURL and `HTTP 200` footer, overlapping AI Bridge phone screenshot.
+- 9-card bento feature grid (AI Bridge first, banner mentions auto update), gradient download card with 4.4.0 facts / checksum Copy / GitHub release link.
+- “What's new in version 4.4.0 — in-app auto update” release notes and 11 FAQs including “How do in-app updates work?” and checksum verification.
+- Responsive down to 390px with no horizontal overflow; focus-visible outlines, reduced-motion support, semantic landmarks.
+- Page JS (`app.js`) handles sticky header shadow, reveal-on-scroll, rail arrows, clipboard copy with fallback, toast feedback.

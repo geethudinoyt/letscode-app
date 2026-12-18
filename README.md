@@ -1,12 +1,14 @@
 # Let's Code — HackNite 2026
 
-The official Android companion app and shared backend for **HackNite 2026** participants. Landing page also mirrored on GitHub Pages at `https://geethudinoyt.github.io/letscode-app/` (served from `docs/`) as a fallback for Cloudflare Workers free-plan limits.
+The official Android companion app and shared backend for **HackNite 2026** participants. The download page is a **fully static site on Cloudflare Pages** (`https://letscode-app-site.pages.dev/`, served from `docs/`) with a **GitHub Pages mirror** (`https://geethudinoyt.github.io/letscode-app/`). It uses no Worker in the download path: buttons link straight to the GitHub Release asset, `/download/LetsCode.apk` is a static 302 redirect, and the update feed is a plain `release.json` file.
 **MIT licensed** — free to reuse, remix and redistribute as an event template (see [`LICENSE`](LICENSE)).
 
-> **Download page:** https://letscode-app.djalokyt27.workers.dev/  
-> **Always-on mirror (GitHub Pages):** https://geethudinoyt.github.io/letscode-app/  
-> **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
+> **Download page (static, Cloudflare Pages):** https://letscode-app-site.pages.dev/  
+> **Mirror (GitHub Pages):** https://geethudinoyt.github.io/letscode-app/  
+> **Direct APK:** https://letscode-app-site.pages.dev/download/LetsCode.apk (302 → GitHub Release asset)  
+> **Static update feed:** https://letscode-app-site.pages.dev/release.json  
 > **Current release:** [v4.4.0 - in-app auto update: automatic checks, verified download, one-tap installer](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)  
+> **Legacy Worker URL:** https://letscode-app.djalokyt27.workers.dev/ (retained only as a legacy mirror; Cloudflare Workers free plan is limited by total requests, so the site no longer depends on it)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
