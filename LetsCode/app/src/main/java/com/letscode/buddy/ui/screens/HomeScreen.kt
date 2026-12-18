@@ -795,7 +795,7 @@ private fun HomeUpdateBanner(state: UpdateUiState, onClick: () -> Unit) {
     val subtitle = when (state.phase) {
         UpdatePhase.READY_TO_INSTALL -> "v${latest.version} downloaded & verified \u00b7 tap to install"
         UpdatePhase.DOWNLOADING -> "${formatUpdateBytes(state.downloadedBytes)} of ${formatUpdateBytes(state.totalBytes)} \u00b7 keeps downloading in the app"
-        else -> "Let's Code v${latest.version} \u00b7 ${formatUpdateBytes(latest.sizeBytes)} \u00b7 tap to view"
+        else -> "v${latest.version} \u00b7 ${formatUpdateBytes(latest.sizeBytes)} \u00b7 tap to view"
     }
     SurfaceCard(
         onClick = onClick,

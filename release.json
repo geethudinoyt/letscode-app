@@ -3,9 +3,9 @@
   "version": "4.4.0",
   "build": 20,
   "fileName": "LetsCode-v4.4.0.apk",
-  "sizeBytes": 18889944,
+  "sizeBytes": 18890012,
   "minAndroid": "8.0",
-  "sha256": "a7f1fdb16496fc63c345fbcfa36673d0ac76ca38f664be043377396858aba732",
+  "sha256": "d2b4af06df8291d6cd3901ccedd4cc41d660197f4b5e88bf9e60dd7e8071a487",
   "downloadUrl": "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.0/LetsCode-v4.4.0.apk",
   "releaseNotes": [
     "In-app auto update: Let's Code checks the official release feed automatically when it opens and when you come back after 30+ minutes.",

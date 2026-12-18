@@ -10,7 +10,7 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 - **Tests:** **108 unit + Robolectric tests, 0 failures.** 10 new `UpdateManagerTest` cases cover feed parsing with unknown fields, build comparison, path-safe file names, successful verified download with progress, SHA-256 mismatch cleanup, incomplete downloads, HTTP errors, HTTPS enforcement and size formatting. `UiSmokeTest` opens **Settings → App update** and verifies the new screen alongside the rest of the UI 2.0 flow.
 - **Live verified (v4.4.0, Android 15 emulator):** automatic check found the newer release from the live feed, Home showed the update banner, the App update screen showed installed vs latest build, the 18 MB APK downloaded with progress and passed SHA-256 verification, and Android's installer opened after the one-time permission hand-off. The shipped v4.4.0 build reports "You're on the latest version" against the 4.4.0 feed.
 
-**APK:** `LetsCode-v4.4.0.apk` — 18,889,944 bytes (18.0 MB) · SHA-256 `a7f1fdb16496fc63c345fbcfa36673d0ac76ca38f664be043377396858aba732` · version 4.4.0 / versionCode 20 · Android 8.0+ · arm64-v8a.
+**APK:** `LetsCode-v4.4.0.apk` — 18,890,012 bytes (18.0 MB) · SHA-256 `d2b4af06df8291d6cd3901ccedd4cc41d660197f4b5e88bf9e60dd7e8071a487` · version 4.4.0 / versionCode 20 · Android 8.0+ · arm64-v8a.
 
 **v4.3.0 — the dark original vibe is back on the web, and AI Bridge is elevated as a first-class connector in the app.**
 
@@ -731,7 +731,7 @@ npx wrangler deploy          # uses the signed-in account → https://letscode-b
 
 ## Tests & verification status
 
-`assembleDebug` ✅ · `testDebugUnitTest` ✅ **108/108 passing** (v4.4.0 — auto update + UpdateManager tests) · `assembleRelease` ✅ (R8, arm64-v8a, 18,889,944 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **108/108 passing** (v4.4.0 — auto update + UpdateManager tests) · `assembleRelease` ✅ (R8, arm64-v8a, 18,890,012 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
 
 | Suite | Tests | What it proves |
 | --- | --- | --- |

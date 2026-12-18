@@ -9,7 +9,7 @@ The handcrafted dark download page and release feed for the Let's Code Android a
 | Path | Behaviour |
 | --- | --- |
 | `/` | Download page (`public/index.html`) — editorial dark hero, annotated screenshot rail, AI Bridge story, bento features, auto-update release notes, install + checksum card and 12 FAQ/release details |
-| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v4.4.0.apk`, 18,889,944 bytes, SHA-256 in `src/index.js`) |
+| `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v4.4.0.apk`, 18,890,012 bytes, SHA-256 in `src/index.js`) |
 | `/release.json` | Machine-readable update feed: version, build, fileName, sizeBytes, minAndroid, sha256, downloadUrl, downloadEndpoint, releaseNotes, generatedAt |
 | `/healthz` | `{ ok: true, service, version }` |
 | `/download/LetsCode.apk/` | `308` → `/download/LetsCode.apk` |

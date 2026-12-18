@@ -188,17 +188,17 @@ fun UpdateScreen(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill(
-                            text = "INSTALLED v${state.currentVersion} \u00b7 ${state.currentBuild}",
+                            text = "INSTALLED \u00b7 v${state.currentVersion} (build ${state.currentBuild})",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             container = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         )
-                        if (latest != null && latest.build > 0 && state.phase != UpdatePhase.IDLE) {
+                        if (latest != null && newest && state.phase != UpdatePhase.IDLE) {
                             Pill(
-                                text = "LATEST v${latest.version} \u00b7 ${latest.build}",
-                                tint = if (newest) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                container = (if (newest) accent else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.14f),
+                                text = "LATEST \u00b7 v${latest.version} (build ${latest.build})",
+                                tint = accent,
+                                container = accent.copy(alpha = 0.14f),
                             )
                         }
                     }
