@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.letscode.buddy.calls.CallNotifier
 import com.letscode.buddy.core.CallReason
@@ -72,6 +76,7 @@ import com.letscode.buddy.ui.screens.PlanScreen
 import com.letscode.buddy.ui.screens.SettingsScreen
 import com.letscode.buddy.ui.screens.SubmissionScreen
 import com.letscode.buddy.ui.screens.TeamScreen
+import com.letscode.buddy.ui.screens.UpdateScreen
 import com.letscode.buddy.ui.theme.LetsCodeTheme
 import com.letscode.buddy.ui.theme.SpaceGrotesk
 import kotlinx.coroutines.delay
@@ -99,7 +104,9 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
     val callState by callVm.state.collectAsStateWithLifecycle()
     val bridgeState by appVm.bridgeState.collectAsStateWithLifecycle()
     val bridgeOpenSignal by AiBridgeNavigation.openSignal.collectAsStateWithLifecycle()
+    val updateState by appVm.updateState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val darkTheme = when (settings.themeMode) {
         "dark" -> true
@@ -114,10 +121,18 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
         }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) appVm.onAppResumedForUpdate()
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
 
         var booted by rememberSaveable { mutableStateOf(false) }
         var replayOnboarding by rememberSaveable { mutableStateOf(false) }
         var bridgeOpen by rememberSaveable { mutableStateOf(false) }
+        var updateOpen by rememberSaveable { mutableStateOf(false) }
         var hqScreen by rememberSaveable { mutableStateOf("") }
         var tabName by rememberSaveable { mutableStateOf(MainTab.HOME.name) }
         val tab = runCatching { MainTab.valueOf(tabName) }.getOrDefault(MainTab.HOME)
@@ -192,6 +207,8 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         },
                                         onOpenHq = { hqScreen = HqRoutes.HQ },
                                         onOpenHqRoute = { hqScreen = it },
+                                        updateState = updateState,
+                                        onOpenUpdate = { updateOpen = true },
                                     )
                                 }
 
@@ -281,6 +298,8 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onSetWifiOnly = { appVm.setWifiOnlyModelDownload(it) },
                                         onReplayOnboarding = { replayOnboarding = true },
                                         onSetTimezone = { id -> appVm.setTimezone(id) },
+                                        updateState = updateState,
+                                        onOpenUpdate = { updateOpen = true },
                                     )
                                 }
                             }
@@ -306,6 +325,23 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                     onCancelSignIn = { appVm.cancelBridgeSignIn() },
                                     onSignOut = { appVm.signOutBridge() },
                                     onTest = { appVm.testBridge() },
+                                )
+                            }
+                        }
+
+                        if (updateOpen) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                color = MaterialTheme.colorScheme.background,
+                            ) {
+                                UpdateScreen(
+                                    state = updateState,
+                                    autoCheckEnabled = settings.autoUpdateCheck,
+                                    onBack = { updateOpen = false },
+                                    onCheck = { appVm.checkForUpdate(silent = false) },
+                                    onDownload = { appVm.downloadUpdate() },
+                                    onInstall = { appVm.installUpdate() },
+                                    onSetAutoCheck = { appVm.setAutoUpdateCheck(it) },
                                 )
                             }
                         }

@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v4.3.0 - AI Bridge front and center + back to the dark original vibe](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.3.0)  
+> **Current release:** [v4.4.0 - in-app auto update: automatic checks, verified download, one-tap installer](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -30,20 +30,22 @@ Version 4.2.0 adds an **official app-store style download page** — a calm ligh
 
 Version 4.3.0 brings the **dark original vibe back to the download page** — and pushes it further. The page is a full-bleed editorial hero again: a huge lime-to-violet gradient headline, app meta and trust row, a large phone stage with **four floating explanation cards** (Do this next, **AI Bridge · LIVE**, AI judge, Panic mode), a 4-item pro strip and a 3-step How it works grid. Below: a **14-screen annotated screenshot carousel** (every card has a mono kicker, bold title and explanatory caption), a terminal-style **AI Bridge split** with a cURL snippet, live HTTP 200 footer and overlapping phone screenshot, an expanded **9-card bento feature grid** (AI Bridge first), a gradient download card with checksum copy, release notes and 10 FAQs. In the app, **AI Bridge is promoted to a highlighted APP CONNECTOR / AI Bridge card right below Do this next** on Home, with a redesigned connector screen (pinned header, live hero, copyable Base URL/key/model, test request result box, 2×2 snippet tabs, Kilo account card). Home's Ask Buddy bar becomes one calm pill, Plan's next-call description wraps in full, and Settings detail screens lose their skipped-item gap while the overview lists categories only.
 
-## Download v4.3.0 core APK
+Version 4.4.0 adds **in-app auto update**. The app checks the official release feed shortly after launch and when you come back after 30+ minutes (with a raw-GitHub fallback if the Worker is rate-limited), throttled and controllable with an **Automatic update checks** switch. When a newer build exists, Home shows an update banner with version, size and live download progress; tapping opens the new **App update** screen with installed vs latest pills, release notes, Check for updates, Download update and Install update. Downloads go over HTTPS to a private cache folder, are hashed with SHA-256 and checked for exact byte size, and bad/partial files are deleted. Android's own installer is always used: if "install unknown apps" is not yet allowed, the app opens the one-time permission screen and resumes the installer automatically on return. Adds `REQUEST_INSTALL_PACKAGES` and 10 new UpdateManager tests (108 total).
+
+## Download v4.4.0 core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v4.3.0.apk` (attached to the GitHub Release) |
-| Size | 18.0 MB (18,869,928 bytes) |
+| File | `LetsCode-v4.4.0.apk` (attached to the GitHub Release) |
+| Size | 18.0 MB (18,889,944 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 4.3.0, build 19 (versionCode 19) |
-| SHA-256 | `f0ebee23699ed1c6282a25283395fa65546737acd741cf3f9ff3ef4f1c26323d` |
+| Version | 4.4.0, build 20 (versionCode 20) |
+| SHA-256 | `a7f1fdb16496fc63c345fbcfa36673d0ac76ca38f664be043377396858aba732` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v4.3.0.apk
+adb install -r LetsCode-v4.4.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -62,6 +64,8 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **In-app auto update (v4.4.0)** — automatic background checks on launch/resume (30-min throttle, toggle in App update, Worker feed + raw GitHub `release.json` fallback), Home update banner with live progress, dedicated App update screen with installed/latest pills and feed release notes, HTTPS download with SHA-256 + byte-size verification and `.part` cleanup, then Android's package installer via FileProvider with automatic resume after the one-time install-permission page.
+- **Update test coverage (v4.4.0)** — 10 new UpdateManager tests (feed parsing, build comparison, path-safe file names, verified download + progress, checksum mismatch cleanup, incomplete file, HTTP errors, HTTPS enforcement, size formatting) and the UiSmokeTest App update screen walkthrough — 108 tests, 0 failures.
 - **AI Bridge front and center (v4.3.0)** — highlighted APP CONNECTOR / AI Bridge card directly below Do this next on Home with live/guest/setup status, endpoint chip and one-tap open; redesigned connector screen with pinned header, live hero, copyable Base URL/key/model, test-request result box, 3-step guide, 2×2 snippet tabs, Kilo account card and notes. Verified end to end on the emulator (GET /v1/models, POST /v1/chat/completions → “bridge ok”, in-app HTTP 200).
 - **Old-vibe handcrafted site + UI polish (v4.3.0)** — full-bleed hero with gradient headline and four floating insight cards, 4-item pro strip, How it works grid, 14 annotated screenshot cards (kicker + title + explanation), AI Bridge terminal split with code snippet and overlapping phone shot, expanded bento feature grid, gradient download card with checksum, 10 FAQs and release notes; Home Ask Buddy single pill; Plan next-call description wraps in full; Settings overview shows only categories and detail screens lose skipped-item spacing; pinned Back arrows stay put.
 - **Help & how-to + friendlier permissions + app-store style site (v4.2.0)** — Settings → Help & how-to opens a 30-second guide and plain-language cards for Ask Buddy, Call Buddy, Hackathon HQ, submission, handbook vs general AI, calls/quiet hours, where everything lives, and privacy/offline use/permissions; the first-run permission screen now says "Almost done — Let Buddy reach you" and explains skipping for now; the download site is a calm, light official-store layout with facts strip, screenshot carousel, feature cards, What's new, Data safety, HACKNITE spotlight, install steps, checksum panel and FAQ.

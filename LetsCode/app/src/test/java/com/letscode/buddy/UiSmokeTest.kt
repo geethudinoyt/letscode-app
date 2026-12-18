@@ -265,6 +265,7 @@ class UiSmokeTest {
         assertTrue(showsText("Offline brain"))
         assertTrue(showsText("Voice & calls"))
         assertTrue(showsText("Appearance"))
+        assertTrue(showsText("App update"))
         settingsList.performScrollToNode(hasText("About Let's Code"))
         assertTrue(showsText("About Let's Code"))
         // Profile & event detail
@@ -299,6 +300,17 @@ class UiSmokeTest {
         helpList.performScrollToNode(hasText("Privacy, offline use & permissions"))
         assertTrue(showsText("Privacy, offline use & permissions"))
         rule.onNodeWithContentDescription("Back to settings").performClick()
+        rule.waitForIdle()
+        waitText("Make Buddy yours")
+        // In-app auto update screen (v4.4): opened from Settings → App update.
+        settingsList.performScrollToNode(hasText("App update"))
+        clickText("App update")
+        waitText("Automatic update checks")
+        assertTrue(showsText("Stay on the latest version"))
+        assertTrue(showsText("Check for updates"))
+        assertTrue(showsText("How updates work"))
+        assertTrue(showsText("Automatic checks are on", substring = true))
+        rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
         waitText("Make Buddy yours")
         // Offline brain detail is reachable from the overview

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -103,6 +104,8 @@ import com.letscode.buddy.ui.components.PrimaryButton
 import com.letscode.buddy.ui.components.SurfaceCard
 import com.letscode.buddy.ui.theme.JetBrainsMono
 import com.letscode.buddy.ui.theme.SpaceGrotesk
+import com.letscode.buddy.update.UpdatePhase
+import com.letscode.buddy.update.UpdateUiState
 import java.text.NumberFormat
 import java.time.ZoneId
 import java.util.Locale
@@ -128,6 +131,8 @@ fun SettingsScreen(
     onSetWifiOnly: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
     onSetTimezone: (String) -> Unit,
+    updateState: UpdateUiState = UpdateUiState(),
+    onOpenUpdate: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -258,6 +263,22 @@ fun SettingsScreen(
                         value = themeSummary,
                         tint = MaterialTheme.colorScheme.primary,
                         onClick = { section = "appearance" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.SystemUpdateAlt,
+                        title = "App update",
+                        subtitle = "Automatic checks, download and install",
+                        value = when (updateState.phase) {
+                            UpdatePhase.CHECKING -> "Checking\u2026"
+                            UpdatePhase.DOWNLOADING -> "Downloading ${(updateState.progress.coerceIn(0f, 1f) * 100).toInt()}%"
+                            UpdatePhase.READY_TO_INSTALL -> "Ready to install"
+                            UpdatePhase.ERROR -> "Check failed"
+                            UpdatePhase.IDLE -> if (updateState.error.isNotBlank()) "Tap to check" else "Up to date \u00b7 v${com.letscode.buddy.BuildConfig.VERSION_NAME}"
+                            else -> if (updateState.hasUpdate) "v${updateState.latest?.version.orEmpty()} available"
+                            else "Up to date \u00b7 v${com.letscode.buddy.BuildConfig.VERSION_NAME}"
+                        },
+                        tint = if (updateState.hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                        onClick = onOpenUpdate,
                     )
                     SettingsCategoryCard(
                         icon = Icons.Rounded.HelpOutline,
@@ -756,6 +777,13 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
+                GhostButton(
+                    text = "Update Let's Code",
+                    onClick = onOpenUpdate,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.SystemUpdateAlt,
+                )
+                Spacer(Modifier.height(8.dp))
                 GhostButton(
                     text = "Replay setup",
                     onClick = onReplayOnboarding,

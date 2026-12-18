@@ -14,10 +14,12 @@ android {
         applicationId = "com.letscode.buddy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "4.3.0"
+        versionCode = 20
+        versionName = "4.4.0"
         // Built-in Control Room: every install joins this Worker automatically (no pairing codes).
         buildConfigField("String", "DEFAULT_WORKER_URL", "\"https://letscode-buddy.djalokyt27.workers.dev\"")
+        buildConfigField("String", "UPDATE_FEED_URL", "\"https://letscode-app.djalokyt27.workers.dev/release.json\"")
+        buildConfigField("String", "UPDATE_FEED_FALLBACK_URL", "\"https://raw.githubusercontent.com/geethudinoyt/letscode-app/main/release.json\"")
     }
 
     buildTypes {

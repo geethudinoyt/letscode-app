@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -89,8 +90,12 @@ import com.letscode.buddy.ui.components.Pill
 import com.letscode.buddy.ui.components.PrimaryButton
 import com.letscode.buddy.ui.components.SectionHeader
 import com.letscode.buddy.ui.components.SurfaceCard
+import com.letscode.buddy.ui.theme.Buddy
 import com.letscode.buddy.ui.theme.JetBrainsMono
 import com.letscode.buddy.ui.theme.SpaceGrotesk
+import com.letscode.buddy.update.UpdatePhase
+import com.letscode.buddy.update.UpdateUiState
+import com.letscode.buddy.update.formatUpdateBytes
 import kotlinx.coroutines.delay
 
 /**
@@ -128,6 +133,8 @@ fun HomeScreen(
     onAskBuddy: (String) -> Unit = {},
     onOpenHq: () -> Unit = {},
     onOpenHqRoute: (String) -> Unit = {},
+    updateState: UpdateUiState = UpdateUiState(),
+    onOpenUpdate: () -> Unit = {},
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -216,6 +223,12 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+
+        // ---------------------------------------------------------------- update available banner
+        if (updateState.hasUpdate) {
+            HomeUpdateBanner(state = updateState, onClick = onOpenUpdate)
+            Spacer(Modifier.height(12.dp))
+        }
 
         // ---------------------------------------------------------------- ask bar (single calm pill, no nested border)
         SurfaceCard(
@@ -762,6 +775,94 @@ private fun HomePanicCard(
             modifier = Modifier.fillMaxWidth(),
             tint = MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+// ------------------------------------------------------------------ update banner
+
+@Composable
+private fun HomeUpdateBanner(state: UpdateUiState, onClick: () -> Unit) {
+    val latest = state.latest ?: return
+    val tint = when (state.phase) {
+        UpdatePhase.READY_TO_INSTALL -> Buddy.Mint
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val title = when (state.phase) {
+        UpdatePhase.READY_TO_INSTALL -> "Update ready to install"
+        UpdatePhase.DOWNLOADING -> "Downloading update ${(state.progress.coerceIn(0f, 1f) * 100).toInt()}%"
+        else -> "Update available \u00b7 v${latest.version}"
+    }
+    val subtitle = when (state.phase) {
+        UpdatePhase.READY_TO_INSTALL -> "v${latest.version} downloaded & verified \u00b7 tap to install"
+        UpdatePhase.DOWNLOADING -> "${formatUpdateBytes(state.downloadedBytes)} of ${formatUpdateBytes(state.totalBytes)} \u00b7 keeps downloading in the app"
+        else -> "Let's Code v${latest.version} \u00b7 ${formatUpdateBytes(latest.sizeBytes)} \u00b7 tap to view"
+    }
+    SurfaceCard(
+        onClick = onClick,
+        padding = PaddingValues(0.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        borderColor = tint.copy(alpha = 0.5f),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(tint.copy(alpha = 0.22f), Color.Transparent, tint.copy(alpha = 0.08f)),
+                    ),
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.SystemUpdateAlt, null, tint = tint, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (state.phase == UpdatePhase.DOWNLOADING) {
+                    Text(
+                        "${(state.progress.coerceIn(0f, 1f) * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = tint,
+                    )
+                } else {
+                    Pill(
+                        text = if (state.phase == UpdatePhase.READY_TO_INSTALL) "INSTALL" else "NEW",
+                        tint = tint,
+                        container = tint.copy(alpha = 0.16f),
+                    )
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            if (state.phase == UpdatePhase.DOWNLOADING) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { state.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+            }
+        }
     }
 }
 

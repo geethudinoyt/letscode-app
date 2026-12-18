@@ -2,7 +2,17 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v4.3.0 — the dark original vibe is back on the web, and AI Bridge is elevated as a first-class connector in the app.**
+**New in v4.4.0 — in-app auto update: automatic checks, Home banner, verified download and one-tap install.**
+
+- **Automatic update checks.** Let's Code checks the official release feed (`https://letscode-app.djalokyt27.workers.dev/release.json`) shortly after launch and whenever you return to the app after 30+ minutes. If the Worker is unreachable or rate-limited it falls back to the same JSON mirrored at `raw.githubusercontent.com/geethudinoyt/letscode-app/main/release.json`. Checks are throttled, never block the UI, and silent failures stay quiet until you open the screen. An **Automatic update checks** switch in App update (on by default) turns them off or on.
+- **Home update banner + App update screen.** As soon as a newer `build` is found, Home shows an **Update available · v4.4.0** banner with size; while downloading it shows a live percentage, byte count and progress bar, then switches to **Update ready to install**. Tapping opens a dedicated **App update** screen (also in Settings → App update and About Let's Code → Update Let's Code): pinned Back arrow, installed vs latest pills, release notes from the feed, Check for updates, Download update, Install update, error/retry box and a Last checked line.
+- **Verified download and graceful installer hand-off.** The APK downloads over HTTPS following redirects (GitHub release asset → CDN), streams to a private `cache/updates` `.part` file while hashing SHA-256, checks exact byte size and only then promotes it; partial or tampered files are deleted. If Android has not granted install permission, Install update opens the one-time “Install unknown apps” screen; returning to the app detects the grant and opens Android's package installer automatically. System installer always asks for confirmation; notes, chats, handbook and settings stay. New permission: `REQUEST_INSTALL_PACKAGES`.
+- **Tests:** **108 unit + Robolectric tests, 0 failures.** 10 new `UpdateManagerTest` cases cover feed parsing with unknown fields, build comparison, path-safe file names, successful verified download with progress, SHA-256 mismatch cleanup, incomplete downloads, HTTP errors, HTTPS enforcement and size formatting. `UiSmokeTest` opens **Settings → App update** and verifies the new screen alongside the rest of the UI 2.0 flow.
+- **Live verified (v4.4.0, Android 15 emulator):** automatic check found the newer release from the live feed, Home showed the update banner, the App update screen showed installed vs latest build, the 18 MB APK downloaded with progress and passed SHA-256 verification, and Android's installer opened after the one-time permission hand-off. The shipped v4.4.0 build reports "You're on the latest version" against the 4.4.0 feed.
+
+**APK:** `LetsCode-v4.4.0.apk` — 18,889,944 bytes (18.0 MB) · SHA-256 `a7f1fdb16496fc63c345fbcfa36673d0ac76ca38f664be043377396858aba732` · version 4.4.0 / versionCode 20 · Android 8.0+ · arm64-v8a.
+
+**v4.3.0 — the dark original vibe is back on the web, and AI Bridge is elevated as a first-class connector in the app.**
 
 - **AI Bridge connector, elevated on Home.** The low-emphasis collapsed `Connections` section is gone. Right below the Focus card sits a highlighted **APP CONNECTOR / AI Bridge** card with a violet-to-mint wash, a status pill (`LIVE · KILO`, `LIVE · GUEST` or `SET UP`), the local endpoint `127.0.0.1:8787/v1` when running and an `Open AI Bridge` / `Open bridge` action. Offline model and organizer alerts remain in Settings.
 - **Redesigned AI Bridge screen.** Pinned Back arrow and title, a live status hero with Start bridge / Stop bridge, copyable Base URL, API key and model, **Send test request** with an inline green/coral result box, a three-step "How the connector works" card when off, all four snippet tabs visible in a 2×2 grid (Agent prompt, cURL, JavaScript, Android / ADB), a Kilo account card and plain-language notes.
@@ -12,9 +22,7 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 - **Tests:** 98 unit + Robolectric tests, 0 failures. `UiSmokeTest` now verifies the Home AI Bridge card opens the redesigned connector (tabs, Kilo account, back), confirms the Settings overview hides detail forms until a category is opened, and still scrolls Help & how-to to its privacy card and returns via the pinned Back arrow.
 - **Live verified (v4.3.0, Android 15 emulator, dark theme):** Home with the AI Bridge card, live connector, test request HTTP 200, 2×2 snippet tabs, Settings overview, Help & how-to with pinned Back arrow, and Plan with full next-call description. The endpoint was also called from the host over `adb forward tcp:8787 tcp:8787`.
 
-**APK:** `LetsCode-v4.3.0.apk` — 18,869,928 bytes (18.0 MB) · SHA-256 `f0ebee23699ed1c6282a25283395fa65546737acd741cf3f9ff3ef4f1c26323d` · version 4.3.0 / versionCode 19 · Android 8.0+ · arm64-v8a.
-
-**v4.2.0 — an official app-store style download page and an easier in-app Help & how-to guide.**
+**APK (v4.3.0):** `LetsCode-v4.3.0.apk` — 18,869,928 bytes (18.0 MB) · SHA-256 `f0ebee23699ed1c6282a25283395fa65546737acd741cf3f9ff3ef4f1c26323d` · version 4.3.0 / versionCode 19 · Android 8.0+ · arm64-v8a.**v4.2.0 — an official app-store style download page and an easier in-app Help & how-to guide.**
 
 - **Official app-store style webpage.** The download site moved from a dark "hacker" landing page to a calm, light store listing: breadcrumb (Apps / Productivity / Let's Code), app icon lockup with title, developer line and highlight chips (NO ADS, NO ACCOUNT, ANDROID 8.0+, WORKS OFFLINE*), a 4-cell facts strip (version, size, compatibility, price and license), primary **Download APK** action, screenshot carousel with working prev/next arrows, About with feature cards and a "How it works" band, **What's new in version 4.2.0**, **Data safety**, a HACKNITE 2026 spotlight band, a 3-step install guide with a green download panel + SHA-256 copy button, FAQ and full footer. The mobile layout stacks cleanly with a 2×2 chip grid and no horizontal page overflow.
 - **Help & how-to built into Settings.** A new **Help & how-to** category sits between Appearance and About Let's Code. It opens a focused "Let's Code in 30 seconds" guide with four numbered steps (Ask anything, Let Buddy call you, Open Hackathon HQ, Submit before the deadline) and four plain-language cards: Handbook answers vs general AI, Calls, reminders & quiet hours, Where things live, and Privacy, offline use & permissions. The guide is static, always available, and never depends on the clock, cloud AI or a handbook.
@@ -180,7 +188,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.3.0.apk` — v4.3.0 build 19 — 18.0 MB core APK)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.4.0.apk` — v4.4.0 build 20 — 18.0 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
@@ -723,7 +731,7 @@ npx wrangler deploy          # uses the signed-in account → https://letscode-b
 
 ## Tests & verification status
 
-`assembleDebug` ✅ · `testDebugUnitTest` ✅ **98/98 passing** (v4.3.0 — AI Bridge elevated, dark site) · `assembleRelease` ✅ (R8, arm64-v8a, 18,869,928 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **108/108 passing** (v4.4.0 — auto update + UpdateManager tests) · `assembleRelease` ✅ (R8, arm64-v8a, 18,889,944 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
 
 | Suite | Tests | What it proves |
 | --- | --- | --- |

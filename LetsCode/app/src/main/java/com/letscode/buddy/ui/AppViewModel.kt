@@ -45,9 +45,13 @@ import com.letscode.buddy.net.TeamInfo
 import com.letscode.buddy.net.prettyModelName
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.letscode.buddy.update.UpdateManager
+import com.letscode.buddy.update.UpdatePhase
+import com.letscode.buddy.update.UpdateUiState
 import com.letscode.buddy.voice.TtsSpeaker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -141,6 +145,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Local OpenAI-compatible AI Bridge for participants' own apps. */
     val bridgeState: StateFlow<AiBridgeState> = ServiceLocator.bridge.state
 
+    // ---------------------------------------------------------------- in-app auto update (v4.4)
+    private val updateManager = UpdateManager(app)
+    private val _updateState = MutableStateFlow(UpdateUiState())
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
+    private var updateCheckJob: Job? = null
+    private var updateDownloadJob: Job? = null
+    private var installAfterPermission = false
+
     // ---------------------------------------------------------------- Hackathon HQ (v3.0): team + mentor help
     /** Current Team Room for this phone (null when not in a team). */
     val team = MutableStateFlow<TeamInfo?>(null)
@@ -232,6 +244,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     launchSync(manual = false)
                 }
             }
+        }
+        // Automatic update check, a moment after launch so it never competes with startup work.
+        scope.launch {
+            delay(1_400)
+            autoCheckForUpdate()
         }
     }
 
@@ -1328,4 +1345,197 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun signOutBridge() = ServiceLocator.bridge.signOut()
 
     fun testBridge() = ServiceLocator.bridge.testBridge()
+
+    // ------------------------------------------------------------------ in-app auto update (v4.4)
+
+    private fun updateCheckBusy(): Boolean = updateCheckJob?.isActive == true || updateDownloadJob?.isActive == true
+
+    /** Called on app launch / resume. Respects the setting and throttles checks to once per 30 min. */
+    fun autoCheckForUpdate() {
+        if (!settings.value.autoUpdateCheck) return
+        if (updateCheckBusy()) return
+        val phase = _updateState.value.phase
+        if (phase == UpdatePhase.DOWNLOADING || phase == UpdatePhase.READY_TO_INSTALL) return
+        val now = System.currentTimeMillis()
+        val checkedAt = _updateState.value.checkedAt
+        if (checkedAt > 0L && now - checkedAt < 30 * 60 * 1000L) return
+        checkForUpdate(silent = true)
+    }
+
+    /** Manual check from the update screen, or a silent automatic check. */
+    fun checkForUpdate(silent: Boolean = false) {
+        if (updateCheckBusy()) return
+        updateCheckJob = scope.launch {
+            val isRobolectric = runCatching { android.os.Build.FINGERPRINT.equals("robolectric", ignoreCase = true) }.getOrDefault(false)
+            if (silent && isRobolectric) return@launch
+            _updateState.update { it.copy(phase = UpdatePhase.CHECKING, error = "", message = "") }
+            try {
+                val release = updateManager.fetchRelease()
+                val newer = release.build > BuildConfig.VERSION_CODE
+                val cached = if (newer) updateManager.cachedApk(release) else null
+                val now = System.currentTimeMillis()
+                _updateState.update { prev ->
+                    if (newer) {
+                        prev.copy(
+                            phase = if (cached != null) UpdatePhase.READY_TO_INSTALL else UpdatePhase.AVAILABLE,
+                            latest = release,
+                            checkedAt = now,
+                            progress = if (cached != null) 1f else 0f,
+                            downloadedBytes = cached?.length() ?: 0L,
+                            totalBytes = release.sizeBytes,
+                            downloadPath = cached?.absolutePath ?: "",
+                            needsInstallPermission = cached != null && !updateManager.canRequestPackageInstalls(),
+                            error = "",
+                            message = if (cached != null) "Update already downloaded and verified." else "",
+                        )
+                    } else {
+                        prev.copy(
+                            phase = UpdatePhase.UP_TO_DATE,
+                            latest = release,
+                            checkedAt = now,
+                            progress = 0f,
+                            downloadedBytes = 0L,
+                            totalBytes = release.sizeBytes,
+                            downloadPath = "",
+                            needsInstallPermission = false,
+                            error = "",
+                            message = "",
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Could not check for updates. Check your connection and try again."
+                val now = System.currentTimeMillis()
+                _updateState.update { prev ->
+                    if (silent) prev.copy(checkedAt = now, error = msg)
+                    else prev.copy(phase = UpdatePhase.ERROR, checkedAt = now, error = msg)
+                }
+            }
+        }
+    }
+
+    /** Downloads the newer APK, verifying size + SHA-256 before exposing Install. */
+    fun downloadUpdate() {
+        val release = _updateState.value.latest ?: return
+        if (updateDownloadJob?.isActive == true || updateCheckJob?.isActive == true) return
+        updateDownloadJob = scope.launch {
+            _updateState.update {
+                it.copy(
+                    phase = UpdatePhase.DOWNLOADING,
+                    progress = 0f,
+                    downloadedBytes = 0L,
+                    totalBytes = release.sizeBytes,
+                    error = "",
+                    message = "",
+                )
+            }
+            try {
+                val file = updateManager.downloadApk(release) { done, total ->
+                    val denom = if (total > 0L) total else release.sizeBytes
+                    val p = if (denom > 0L) (done.toFloat() / denom).coerceIn(0f, 1f) else 0f
+                    _updateState.update { it.copy(progress = p, downloadedBytes = done, totalBytes = denom) }
+                }
+                val needsPermission = !updateManager.canRequestPackageInstalls()
+                _updateState.update {
+                    it.copy(
+                        phase = UpdatePhase.READY_TO_INSTALL,
+                        progress = 1f,
+                        downloadedBytes = file.length(),
+                        totalBytes = if (release.sizeBytes > 0L) release.sizeBytes else file.length(),
+                        downloadPath = file.absolutePath,
+                        needsInstallPermission = needsPermission,
+                        error = "",
+                        message = "Update downloaded and verified with SHA-256.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                _updateState.update { it.copy(phase = UpdatePhase.AVAILABLE, progress = 0f, downloadedBytes = 0L, error = "", message = "Download cancelled.") }
+                throw e
+            } catch (e: Exception) {
+                _updateState.update {
+                    it.copy(
+                        phase = UpdatePhase.AVAILABLE,
+                        progress = 0f,
+                        downloadedBytes = 0L,
+                        error = e.message?.takeIf { msg -> msg.isNotBlank() } ?: "Download failed. Please try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Opens Android's package installer for the verified APK; requests the one-time install permission if needed. */
+    fun installUpdate() {
+        val state = _updateState.value
+        val file = state.downloadPath.takeIf { it.isNotBlank() }?.let { java.io.File(it) }
+        if (file == null || !file.isFile) {
+            _updateState.update {
+                it.copy(
+                    phase = UpdatePhase.AVAILABLE,
+                    error = "The update file is missing. Download the update again before installing.",
+                )
+            }
+            return
+        }
+        if (!updateManager.canRequestPackageInstalls()) {
+            installAfterPermission = true
+            _updateState.update {
+                it.copy(
+                    phase = UpdatePhase.READY_TO_INSTALL,
+                    needsInstallPermission = true,
+                    error = "",
+                    message = "Allow installs from Let's Code, then come back \u2014 the installer opens automatically.",
+                )
+            }
+            if (!updateManager.openInstallPermissionSettings()) {
+                installAfterPermission = false
+                _updateState.update {
+                    it.copy(error = "Could not open Android's install permission screen. Open Settings \u2192 Apps \u2192 Let's Code \u2192 Install unknown apps.")
+                }
+            }
+            return
+        }
+        installAfterPermission = false
+        updateManager.openInstaller(file)
+            .onSuccess {
+                _updateState.update {
+                    it.copy(
+                        needsInstallPermission = false,
+                        error = "",
+                        message = "Installer opened. Confirm Install to finish \u2014 your notes, chats and settings stay.",
+                    )
+                }
+            }
+            .onFailure { e ->
+                _updateState.update { it.copy(error = e.message?.takeIf { msg -> msg.isNotBlank() } ?: "Could not open Android's installer.") }
+            }
+    }
+
+    /** Called from the lifecycle ON_RESUME: refreshes install permission and runs a throttled auto-check. */
+    fun onAppResumedForUpdate() {
+        val state = _updateState.value
+        if (state.phase == UpdatePhase.READY_TO_INSTALL) {
+            val canInstall = updateManager.canRequestPackageInstalls()
+            _updateState.update { it.copy(needsInstallPermission = !canInstall) }
+            if (canInstall && installAfterPermission) {
+                installAfterPermission = false
+                installUpdate()
+            }
+        }
+        autoCheckForUpdate()
+    }
+
+    fun setAutoUpdateCheck(enabled: Boolean) {
+        scope.launch {
+            settingsStore.update { it.copy(autoUpdateCheck = enabled) }
+            toast(if (enabled) "Automatic update checks are on." else "Automatic update checks are off.")
+            if (enabled && updateCheckJob?.isActive != true && updateDownloadJob?.isActive != true) {
+                _updateState.update { it.copy(checkedAt = 0L) }
+                checkForUpdate(silent = true)
+            }
+        }
+    }
 }

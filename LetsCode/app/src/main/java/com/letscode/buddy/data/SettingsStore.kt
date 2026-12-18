@@ -29,6 +29,8 @@ data class AppSettings(
     val dailyBriefMinute: Int = 8 * 60,
     val themeMode: String = "system",
     val dynamicColor: Boolean = false,
+    /** Automatically look for a newer release when the app opens / returns to the foreground. */
+    val autoUpdateCheck: Boolean = true,
     val speechRate: Float = 1.0f,
     val haptics: Boolean = true,
     val activeDocId: Long = -1L,
