@@ -1,0 +1,105 @@
+HACKNITE 2026 — PARTICIPANT HANDBOOK
+The 24-hour online buildathon for Gen AI agents. Everything about the event, in one place.
+
+1. WHAT HACKNITE IS
+HACKNITE is a 24-hour online hackathon (a "buildathon") for Gen AI agents. You build an AI agent that solves a problem you choose yourself. There is no given problem statement. It is free to enter and no card is needed. The event is fully online: kickoff, support and submission all happen online. The official website is https://hacknite-three.vercel.app.
+
+The event is open to solo builders and teams of up to four people. You can be a first-time hacker: the flow is a 24-hour sprint, a clear submission and two rounds of judging. You write the problem, build an agent that actually does the job, and explain it honestly in your build note and demo.
+
+2. KEY DATES AND TIMES (ALL UTC)
+Kickoff: Saturday 19 December 2026 at 20:00 UTC. The 24-hour clock starts for everyone at this moment.
+Submission closes: Sunday 20 December 2026 at 20:00 UTC. This is a hard deadline and the submission form closes at the 24-hour mark. The form timestamp is the official record. Late or incomplete entries are not reviewed. No late entries are accepted.
+
+The clock runs for 24 hours and does not pause. All schedule and submission times are listed in UTC. Convert UTC to your own time zone before you plan; for example, 20:00 UTC is 01:30 IST on the next day in India. The event website shows the official times.
+
+3. WHO CAN TAKE PART AND TRACKS
+Tracks: you pick one track at registration — Solo or Team. Your track is final.
+Solo track: you build alone.
+Team track: you build with up to 4 people. The maximum team size is 4 members. Every team member must be named at registration. Teams cannot add or replace members after kickoff. One person cannot be on two teams. Every team member must contribute to the work.
+
+Registration happens on the Participate page of https://hacknite-three.vercel.app. Pick Solo or Team and fill in the Google Form. Teams list every member. You must give a working email address: it is the only channel for judging and reward messages. Every visitor also gets a personal referral link; the home page and Participate page count opens, form starts and real registrations (no names or emails are shown).
+
+4. THE FREEWILL PROBLEM STATEMENT
+You write the problem yourself, at registration or before kickoff. It must be specific and testable. "Help people" is too vague. "Read a messy receipt folder and make a sorted monthly ledger" is specific and testable. You can sharpen the wording of your statement during the build, but you cannot change it to a different problem after submissions close. Your agent should solve that declared problem. Judges score problem clarity, so keep the statement short, concrete and measurable.
+
+5. HOW TO TAKE PART (STEP BY STEP)
+Step 1 — Register on the Participate page. Pick Solo or Team and submit the Google Form. List every team member (maximum 4) and use a working email.
+Step 2 — Declare your freewill problem statement: one specific, testable problem your Gen AI agent will solve.
+Step 3 — Build for 24 hours. Everything that is part of your agent (logic, prompts and interface) must be made during the 24-hour window. Use the Resources page for free tools and guides.
+Step 4 — Submit before the 24-hour mark at Sunday 20:00 UTC: repository link, demo link and a short build note.
+Step 5 — Wait for judging. Winners are announced after both judging rounds. Every valid submission gets written feedback, even if it does not pass Round 1.
+
+6. WHAT TO SUBMIT
+The submission form asks for:
+- Repository link — your code repository. Make sure judges can open it, or that the demo lets them see the work.
+- Demo link — a working demo or recorded demo video that shows the agent doing the task by itself. A demo that is private or broken at review time is replaced by the written build note, so test the link first.
+- Short build note — a truthful explanation of the problem, what your agent does, how it works, what you built during the 24-hour window, templates or boilerplate you used, and what is not finished. A build note that overstates what the agent does counts as a false submission.
+Submit through the official submission form before Sunday 20:00 UTC. The form timestamp is the official record. Late or incomplete entries are not reviewed. You keep ownership of your work; you allow HACKNITE to show your project name, description and demo to promote the event.
+
+7. BUILD RULES AND ORIGINALITY
+- All agent logic, prompts and interface work must be made during the 24-hour window (Saturday 19 December 20:00 UTC to Sunday 20 December 20:00 UTC).
+- Open-source libraries, model APIs, hosted services and public data are allowed.
+- Templates and boilerplate are allowed, but you must say so in the build note.
+- Submitting an existing product or a pre-built agent as new work is not allowed. Work built before the event window must not be presented as new; undisclosed pre-existing work can lead to removal.
+- Every team member must contribute.
+- One person cannot be on two teams. Teams cannot add or replace members after kickoff.
+- No unlawful, harmful or deceptive content.
+- Keep your repository history honest: HACKNITE checks originality and may ask for repository history, commit timestamps, a live walkthrough or a recorded demo. Refusing a check can lead to disqualification. Faked commits, demos or proof, plagiarism, or using another person's project without credit can lead to disqualification.
+
+8. EVENT SCHEDULE AND CHECKPOINTS (ALL TIMES UTC)
+Saturday 19 December 2026
+20:00 — Kickoff. The clock starts for everyone. Start building your Gen AI agent.
+23:00 — Checkpoint 1: your agent should finish one full task by itself. Get one complete end-to-end path working before adding extras.
+
+Sunday 20 December 2026
+02:00 — Checkpoint 2: freeze the feature list. Stop adding new features and make the demo path reliable.
+08:00 — Halfway mark: support pass. Post blockers, use the Resources page, and cut what cannot ship.
+19:00 — Final hour: write the build note, record the demo, push your repository, and check every submission link.
+20:00 — Submissions close. Hard deadline. No late entries.
+
+The checkpoints are there to protect your demo. An agent that reliably completes one clear task beats an ambitious agent that never works end to end.
+
+9. JUDGING AND FEEDBACK
+Judging has two rounds.
+Round 1 — AI screening. Every valid entry is scored on four points: problem clarity, agent behaviour, technical execution and originality. Clear problem statements, agents that actually do the task, solid engineering, and original work score best.
+Round 2 — Management review. The shortlist is checked by the management team. They read the build note, run the demo where possible, and decide the winners.
+Judges' decisions are final. Scores are not published one by one. Every valid submission gets written feedback, even if it does not pass Round 1. A demo that is private or broken at review time is replaced by the written build note.
+Disqualified entries get no prize and no feedback.
+
+10. PRIZE
+There is one prize only: a CommandCode subscription worth $10, for winners.
+- A solo winner gets one subscription.
+- In a winning team, every member gets one subscription of their own.
+There is no cash prize and no other credit. The email address you registered with is the only channel for reward messages.
+
+11. PROOF CHECKS AND DISQUALIFICATION
+HACKNITE checks that work is original. It may ask for repository history, commit timestamps, a live walkthrough or a recorded demo. Refusing a check can lead to disqualification. A build note that overstates what the agent does counts as a false submission.
+An entry can be removed from judging for:
+- Work built before the event window, not disclosed.
+- Plagiarism, or using another person's project without credit.
+- Faked commits, demos or proof.
+- Harassment of participants, judges or organisers.
+- Breaking these rules or a tool provider's terms.
+A disqualified entry gets no prize and no feedback.
+
+12. VENUE, COST AND WELLBEING
+HACKNITE is fully online. There is no physical venue, no travel and no food provided. Kickoff, support and submission all happen online through https://hacknite-three.vercel.app and the official channels. It is free: no card is needed. Take breaks, sleep if you can, and keep your build scope realistic for 24 hours. Save your work often and push to your repository early. Only use tools and services whose terms allow your use.
+
+13. SUPPORT AND OFFICIAL CONTACTS
+These are the only official contacts:
+- Email: heyvibecoders@atomicmail.io
+- Discord: https://discord.gg/jKFhDgPSB
+- Instagram: https://www.instagram.com/hacknite_htg
+Use the Resources page on the official website for free tools and guides. For submission problems, contact the official email before the deadline. The site may change the schedule, judges or prize structure if needed, with notice by email to registered participants. Full rules are on the Terms page of https://hacknite-three.vercel.app.
+
+14. QUICK FAQ
+What is HACKNITE? A 24-hour online buildathon for Gen AI agents, from Saturday 19 December 2026 20:00 UTC to Sunday 20 December 2026 20:00 UTC. You choose your own specific, testable problem.
+Is there a problem statement? No given problem. You write a freewill problem statement at registration or before kickoff; it must be specific and testable.
+Can I join alone? Yes. Pick the Solo track at registration. Teams can have up to 4 members, and every member must be listed at registration.
+Can I add a teammate after kickoff? No. Teams cannot add or replace members after kickoff, and one person cannot be on two teams.
+What does it cost? Nothing. It is free, no card needed.
+What do I submit? Repository link, demo link and a short build note, through the official submission form before Sunday 20:00 UTC.
+What happens if my demo link is broken? A demo that is private or broken at review time is replaced by the written build note.
+What is the prize? A $10 CommandCode subscription. A solo winner gets one; every member of a winning team gets one of their own. No cash and no other credit.
+When is kickoff and when is the deadline? Kickoff is Saturday 19 December 2026 at 20:00 UTC. Submission closes Sunday 20 December 2026 at 20:00 UTC. The clock runs 24 hours and does not pause.
+Who can I contact? Email heyvibecoders@atomicmail.io, Discord https://discord.gg/jKFhDgPSB, or Instagram https://www.instagram.com/hacknite_htg. Full rules are on the Terms page.

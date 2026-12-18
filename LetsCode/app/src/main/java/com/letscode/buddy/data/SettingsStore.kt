@@ -75,6 +75,42 @@ data class AppSettings(
     val syncedHandbookDocId: Long = -1L,
     /** Only download the optional on-device model over Wi-Fi (protects mobile data). */
     val wifiOnlyModelDownload: Boolean = true,
+    // ---- HACKNITE 2026 first-timer coach (v4.0) ----
+    /** Solo or Team (HACKNITE track; final at registration). */
+    val track: String = "Solo",
+    /** Beginner, Some experience or Experienced. */
+    val skillLevel: String = "Beginner",
+    /** Team size including the participant (1..4). */
+    val teamSize: Int = 1,
+    /** Roles, tools or languages the participant enjoys. */
+    val interests: String = "",
+    /** True once the first 30 minutes checklist has been seeded into tasks. */
+    val first30Seeded: Boolean = false,
+    /** One-time migration that aligns existing HackNite installs with the real 24-hour UTC window. */
+    val hackniteScheduleMigrated: Boolean = false,
+    /** Idea currently being scoped in Idea → MVP. */
+    val projectIdea: String = "",
+    /** Stack the participant plans to use. */
+    val projectStack: String = "",
+    /** What already works right now (used by the progress mirror, pitch coach and README). */
+    val projectNotes: String = "",
+    /** HACKNITE freewill problem statement (specific and testable). */
+    val submissionProblem: String = "",
+    /** Short build note for the final submission. */
+    val submissionBuildNote: String = "",
+    /** Last README drafted by the submission drafter (kept so it can be copied again). */
+    val readmeDraft: String = "",
+    /** Quiet hours: suppress non-urgent calls/notifications while sleeping. */
+    val quietHoursEnabled: Boolean = true,
+    val quietStartMinute: Int = 23 * 60,
+    val quietEndMinute: Int = 7 * 60,
+    /** Team Finder profile (visible on the event board when finderVisible is true). */
+    val finderSkills: String = "",
+    val finderInterests: String = "",
+    val finderTimezone: String = "",
+    val finderBio: String = "",
+    val finderLookingFor: String = "",
+    val finderVisible: Boolean = false,
 )
 
 class SettingsStore(private val context: Context) {
@@ -114,8 +150,26 @@ class SettingsStore(private val context: Context) {
         }
         // Invalid/retired time-zone ids fall back to "follow the phone".
         val timezoneId = com.letscode.buddy.core.TimeZones.sanitize(s.timezoneId)
-        return if (canonical != s.modelId || url != s.workerUrl || s.role != role || eventName != s.eventName || timezoneId != s.timezoneId) {
-            s.copy(modelId = canonical, workerUrl = url, role = role, eventName = eventName, timezoneId = timezoneId)
+        // v4.0: earlier builds shipped a fictional 36-hour local-time HackNite window. Align
+        // HackNite installs once with the real HACKNITE 2026 24-hour UTC window (19 Dec 20:00 UTC
+        // → 20 Dec 20:00 UTC). Custom event names are left untouched.
+        val hackNite = eventName.equals(com.letscode.buddy.core.HackNiteEvent.NAME, ignoreCase = true)
+        val migrated = if (hackNite && !s.hackniteScheduleMigrated) {
+            s.copy(
+                startAt = com.letscode.buddy.core.HackNiteEvent.START_AT,
+                deadlineAt = com.letscode.buddy.core.HackNiteEvent.DEADLINE_AT,
+                hackniteScheduleMigrated = true,
+                dismissedPlanKeys = emptyList(),
+            )
         } else s
+        return if (
+            migrated.modelId != s.modelId || migrated.workerUrl != s.workerUrl || migrated.role != s.role ||
+            migrated.eventName != s.eventName || migrated.timezoneId != s.timezoneId ||
+            migrated.startAt != s.startAt || migrated.deadlineAt != s.deadlineAt ||
+            migrated.hackniteScheduleMigrated != s.hackniteScheduleMigrated ||
+            migrated.dismissedPlanKeys != s.dismissedPlanKeys
+        ) {
+            migrated.copy(modelId = canonical, workerUrl = url, role = role, eventName = eventName, timezoneId = timezoneId)
+        } else migrated
     }
 }

@@ -90,7 +90,11 @@ object OrganizerHandbookSync {
 
         val oldActive = s.activeDocId
         val oldActiveExists = oldActive > 0 && runCatching { db.documentDao().get(oldActive) != null }.getOrDefault(false)
-        val shouldActivate = oldActive <= 0L || oldActive == oldId || !oldActiveExists
+        // On upgrade, an older bundled "HackNite 2026 Handbook" sample may still be active.
+        // The synced official handbook is newer, so activate it instead of leaving stale facts in front.
+        val activeIsOldSample = oldActive > 0 && oldActive != docId &&
+            runCatching { db.documentDao().get(oldActive)?.title?.startsWith("HackNite 2026 Handbook") == true }.getOrDefault(false)
+        val shouldActivate = oldActive <= 0L || oldActive == oldId || !oldActiveExists || activeIsOldSample
         settings.update {
             it.copy(
                 syncedHandbookSig = sig,

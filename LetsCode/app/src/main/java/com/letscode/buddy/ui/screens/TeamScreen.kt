@@ -145,7 +145,7 @@ fun TeamScreen(appVm: AppViewModel, onBack: () -> Unit) {
         val current = team
         if (current == null) {
             Text(
-                "Hackathons are team sports. Create a room or join with a 6-character code \u2014 teammates see the same checklist and can nudge each other like chat.",
+                "HACKNITE teams can have up to 4 members. Create a room or join with a 6-character code \u2014 teammates see the same checklist and can nudge each other like chat. (If you are registering a new HACKNITE team, remember every member must be listed at registration and teams can't add or replace members after kickoff.)",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -223,7 +223,7 @@ fun TeamScreen(appVm: AppViewModel, onBack: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${current.members.size} member${if (current.members.size == 1) "" else "s"} \u00b7 share this code to invite teammates",
+                        "${current.members.size} / 4 member${if (current.members.size == 1) "" else "s"} \u00b7 share this code to invite teammates",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

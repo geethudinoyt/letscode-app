@@ -206,6 +206,56 @@ class BuddyEngine(
         )
     }
 
+    /**
+     * General-purpose completion for the first-timer coach screens (MVP plan, pitch pack, judge
+     * roleplay, error explainer, crash course, README). Uses the on-device model first when it is
+     * installed and falls back to cloud AI; the caller labels the output as a general AI answer.
+     */
+    suspend fun complete(
+        system: String,
+        prompt: String,
+        maxTokens: Int = 800,
+        temperature: Double = 0.4,
+        onDelta: (String) -> Unit = {},
+    ): BuddyAnswer {
+        if (prompt.isBlank()) throw IllegalArgumentException("Missing coach prompt.")
+        val local = BuddyModels.byId(RuntimePrefs.activeModelId())
+        if (llm.ready) {
+            val localPrompt = system.trim() + "\n\n" + prompt.trim()
+            val raw: String? = try {
+                llm.generate(localPrompt, onDelta)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                if (BuildConfig.DEBUG) Log.d("BuddyEngine", "COACH local failed: ${t.message}")
+                if (cloudTarget() == null) throw t else null
+            }
+            if (raw != null) {
+                val text = TextGuard.trim(Prompting.cleanOutput(raw)).ifBlank { "I couldn't put that into words. Try again or tap the built-in plan." }
+                return BuddyAnswer(text, emptyList(), "${local.shortName} \u00b7 on-device")
+            }
+        }
+        val cloudT = cloudTarget() ?: throw ModelNotReadyException()
+        val res = cloud!!.aiAnswer(
+            base = cloudT.base,
+            code = cloudT.code,
+            system = system,
+            prompt = prompt,
+            maxTokens = maxTokens.coerceIn(120, 1400),
+            temperature = temperature,
+            timeoutMs = 45_000,
+        )
+        if (res is CloudResult.Ok) {
+            val text = TextGuard.trim(Prompting.cleanOutput(res.value.text))
+            if (text.isNotBlank()) {
+                streamText(text, onDelta)
+                return BuddyAnswer(text, emptyList(), "${prettyModelName(res.value.model)} \u00b7 Cloudflare Workers AI")
+            }
+        }
+        val cloudErr = (res as CloudResult.Err).message
+        throw IllegalStateException("AI couldn't be reached ($cloudErr). The built-in plan below still works.")
+    }
+
     private fun generalInstructions(s: AppSettings, spoken: Boolean = false): String = buildString {
         append("You are Buddy, a friendly, sharp assistant on ${s.name.ifBlank { "the user's" }}'s phone. ")
         append("Answer the user's question directly and helpfully using your own general knowledge. ")
@@ -477,24 +527,27 @@ class BuddyEngine(
         val deadlineText = if (s.deadlineAt > 0) "${TimeFmt.formatWeekday(s.deadlineAt)} ${TimeFmt.formatClock(s.deadlineAt)}" else "the deadline"
         return when (request.reason) {
             CallReason.EVENT_START -> (
-                "It is ${TimeFmt.formatDateTime(now)}. ${s.eventName} has officially just started. Give the kickoff briefing: when hacking begins, " +
-                    "the very next deadline they must hit, and one key rule to remember."
-                ) to "kickoff opening ceremony hacking begins check-in team formation deadline rules schedule first evening tracks"
+                "It is ${TimeFmt.formatDateTime(now)}. ${s.eventName} has officially just started. HACKNITE is a 24-hour online buildathon for Gen AI agents. " +
+                    "Give the kickoff briefing: that participants choose a specific testable freewill problem, that Checkpoint 1 is at 23:00 UTC (one full task by itself), " +
+                    "that submissions close Sunday 20 December at 20:00 UTC with repository link, demo link and a short build note, and that teams have up to 4 people. Keep it under 30 seconds."
+                ) to "kickoff 24-hour buildathon gen ai agents freewill problem statement checkpoint 1 23:00 utc submission repository demo build note prize tracks teams rules schedule"
             CallReason.DEADLINE_6H -> (
-                "Six hours remain before the submission portal closes at $deadlineText. Remind them to finish their demo video, " +
-                    "README (Problem, Solution, How to run, Resources and Licenses), repository link and working build, and to check the Submission Pack in the app."
-                ) to "what you must submit submission checklist demo video repository README judge access portal closes"
+                "Six hours remain before the submission form closes at $deadlineText. Remind them of the three things HACKNITE asks for: repository link, demo link and a short build note, " +
+                    "and to check README, run instructions and that the build note is honest about templates and unfinished parts. Point them to Submission Pack."
+                ) to "what to submit submission build note build note repository link demo link README templates judge access form closes"
             CallReason.DEADLINE_2H -> (
-                "Only two hours remain before the submission portal closes at $deadlineText. Remind them what must be submitted " +
-                    "and what to double-check before the portal locks."
-                ) to "what you must submit submission portal closes demo video repository README incomplete"
+                "Only two hours remain before the submission form closes at $deadlineText. This is panic mode: stop adding features, fix the missing submission items " +
+                    "and submit the repository link, demo link and short build note before the hard deadline. No late entries."
+                ) to "what to submit submission form closes demo link repository link build note incomplete deadline hard deadline"
             CallReason.DEADLINE_30M -> (
-                "Thirty minutes left before the submission portal locks at $deadlineText. Give a rapid final checklist reminder."
-                ) to "submission checklist before the deadline required items README demo video repository portal locks"
+                "Thirty minutes left before the HACKNITE submission form closes at $deadlineText. Give a rapid final checklist: submit the form NOW with repository link, demo link and build note, " +
+                    "open links in a private window, screenshot the confirmation. The form timestamp is the official record and late entries are not reviewed."
+                ) to "submission checklist before the deadline required items repository link demo link build note form timestamp no late entries"
             CallReason.DAILY_BRIEF -> (
-                "Today is ${TimeFmt.formatDate(now)}, day $dayNo of ${s.eventName}. Give the morning briefing for today: the key times on today's schedule, " +
-                    "what to focus on today, and the next deadline (submissions close $deadlineText)."
-                ) to "key dates times mentorship office hours checkpoint meals judging demo showcase today schedule submission deadline"
+                "Today is ${TimeFmt.formatDate(now)}, day $dayNo of ${s.eventName}. Give the morning briefing for today: the official checkpoints in UTC and local time " +
+                    "(Checkpoint 1 23:00 UTC, Checkpoint 2 02:00 UTC, halfway 08:00 UTC, final hour 19:00 UTC, submissions close Sunday 20:00 UTC), " +
+                    "what to focus on today, and the next deadline. Keep it under 30 seconds."
+                ) to "key dates times schedule checkpoints halfway final hour submission deadline repository demo build note today"
             CallReason.TEST -> (
                 "This is a short test call to check the phone line. Say hello, mention this is a test call, " +
                     "and remind them that Buddy will call when the hackathon starts."
@@ -543,8 +596,8 @@ class BuddyEngine(
             append("You read a hackathon handbook and write the participant's to-do list. ")
             append("From the excerpts below, pick the 5 to 7 most important actions a participant must take, in time order. ")
             append("Write each action on its own line with exactly two | characters, like these examples:\n")
-            append("Register your team | Friday 19:30 | 2 to 4 members on the portal\n")
-            append("Upload the demo video | Sunday 09:00 | 3 minutes max, MP4\n")
+            append("Get one full task working | Sat 23:00 UTC | Checkpoint 1, agent finishes one task by itself\n")
+            append("Submit repository, demo and build note | Sun 20:00 UTC | HACKNITE form closes, hard deadline\n")
             append("Keep each action short and start it with a verb. Do not number the lines. No bullets, no intro, no markdown.")
         }
         val prompt = Prompting.userPrompt(instructions, "HANDBOOK EXCERPTS:\n$excerptText", emptyList(), "Write the to-do list now.")

@@ -53,49 +53,48 @@ object HackathonPlan {
             out += PlannedCall(key, title, subtitle, note, reason, at)
         }
 
-        // ---- Milestones relative to the event window ----
+        // ---- Official HACKNITE 2026 checkpoints (HACKNITE runs 24h: start + 3h / 6h / 12h,
+        //      final hour at deadline - 1h). For other windows the same offsets apply and anything
+        //      outside the window is skipped. Milestones are placed FIRST so meals/breaks yield.
+        if (deadlineAt - startAt > 3 * 3_600_000L) {
+            add(
+                "plan_milestone_checkpoint1",
+                "Checkpoint 1 \u00b7 one full task",
+                "Your agent should finish one full task by itself \u2014 get one end-to-end path working",
+                "Checkpoint 1. Your agent should finish one full task by itself. Open Idea \u2192 MVP in Hackathon HQ if you need to cut scope, then prove the end-to-end path with one prepared example. Do not add features yet.",
+                CallReason.MILESTONE,
+                startAt + 3 * 3_600_000L,
+            )
+        }
+        if (deadlineAt - startAt > 6 * 3_600_000L) {
+            add(
+                "plan_milestone_checkpoint2",
+                "Checkpoint 2 \u00b7 freeze features",
+                "Freeze the feature list and make the demo path reliable",
+                "Checkpoint 2. Freeze the feature list. Stop adding features and make the demo path reliable: run your prepared example from a fresh start until it works every time. Then record a quick demo and start the build note.",
+                CallReason.MILESTONE,
+                startAt + 6 * 3_600_000L,
+                avoidCollisions = true,
+            )
+        }
+        if (deadlineAt - startAt > 12 * 3_600_000L) {
+            add(
+                "plan_milestone_halfway",
+                "Halfway mark \u00b7 support pass",
+                "Post blockers, check the progress mirror, and cut what cannot ship",
+                "Halfway mark. Post blockers in Team Room or Get unstuck, use the Resources page, and cut what cannot ship. Open the progress mirror to see what a judge already loves \u2014 and the one next tiny step.",
+                CallReason.MILESTONE,
+                startAt + 12 * 3_600_000L,
+                avoidCollisions = true,
+            )
+        }
         add(
-            "plan_milestone_team",
-            "Team check-in",
-            "Make sure your 2\u20134 person team is registered and your roster is locked",
-            "Quick team check-in. Make sure everyone is registered on the portal, pick a team lead, and agree on one idea before you go deep.",
+            "plan_milestone_final_hour",
+            "Final hour \u00b7 build note + demo",
+            "Write the build note, record the demo, push your repo, check every link",
+            "Final hour. Stop building. Write the short build note (problem, what the agent does, what you built in the window, templates used), record the demo, push your repository and check every submission link in a private window. Submissions close in 60 minutes \u2014 no late entries.",
             CallReason.MILESTONE,
-            startAt + 90 * 60_000L,
-        )
-        add(
-            "plan_milestone_checkpoint",
-            "Mid-sprint checkpoint",
-            "Share a one-page progress note and grab mentor feedback",
-            "Mid-sprint checkpoint. Stop for two minutes, write a one-page progress note, and grab mentor feedback while there is still time to act on it.",
-            CallReason.MILESTONE,
-            startAt + 27 * 3_600_000L,
-            avoidCollisions = true,
-        )
-        add(
-            "plan_milestone_draft",
-            "Upload a working draft",
-            "Get a working draft into the portal before the late-night crunch",
-            "Upload a working draft now. The portal accepts updates, so lock in something that runs before the late-night crunch.",
-            CallReason.MILESTONE,
-            startAt + 29 * 3_600_000L + 30 * 60_000L,
-            avoidCollisions = true,
-        )
-        add(
-            "plan_milestone_freeze",
-            "Feature freeze \u2014 polish time",
-            "Stop adding features; fix the demo path, README and video",
-            "Feature freeze. Stop adding new features. Fix the demo path, finish the README, and make sure the build you submit actually runs.",
-            CallReason.MILESTONE,
-            deadlineAt - 12 * 3_600_000L,
-            avoidCollisions = true,
-        )
-        add(
-            "plan_milestone_demo",
-            "Record your 3-minute demo",
-            "Show the working app \u2014 upload the video and add the link",
-            "Record your three-minute demo video now. Show the working app, upload it, and paste the link into your submission.",
-            CallReason.MILESTONE,
-            deadlineAt - 6 * 3_600_000L,
+            deadlineAt - 3_600_000L,
             avoidCollisions = true,
         )
 
@@ -115,6 +114,7 @@ object HackathonPlan {
                 "Breakfast time. Step away from the laptop, eat something proper and grab a coffee \u2014 the next sprint starts after you refuel.",
                 CallReason.MEAL,
                 at(8, 10),
+                avoidCollisions = true,
             )
             add(
                 "plan_meal_lunch_$epochDay",
@@ -123,6 +123,7 @@ object HackathonPlan {
                 "Lunch time. Take a real break away from the screen, eat well and stretch your legs. You will think clearer after.",
                 CallReason.MEAL,
                 at(13, 0),
+                avoidCollisions = true,
             )
             val dinnerAt = if (day == startDate) at(20, 30) else at(20, 0)
             add(
@@ -132,17 +133,17 @@ object HackathonPlan {
                 "Dinner time. Fuel up, hydrate and take a proper break. The code will still be here in twenty minutes.",
                 CallReason.MEAL,
                 dinnerAt,
+                avoidCollisions = true,
             )
-            if (day != startDate) {
-                add(
-                    "plan_meal_midnight_$epochDay",
-                    "Midnight fuel",
-                    "Snacks, tea and coffee are available \u2014 hydrate too",
-                    "Midnight fuel check. Grab a snack and some water, stretch your back, and decide whether to push on or grab a short sleep.",
-                    CallReason.MEAL,
-                    at(0, 30),
-                )
-            }
+            add(
+                "plan_meal_midnight_$epochDay",
+                "Midnight fuel",
+                "Snacks, tea and coffee are available \u2014 hydrate too",
+                "Midnight fuel check. Grab a snack and some water, stretch your back, and decide whether to push on or grab a short sleep.",
+                CallReason.MEAL,
+                at(0, 30),
+                avoidCollisions = true,
+            )
             day = day.plusDays(1)
         }
 
@@ -158,6 +159,8 @@ object HackathonPlan {
             )
             for ((h, m, slot) in slots) {
                 val t = day.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+                // Never put a stretch break on top of kickoff or the final submission crunch.
+                if (abs(t - startAt) < 30 * 60_000L || abs(t - deadlineAt) < 30 * 60_000L) continue
                 add(
                     "plan_break_${slot}_$epochDay",
                     "Stretch & hydrate break",

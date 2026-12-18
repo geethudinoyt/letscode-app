@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import com.letscode.buddy.ai.BuddyModels
 import com.letscode.buddy.ai.ModelState
 import com.letscode.buddy.core.CallReason
+import com.letscode.buddy.core.CoachLogic
+import com.letscode.buddy.core.HackNiteEvent
 import com.letscode.buddy.core.HandbookHealth
 import com.letscode.buddy.core.PermissionChecks
 import com.letscode.buddy.core.SubmissionPack
@@ -115,6 +117,8 @@ fun HomeScreen(
     onOpenTeam: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
     onAskBuddy: (String) -> Unit = {},
+    onOpenHq: () -> Unit = {},
+    onOpenHqRoute: (String) -> Unit = {},
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -124,6 +128,9 @@ fun HomeScreen(
     }
     val keyboard = LocalSoftwareKeyboardController.current
     var askText by rememberSaveable { mutableStateOf("") }
+    val panic = HackNiteEvent.inPanicWindow(now, settings.deadlineAt)
+    val submitReport = SubmissionPack.evaluate(settings)
+    val mirror = CoachLogic.progressMirror(settings, tasks, now)
     fun submitAsk() {
         val q = askText.trim()
         if (q.isEmpty()) return
@@ -202,6 +209,20 @@ fun HomeScreen(
 
         Spacer(Modifier.height(14.dp))
 
+        // ---------------------------------------------------------------- submission panic mode
+        // In the last two hours the clock and schedule step back; missing checks and the next
+        // 15 minutes step forward.
+        if (panic) {
+            HomePanicCard(
+                settings = settings,
+                report = submitReport,
+                now = now,
+                onOpenPanic = { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PANIC) },
+                onOpenSubmission = onOpenSubmission,
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+
         // ---------------------------------------------------------------- slim reliability banner
         val ctx = LocalContext.current
         if (settings.workerUrl.isNotBlank()) {
@@ -271,45 +292,56 @@ fun HomeScreen(
             )
         }
 
+        Spacer(Modifier.height(20.dp))
+
+        // ---------------------------------------------------------------- progress mirror
+        ProgressMirrorCard(
+            mirror = mirror,
+            panic = panic,
+            hoursLeft = CoachLogic.hoursLeft(settings.deadlineAt, now),
+            onOpen = { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PROGRESS) },
+        )
+
         Spacer(Modifier.height(22.dp))
 
-        // ---------------------------------------------------------------- up next
+        // ---------------------------------------------------------------- up next (hidden in panic mode)
         val upcoming = schedules.filter { it.enabled && it.triggerAt > now }.take(3)
-        SectionHeader(
-            title = "Up next",
-            actionLabel = if (schedules.isNotEmpty()) "Plan" else null,
-            onAction = onOpenPlan,
-        )
-        Spacer(Modifier.height(10.dp))
-        if (upcoming.isEmpty()) {
-            SurfaceCard(onClick = onOpenPlan, padding = PaddingValues(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    Text(
-                        "No calls armed \u2014 add a reminder or update your event times in Plan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
+        if (!panic) {
+            SectionHeader(
+                title = "Up next",
+                actionLabel = if (schedules.isNotEmpty()) "Plan" else null,
+                onAction = onOpenPlan,
+            )
+            Spacer(Modifier.height(10.dp))
+            if (upcoming.isEmpty()) {
+                SurfaceCard(onClick = onOpenPlan, padding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        Text(
+                            "No calls armed \u2014 add a reminder or update your event times in Plan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    upcoming.forEach { call -> UpcomingRow(call = call, now = now) }
                 }
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                upcoming.forEach { call -> UpcomingRow(call = call, now = now) }
-            }
+            Spacer(Modifier.height(22.dp))
         }
 
-        Spacer(Modifier.height(22.dp))
-
         // ---------------------------------------------------------------- Hackathon HQ
-        val submitReport = SubmissionPack.evaluate(settings)
         SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Hackathon HQ", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "Submission checks, team room and mentor help.",
+                        if (submitReport.allReady) "Submission checks all ready \u00b7 pitch coach, progress mirror, Team Finder and more."
+                        else "Submission ${submitReport.ready}/${submitReport.total} \u00b7 MVP planner, pitch coach, stuck triage, progress mirror, panic mode & more.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -317,27 +349,27 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(12.dp))
             PrimaryButton(
-                text = if (submitReport.allReady) "Submission Pack \u00b7 ready \u2713" else "Submission Pack \u00b7 ${submitReport.ready}/${submitReport.total} ready",
-                onClick = onOpenSubmission,
+                text = if (panic) "Open panic mode" else if (submitReport.allReady) "Open Hackathon HQ \u00b7 ready \u2713" else "Open Hackathon HQ \u00b7 ${submitReport.ready}/${submitReport.total} ready",
+                onClick = if (panic) { { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PANIC) } } else onOpenHq,
                 modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Rounded.CheckCircle,
-                container = if (submitReport.allReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                contentColor = if (submitReport.allReady) Color(0xFF04231B) else MaterialTheme.colorScheme.onPrimary,
+                container = if (panic) MaterialTheme.colorScheme.error else if (submitReport.allReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                contentColor = if (panic) MaterialTheme.colorScheme.onError else if (submitReport.allReady) Color(0xFF04231B) else MaterialTheme.colorScheme.onPrimary,
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton(
-                    text = "Team Room",
-                    onClick = onOpenTeam,
+                    text = "I'm stuck",
+                    onClick = { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.STUCK) },
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Forum,
+                    icon = Icons.Rounded.PhoneInTalk,
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
                 GhostButton(
-                    text = "Get unstuck",
-                    onClick = onOpenHelp,
+                    text = if (panic) "All tools" else "Pitch coach",
+                    onClick = { if (panic) onOpenHq() else onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PITCH) },
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.PhoneInTalk,
+                    icon = Icons.Rounded.AutoAwesome,
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -348,53 +380,54 @@ fun HomeScreen(
         // ---------------------------------------------------------------- Buddy Agent / autopilot
         val planned = schedules.filter { it.key.startsWith("plan_") && it.enabled && it.triggerAt > now }
         val nextPlanned = planned.minByOrNull { it.triggerAt }
-        SurfaceCard(padding = PaddingValues(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Buddy Agent", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Pill(
-                    text = if (autoPlan) "AUTOPILOT ON" else "READY",
-                    tint = if (autoPlan) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary,
-                    container = if (autoPlan) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
+        if (!panic) {
+            SurfaceCard(padding = PaddingValues(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Buddy Agent", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Pill(
+                        text = if (autoPlan) "AUTOPILOT ON" else "READY",
+                        tint = if (autoPlan) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary,
+                        container = if (autoPlan) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    when {
+                        autoPlan && planned.isNotEmpty() ->
+                            "${planned.size} calls planned. Next: ${nextPlanned?.title?.take(32)} ${nextPlanned?.let { TimeFmt.relative(it.triggerAt, now) }.orEmpty()}."
+                        autoPlan -> "Autopilot is on. Nothing left to plan in this event window."
+                        else -> "Reminders, breaks, focus sessions and a full hackathon autopilot."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(12.dp))
+                PrimaryButton(
+                    text = if (autoPlan) "Rebuild hackathon plan" else "Turn on hackathon autopilot",
+                    onClick = onAutoPlan,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.AutoAwesome,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(
+                        text = "Focus 50 min",
+                        onClick = { onAgentCommand("Start a 50-minute focus session") },
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.Schedule,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                    GhostButton(
+                        text = "Break in 30m",
+                        onClick = { onAgentCommand("Break in 30 minutes") },
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.Alarm,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    autoPlan && planned.isNotEmpty() ->
-                        "${planned.size} calls planned. Next: ${nextPlanned?.title?.take(32)} ${nextPlanned?.let { TimeFmt.relative(it.triggerAt, now) }.orEmpty()}."
-                    autoPlan -> "Autopilot is on. Nothing left to plan in this event window."
-                    else -> "Reminders, breaks, focus sessions and a full hackathon autopilot."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(
-                text = if (autoPlan) "Rebuild hackathon plan" else "Turn on hackathon autopilot",
-                onClick = onAutoPlan,
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.AutoAwesome,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(
-                    text = "Focus 50 min",
-                    onClick = { onAgentCommand("Start a 50-minute focus session") },
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Schedule,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-                GhostButton(
-                    text = "Break in 30m",
-                    onClick = { onAgentCommand("Break in 30 minutes") },
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Alarm,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            Spacer(Modifier.height(22.dp))
         }
-
-        Spacer(Modifier.height(22.dp))
 
         // ---------------------------------------------------------------- active handbook / empty state
         val doc = activeDoc
@@ -680,6 +713,118 @@ private fun SlimRow(
             )
             Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+@Composable
+private fun HomePanicCard(
+    settings: AppSettings,
+    report: com.letscode.buddy.core.SubmissionReport,
+    now: Long,
+    onOpenPanic: () -> Unit,
+    onOpenSubmission: () -> Unit,
+) {
+    val left = HackNiteEvent.remainingMs(now, settings.deadlineAt)
+    val steps = CoachLogic.panicNext15(settings, report, now)
+    SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.65f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "SUBMISSION PANIC MODE",
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f),
+            )
+            Pill(
+                text = "${CoachLogic.fmtSpan(left)} left",
+                tint = MaterialTheme.colorScheme.error,
+                container = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (report.allReady) "All checks ready \u2014 submit now." else "${report.missing.size} of ${report.total} checks still missing",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (report.missing.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                report.missing.joinToString(" \u00b7 ") { it.label },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (steps.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "First ${steps.first().minutes} min: ${steps.first().text}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        PrimaryButton(
+            text = "Open panic mode \u00b7 next 15 minutes",
+            onClick = onOpenPanic,
+            modifier = Modifier.fillMaxWidth(),
+            container = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        )
+        Spacer(Modifier.height(6.dp))
+        GhostButton(
+            text = "Missing checks (${report.ready}/${report.total} ready)",
+            onClick = onOpenSubmission,
+            modifier = Modifier.fillMaxWidth(),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun ProgressMirrorCard(
+    mirror: com.letscode.buddy.core.CoachLogic.ProgressSummary,
+    panic: Boolean,
+    hoursLeft: Double,
+    onOpen: () -> Unit,
+) {
+    SurfaceCard(onClick = onOpen, padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "PROGRESS MIRROR",
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.weight(1f),
+            )
+            Pill(
+                text = "${mirror.percentile}% judge-ready",
+                tint = MaterialTheme.colorScheme.secondary,
+                container = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (panic) "Submit what you have. Do not add features." else "You're further than you think.",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            mirror.nudge,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            mirror.nextAction,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            mirror.rubric.joinToString("  \u00b7  ") { (if (it.ready) "\u2713 " else "\u25cb ") + it.label },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

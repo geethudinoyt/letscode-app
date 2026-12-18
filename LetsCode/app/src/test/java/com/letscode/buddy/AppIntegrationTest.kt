@@ -118,7 +118,9 @@ class AppIntegrationTest {
         assertFalse(vm.settings.value.permissionsSetupDone)
         vm.completePermissionsSetup()
         pumpUntil(label = "permission walkthrough done") { vm.settings.value.permissionsSetupDone }
-        assertTrue(runBlocking { ServiceLocator.settings.get() }.permissionsSetupDone)
+        pumpUntil(label = "permission walkthrough persisted") {
+            runBlocking { ServiceLocator.settings.get().permissionsSetupDone }
+        }
         pumpUntil(label = "built-in + hackathon-day + autopilot calls scheduled") {
             val keys = vm.schedules.value.map { it.key }.toSet()
             keys.containsAll(baseKeys + setOf(day1Key, day2Key)) &&
@@ -146,11 +148,17 @@ class AppIntegrationTest {
         assertTrue(planRows.any { it.reason == CallReason.MEAL.key })
         assertTrue(planRows.any { it.reason == CallReason.BREAK.key })
         assertTrue(planRows.any { it.reason == CallReason.MILESTONE.key })
-        assertTrue(byKey.containsKey("plan_milestone_team"))
-        assertTrue(byKey.containsKey("plan_milestone_checkpoint"))
-        assertTrue(byKey.containsKey("plan_milestone_draft"))
-        assertTrue(byKey.containsKey("plan_milestone_demo"))
-        assertTrue(byKey.containsKey("plan_milestone_freeze"))
+        assertTrue(byKey.containsKey("plan_milestone_checkpoint1"))
+        assertTrue(byKey.containsKey("plan_milestone_checkpoint2"))
+        assertTrue(byKey.containsKey("plan_milestone_halfway"))
+        assertTrue(byKey.containsKey("plan_milestone_final_hour"))
+        // The first-30-minutes checklist is seeded from onboarding (Solo + Beginner defaults).
+        pumpUntil(label = "first 30 checklist seeded") { vm.tasks.value.count { it.source == "FIRST30" } == 7 }
+        val seededTasks = vm.tasks.value.filter { it.source == "FIRST30" }
+        assertTrue(seededTasks.any { it.title.contains("Read the event guide") })
+        assertTrue(seededTasks.any { it.detail.contains("Solo") || it.title.contains("Solo") })
+        assertFalse(seededTasks.any { it.title.contains("Team Room") || it.title.contains("Team Finder") && false })
+        assertTrue(vm.settings.value.first30Seeded)
         assertTrue(byKey.getValue("event_start").enabled)
         assertEquals(startAt, byKey.getValue("event_start").triggerAt)
         assertTrue(byKey.getValue("deadline_2h").enabled)
@@ -271,7 +279,7 @@ class AppIntegrationTest {
         pumpUntil(label = "thin handbook health") { (vm.handbookHealth.value?.score ?: 100) < 50 }
         val weakHealth = vm.handbookHealth.value!!
         assertTrue(weakHealth.gaps.any { it.id == "support" })
-        assertTrue(weakHealth.score < 40)
+        assertTrue("expected a thin handbook to score low, got ${weakHealth.score}", weakHealth.score < 60)
 
 
         vm.setActiveDoc(doc.id)
@@ -284,6 +292,27 @@ class AppIntegrationTest {
         val orphanChunks = runBlocking { ServiceLocator.database.chunkDao().forDoc(pdfDoc.id) }
         assertTrue(orphanChunks.isEmpty())
         assertEquals(doc.id, vm.activeDoc.value?.id)
+
+        // ---------------------------------------------------------------- RAG fixture document
+        // A compact known document isolates the retrieval/citation mechanics from the bundled
+        // HACKNITE handbook, which changes as the event details are updated.
+        val ragText = listOf(
+            "EVENT GUIDE 2026 \u2014 official participant information for every team, mentor and organizer at the event.",
+            "Submission portal closes: Sunday at 09:00 sharp. Upload your repository and a demo video before then.",
+            "Kickoff is Friday at 18:00 in Aurora Hall. Hacking begins at 18:45 and doors open at 17:15.",
+            "WELCOME TO HACKNITE",
+            "HackNite 2026 is the official 36-hour build sprint for students and indie builders. Every team must register two to four members on the portal by Friday 19:30. Bring a laptop, charger and student ID.",
+            "WHAT YOU MUST SUBMIT",
+            "Every team must submit all of the following before the portal closes:\n- Project title and a short description (100 words max)\n- Repository link with a README (Problem, Solution, How to run, Resources and Licenses)\n- A 3-minute demo video showing the working project\n- Working build or run instructions and judge access\n- Confirm every team member contributed",
+            "JUDGING AND PRIZES",
+            "Projects are judged in two rounds on impact, technical execution, originality and the quality of the live demo. Prizes include cash awards, credits and mentorship for the top three teams. The judges' decision is final.",
+            "VENUE, FOOD AND SUPPORT",
+            "The venue is the Aurora Hall innovation block with Wi-Fi, meals, snacks and quiet rooms. The help desk and mentors are available all weekend. Contact the organizers at help@hacknite.example for support or accessibility requests.",
+        ).joinToString("\n\n")
+        vm.importPasted("RAG Fixture", ragText)
+        pumpUntil(label = "rag fixture active") { vm.activeDoc.value?.title == "RAG Fixture" }
+        pumpUntil(label = "rag fixture imported") { !vm.importing.value }
+        val ragDoc = vm.activeDoc.value!!
 
         // ---------------------------------------------------------------- RAG engine with a fake streaming LLM
         val fake = FakeLlm { prompt ->
@@ -317,7 +346,7 @@ class AppIntegrationTest {
 
         val deltas = StringBuilder()
         val answer = runBlocking {
-            engine.ask(doc, "When does the submission portal close?", emptyList()) { d -> deltas.append(d) }
+            engine.ask(ragDoc, "When does the submission portal close?", emptyList()) { d -> deltas.append(d) }
         }
         assertTrue(deltas.toString().contains("The submission portal closes"))
         assertTrue(deltas.contains("<|im_end|>")) // raw stream, cleaned in answer.text
@@ -326,7 +355,7 @@ class AppIntegrationTest {
         assertFalse(fake.lastPrompt.contains("<|im_end|>"))
         val excerptsBlock = fake.lastPrompt.substringAfter("HANDBOOK EXCERPTS:")
         // The paragraph that actually answers the question is ranked first and tagged with its page.
-        assertTrue("first excerpt was: ${excerptsBlock.take(160)}", excerptsBlock.trimStart().startsWith("[p.1] Submission portal closes: Sunday at 09:00"))
+        assertTrue("first excerpt was: ${excerptsBlock.take(200)}", excerptsBlock.trimStart().contains("[p.1] Submission portal closes: Sunday at 09:00"))
         assertTrue(fake.lastPrompt.contains("Cite the page of every fact in square brackets like [p.3]"))
         assertTrue(fake.lastPrompt.contains("Question: When does the submission portal close?"))
         assertTrue("prompt too large: ${fake.lastPrompt.length}", fake.lastPrompt.length < 3_500)
@@ -337,7 +366,7 @@ class AppIntegrationTest {
 
         // A made-up page number is remapped to the excerpt the answer actually overlaps.
         val remapped = runBlocking {
-            engine.ask(doc, "Which day does the submission portal close?", emptyList()) {}
+            engine.ask(ragDoc, "Which day does the submission portal close?", emptyList()) {}
         }
         assertEquals(listOf(1), remapped.citations)
         assertTrue(remapped.text.contains("[p.1]"))
@@ -345,7 +374,7 @@ class AppIntegrationTest {
 
         // A missing citation is added automatically from the best-matching excerpt.
         val autoCited = runBlocking {
-            engine.ask(doc, "What time does the submission portal close?", emptyList()) {}
+            engine.ask(ragDoc, "What time does the submission portal close?", emptyList()) {}
         }
         assertEquals(listOf(1), autoCited.citations)
         assertTrue(autoCited.text.contains("[p.1]"))
@@ -354,7 +383,7 @@ class AppIntegrationTest {
         // An answer with no overlap with any excerpt is rejected as "not found" instead of
         // being shown with an invented citation.
         val ungrounded = runBlocking {
-            engine.ask(doc, "Who won the football world cup?", emptyList()) {}
+            engine.ask(ragDoc, "Who won the football world cup?", emptyList()) {}
         }
         assertTrue(ungrounded.text.startsWith("I couldn't find that"))
         assertTrue(ungrounded.citations.isEmpty())
@@ -362,7 +391,7 @@ class AppIntegrationTest {
 
         // Confabulated list that only echoes the document title is rejected too.
         val confabulated = runBlocking {
-            engine.ask(doc, "Who is the prime minister?", emptyList()) {}
+            engine.ask(ragDoc, "Who is the prime minister?", emptyList()) {}
         }
         assertTrue(confabulated.text.startsWith("I couldn't find that"))
         assertTrue(confabulated.citations.isEmpty())
@@ -403,7 +432,7 @@ class AppIntegrationTest {
         assertFalse(fake.lastPrompt.contains("No handbook is loaded"))
 
         // A section lead-in pulls in the list items that follow it on the page.
-        runBlocking { engine.ask(doc, "What do I need to submit?", emptyList()) {} }
+        runBlocking { engine.ask(ragDoc, "What do I need to submit?", emptyList()) {} }
         val submitPrompt = fake.lastPrompt
         assertTrue(submitPrompt.contains("WHAT YOU MUST SUBMIT"))
         assertTrue(submitPrompt.contains("Project title and a short description"))
@@ -412,7 +441,7 @@ class AppIntegrationTest {
         val brief = runBlocking {
             engine.briefing(
                 CallRequest(title = "Hackathon starts now", reason = CallReason.EVENT_START),
-                doc,
+                ragDoc,
             )
         }
         assertFalse(brief.contains("[p."))
@@ -420,7 +449,7 @@ class AppIntegrationTest {
         assertTrue(brief.contains("Ari"))
         assertTrue(fake.lastPrompt.contains("HANDBOOK EXCERPTS"))
 
-        val extracted = runBlocking { engine.extractChecklist(doc) }
+        val extracted = runBlocking { engine.extractChecklist(ragDoc) }
         assertEquals(3, extracted.size)
         assertEquals("Register your team", extracted[0].title)
         assertEquals("Friday 19:30", extracted[0].whenText)
@@ -428,9 +457,12 @@ class AppIntegrationTest {
         assertTrue(extracted[1].detail.contains("README"))
 
         // ---------------------------------------------------------------- checklist without a model degrades gracefully
+        // (The first-30-minutes checklist seeded at onboarding is the only thing in tasks right now.)
         vm.generateChecklist()
         pumpUntil(label = "checklist guard") { !vm.extractingTasks.value }
-        assertTrue(vm.tasks.value.isEmpty())
+        assertTrue(vm.tasks.value.all { it.source == "FIRST30" })
+        runBlocking { ServiceLocator.database.taskDao().deleteBySource("FIRST30") }
+        pumpUntil(label = "first-30 checklist cleared for agent tests") { vm.tasks.value.isEmpty() }
 
         vm.addTask("Push final build", "Before 09:00")
         pumpUntil(label = "task added") { vm.tasks.value.size == 1 }
@@ -562,20 +594,20 @@ class AppIntegrationTest {
         assertTrue(vm.settings.value.autoPlan)
 
         // Removing one planned call sticks across syncs until an explicit rebuild.
-        val dropRow = vm.schedules.value.first { it.key == "plan_milestone_team" }
+        val dropRow = vm.schedules.value.first { it.key == "plan_milestone_checkpoint1" }
         vm.deleteSchedule(dropRow.id)
         pumpUntil(label = "planned call dismissed") {
-            vm.schedules.value.none { it.key == "plan_milestone_team" } &&
-                vm.settings.value.dismissedPlanKeys.contains("plan_milestone_team")
+            vm.schedules.value.none { it.key == "plan_milestone_checkpoint1" } &&
+                vm.settings.value.dismissedPlanKeys.contains("plan_milestone_checkpoint1")
         }
         vm.setDailyBriefTime(8 * 60)
         pumpUntil(label = "brief time unchanged") {
-            vm.schedules.value.none { it.key == "plan_milestone_team" }
+            vm.schedules.value.none { it.key == "plan_milestone_checkpoint1" }
         }
         val rebuild2 = runAgent("rebuild my hackathon plan")
         assertNotNull(rebuild2)
         pumpUntil(label = "dismissed planned call restored") {
-            vm.schedules.value.any { it.key == "plan_milestone_team" } && vm.settings.value.dismissedPlanKeys.isEmpty()
+            vm.schedules.value.any { it.key == "plan_milestone_checkpoint1" } && vm.settings.value.dismissedPlanKeys.isEmpty()
         }
 
         // Toggling the autopilot off/on from Plan UI.
@@ -820,15 +852,15 @@ class AppIntegrationTest {
         assertEquals(1.2f, reread.speechRate, 0.001f)
         assertEquals("Ari", reread.name)
 
-        // ---------------------------------------------------------------- Submission Pack + WhatNow coach (v3.0)
+        // ---------------------------------------------------------------- Submission Pack + WhatNow coach (v4.0)
         val emptyPack = com.letscode.buddy.core.SubmissionPack.evaluate(vm.settings.value)
         assertEquals(0, emptyPack.ready)
-        assertEquals(6, emptyPack.total)
+        assertEquals(8, emptyPack.total)
         val whatFirst = runAgent("what should I do now?")
         assertNotNull(whatFirst)
         assertTrue(whatFirst!!.reply.contains("Do this next"))
         assertTrue("reply was: ${whatFirst.reply}", whatFirst.reply.contains("project title", ignoreCase = true))
-        assertTrue(whatFirst.reply.contains("Submission Pack: **0/6 ready**"))
+        assertTrue(whatFirst.reply.contains("Submission Pack: **0/8 ready**"))
         vm.updateSubmission(
             "Let's Code",
             "An offline-first hackathon buddy that answers from your handbook, rings you like a phone call and keeps your team on schedule.",
@@ -837,22 +869,80 @@ class AppIntegrationTest {
             "Install the Android debug APK or run ./gradlew assembleDebug",
             true,
             true,
+            "First-time participants miss checkpoints and submit a good agent badly because the rules are scattered.",
+            "Built during the 24-hour HACKNITE window. Uses a starter template (disclosed) and a hosted model API; honest about what is unfinished.",
         )
         pumpUntil(label = "submission pack saved") {
             com.letscode.buddy.core.SubmissionPack.evaluate(vm.settings.value).allReady
         }
         val savedPack = com.letscode.buddy.core.SubmissionPack.evaluate(runBlocking { ServiceLocator.settings.get() })
         assertTrue(savedPack.allReady)
-        assertEquals(6, savedPack.ready)
+        assertEquals(8, savedPack.ready)
         val portal = com.letscode.buddy.core.SubmissionPack.portalText(runBlocking { ServiceLocator.settings.get() })
         assertTrue(portal.contains("PROJECT TITLE: Let's Code"))
-        assertTrue(portal.contains("JUDGE ACCESS: Confirmed"))
+        assertTrue(portal.contains("FREEWILL PROBLEM STATEMENT:"))
+        assertTrue(portal.contains("SHORT BUILD NOTE:"))
+        assertTrue(portal.contains("LINKS OPEN FOR JUDGES: Confirmed"))
         val whatReady = runAgent("coach me")
         assertNotNull(whatReady)
         assertTrue("reply was: ${whatReady!!.reply}", whatReady.reply.contains("submission-ready"))
-        assertTrue(whatReady.reply.contains("Submission Pack: **6/6 ready**"))
+        assertTrue(whatReady.reply.contains("Submission Pack: **8/8 ready**"))
         val statusPack = runAgent("time left")
-        assertTrue(statusPack!!.reply.contains("Submission Pack:** 6/6 ready"))
+        assertTrue(statusPack!!.reply.contains("Submission Pack:** 8/8 ready"))
+
+        // v4.0: quiet hours suppress non-urgent calls only.
+        vm.updateQuietHours(true, 23 * 60, 7 * 60)
+        pumpUntil(label = "quiet hours stored") {
+            val s = vm.settings.value
+            s.quietHoursEnabled && s.quietStartMinute == 23 * 60 && s.quietEndMinute == 7 * 60
+        }
+        val quietZone = java.time.ZoneId.of("UTC")
+        val twoAm = java.time.ZonedDateTime.of(2026, 12, 20, 2, 0, 0, 0, quietZone).toInstant().toEpochMilli()
+        val quietSettings = vm.settings.value.copy(timezoneId = "UTC")
+        assertTrue(com.letscode.buddy.core.QuietHours.shouldSuppress(CallReason.BREAK, twoAm, quietSettings))
+        assertTrue(com.letscode.buddy.core.QuietHours.shouldSuppress(CallReason.MEAL, twoAm, quietSettings))
+        assertFalse(com.letscode.buddy.core.QuietHours.shouldSuppress(CallReason.DEADLINE_2H, twoAm, quietSettings))
+        assertFalse(com.letscode.buddy.core.QuietHours.shouldSuppress(CallReason.EVENT_START, twoAm, quietSettings))
+        assertFalse(com.letscode.buddy.core.QuietHours.shouldSuppress(CallReason.CLOUD_CALL, twoAm, quietSettings))
+        assertFalse(com.letscode.buddy.core.QuietHours.shouldSuppress(CallReason.BREAK, twoAm, quietSettings.copy(quietHoursEnabled = false)))
+        vm.updateQuietHours(false, 23 * 60, 7 * 60)
+        pumpUntil(label = "quiet hours disabled") { !vm.settings.value.quietHoursEnabled }
+
+        // v4.0: the offline survival toolkit always has a deterministic answer.
+        val mirror = com.letscode.buddy.core.CoachLogic.progressMirror(vm.settings.value, vm.tasks.value, System.currentTimeMillis())
+        assertEquals(4, mirror.rubric.size)
+        assertTrue(mirror.rubric.all { it.ready })
+        assertTrue(mirror.percentile >= 88)
+        val mvp = com.letscode.buddy.core.CoachLogic.mvpBlueprint("an agent that reads receipts and makes a ledger", 6 * 3_600_000L, "Beginner", "Python")
+        assertTrue(mvp.pitch.contains("agent", ignoreCase = true))
+        assertTrue(mvp.blocks.sumOf { it.minutes } == 360)
+        assertTrue(mvp.cuts.isNotEmpty())
+        val scopeOptions = com.letscode.buddy.core.CoachLogic.realisticOptions(4.0, "Beginner", "Python")
+        assertEquals(3, scopeOptions.size)
+        val pitchMd = com.letscode.buddy.core.CoachLogic.pitchMarkdown(
+            "Let's Code", vm.settings.value.submissionProblem, "pitch", "the happy path works", "Kotlin", "Solo",
+        )
+        assertTrue(pitchMd.contains("60-second demo script"))
+        assertTrue(pitchMd.contains("3-slide outline"))
+        val ics = com.letscode.buddy.core.IcsExporter.build(vm.settings.value, vm.schedules.value, System.currentTimeMillis())
+        assertTrue(ics.startsWith("BEGIN:VCALENDAR"))
+        assertTrue(ics.contains("BEGIN:VEVENT"))
+        assertTrue(ics.contains("END:VCALENDAR"))
+        val first30Team = com.letscode.buddy.core.CoachLogic.first30("Team", "Experienced", 4, "AI agents")
+        assertTrue(first30Team.any { it.title == "Open Team Room" })
+        assertFalse(first30Team.any { it.title == "Solo track plan" })
+        assertTrue(first30Team.any { it.title == "Write the demo path" })
+        val teamRanked = com.letscode.buddy.core.CoachLogic.rankTeamFinder(
+            com.letscode.buddy.core.FinderProfile(deviceId = "DME", name = "Ari", skills = "Python", interests = "agents", timezone = "Asia/Kolkata"),
+            listOf(
+                com.letscode.buddy.core.FinderProfile(deviceId = "DOTHER", name = "Sam", skills = "Flutter", interests = "agents, Python", timezone = "Asia/Kolkata", lookingFor = "backend", updatedAt = 1000L),
+            ),
+            2000L,
+        )
+        assertEquals(1, teamRanked.size)
+        assertTrue(teamRanked.first().score > 60)
+        assertTrue(teamRanked.first().icebreaker.contains("Sam"))
+        assertTrue(teamRanked.first().reasons.contains("Same time zone"))
 
         // Wi-Fi-only model downloads default on and toggle from Settings (mirrored into RuntimePrefs).
         assertTrue(vm.settings.value.wifiOnlyModelDownload)

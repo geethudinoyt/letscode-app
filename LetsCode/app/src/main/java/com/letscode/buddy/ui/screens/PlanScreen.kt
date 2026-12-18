@@ -112,7 +112,9 @@ fun PlanScreen(
     onPreviewCall: (CallReason) -> Unit,
     onOpenDocs: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSetQuietHours: (Boolean, Int, Int) -> Unit = { _, _, _ -> },
 ) {
+    val context = LocalContext.current
     val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
         while (true) {
             kotlinx.coroutines.delay(30_000)
@@ -135,9 +137,17 @@ fun PlanScreen(
                 Text("Stay ahead of the clock", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Turn your handbook into a checklist and decide exactly when Buddy should ring you. Wall-clock times use ${com.letscode.buddy.core.TimeZones.label(com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId))} \u2014 change it in Settings \u2192 Time zone.",
+                    "Turn your handbook into a checklist and decide exactly when Buddy should ring you. Official HACKNITE times are UTC; wall-clock calls use ${com.letscode.buddy.core.TimeZones.label(com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId))} \u2014 change it in Settings \u2192 Time zone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "Export schedule to calendar (.ics)",
+                    onClick = { com.letscode.buddy.ui.ShareUtils.exportCalendar(context, settings, schedules) },
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = MaterialTheme.colorScheme.primary,
+                    icon = Icons.Rounded.Schedule,
                 )
             }
         }
@@ -162,7 +172,7 @@ fun PlanScreen(
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Auto-schedules stretch breaks, meals, hydration and milestone calls (team check-in, checkpoint, demo) across your event.",
+                            "Auto-schedules stretch breaks, meals, hydration and official HACKNITE checkpoint calls (Checkpoint 1, freeze features, halfway support pass, final hour) across your event.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -200,6 +210,11 @@ fun PlanScreen(
                     }
                 }
             }
+        }
+
+        // ------------------------------------------------------------ quiet hours
+        item(key = "quiet-hours") {
+            QuietHoursCard(settings = settings, onSetQuietHours = onSetQuietHours)
         }
 
         // ------------------------------------------------------------ AI checklist
@@ -786,4 +801,61 @@ private fun AddCallDialog(onDismiss: () -> Unit, onConfirm: (String, String, Lon
             TextButton(onClick = onDismiss) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         },
     )
+}
+
+@Composable
+private fun QuietHoursCard(
+    settings: AppSettings,
+    onSetQuietHours: (Boolean, Int, Int) -> Unit,
+) {
+    val quietNow = com.letscode.buddy.core.QuietHours.inWindow(
+        System.currentTimeMillis(), settings.quietStartMinute, settings.quietEndMinute,
+        com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId),
+    )
+    SurfaceCard(padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconTile(Icons.Rounded.Snooze, tint = MaterialTheme.colorScheme.tertiary, size = 42.dp)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Quiet hours", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    if (settings.quietHoursEnabled && quietNow) {
+                        Pill("QUIET NOW", tint = MaterialTheme.colorScheme.tertiary, container = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f))
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "No stretch breaks, meals, focus reminders, custom reminders or organizer messages buzz you during these hours. Kickoff, deadline warnings, official checkpoints, organizer calls and test calls always ring.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.quietHoursEnabled,
+                onCheckedChange = { onSetQuietHours(it, settings.quietStartMinute, settings.quietEndMinute) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                ),
+            )
+        }
+        if (settings.quietHoursEnabled) {
+            Spacer(Modifier.height(8.dp))
+            TimeOfDayField(
+                label = "Quiet from",
+                minuteOfDay = settings.quietStartMinute,
+                onChange = { onSetQuietHours(true, it, settings.quietEndMinute) },
+                supporting = "Non-urgent calls paused from ${com.letscode.buddy.core.QuietHours.formatMinute(settings.quietStartMinute)}.",
+            )
+            Spacer(Modifier.height(4.dp))
+            TimeOfDayField(
+                label = "Quiet until",
+                minuteOfDay = settings.quietEndMinute,
+                onChange = { onSetQuietHours(true, settings.quietStartMinute, it) },
+                supporting = "Calls resume at ${com.letscode.buddy.core.QuietHours.formatMinute(settings.quietEndMinute)}. Uses your chosen time zone.",
+            )
+        }
+    }
 }

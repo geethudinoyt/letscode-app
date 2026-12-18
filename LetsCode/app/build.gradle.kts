@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -14,8 +14,8 @@ android {
         applicationId = "com.letscode.buddy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "3.2.0"
+        versionCode = 16
+        versionName = "4.0.0"
         // Built-in Control Room: every install joins this Worker automatically (no pairing codes).
         buildConfigField("String", "DEFAULT_WORKER_URL", "\"https://letscode-buddy.djalokyt27.workers.dev\"")
     }
@@ -24,7 +24,7 @@ android {
         release {
             // Lightweight core APK: R8-minified, resource-shrunk, arm64-v8a only (modern Android
             // phones) and compressed native libs so the download stays small. The on-device AI
-            // model itself is never bundled — it is an optional download inside the app.
+            // model itself is never bundled â€” it is an optional download inside the app.
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false

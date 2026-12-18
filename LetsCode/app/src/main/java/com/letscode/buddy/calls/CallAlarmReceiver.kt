@@ -51,21 +51,28 @@ class CallAlarmReceiver : BroadcastReceiver() {
                     else -> dao.upsert(row.copy(enabled = false))
                 }
 
-                if (reason == CallReason.CLOUD_MESSAGE) {
-                    // Message-type reminder from the control room: heads-up notification, not a ring.
-                    CallNotifier.showReminder(app, row.title, row.note.ifBlank { row.subtitle }, row.key)
-                } else if (AppVisibility.resumed) {
-                    // The app is on screen: ring directly in-app instead of double-ringing
-                    // through a notification + in-app ringtone.
-                    CallCoordinator.ring(request)
-                } else {
-                    CallNotifier.showIncoming(app, request)
+                val settingsNow = ServiceLocator.settings.get()
+                val quietSuppressed = com.letscode.buddy.core.QuietHours.shouldSuppress(reason, now, settingsNow)
+                if (!quietSuppressed) {
+                    if (reason == CallReason.CLOUD_MESSAGE) {
+                        // Message-type reminder from the control room: heads-up notification, not a ring.
+                        CallNotifier.showReminder(app, row.title, row.note.ifBlank { row.subtitle }, row.key)
+                    } else if (AppVisibility.resumed) {
+                        // The app is on screen: ring directly in-app instead of double-ringing
+                        // through a notification + in-app ringtone.
+                        CallCoordinator.ring(request)
+                    } else {
+                        CallNotifier.showIncoming(app, request)
+                    }
+                } else if (reason == CallReason.CLOUD_MESSAGE) {
+                    // Quiet hours: keep the message in the in-app notification centre but do not
+                    // buzz the phone. (The delivery receipt below stops it being re-sent.)
                 }
 
                 if (isCloud) {
                     val cloudId = row.key.removePrefix("cloud_")
                     runCatching { ServiceLocator.database.cloudEventDao().updateStatus(cloudId, "delivered") }
-                    val s = ServiceLocator.settings.get()
+                    val s = settingsNow
                     val base = ServiceLocator.cloudClient.normalizeBase(s.workerUrl)
                     val deviceId = ServiceLocator.cloudClient.normalizeCode(s.deviceId)
                     if (base.isNotBlank() && ServiceLocator.cloudClient.validCode(deviceId)) {

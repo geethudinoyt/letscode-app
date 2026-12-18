@@ -98,6 +98,12 @@ class UiSmokeTest {
         assertTrue(showsText("Submission deadline"))
         assertTrue(showsText("Wake me when it starts"))
 
+        clickText("Next: how you build")
+        waitText("Let's tune your coach.")
+        assertTrue(showsText("Track"))
+        assertTrue(showsText("Solo"))
+        assertTrue(showsText("Team"))
+        assertTrue(showsText("Experience"))
         clickText("Start hacking")
 
         // ---------------------------------------------------------------- first-run permissions
@@ -120,8 +126,15 @@ class UiSmokeTest {
         assertTrue(showsText("Call me now"))
         assertTrue(showsText("Ring in 10s"))
         assertTrue(showsText("Ask Buddy anything", substring = true))
+        // v4.0: the first-30-minutes checklist adapts to Solo + Beginner and is seeded into Plan.
+        assertTrue(showsText("PROGRESS MIRROR", substring = true))
+        assertTrue(showsText("Hackathon HQ", substring = true))
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Action plan"))
+        assertTrue(showsText("Read the event guide", substring = true))
+        assertTrue(showsText("Solo track plan", substring = true))
 
         // Load the bundled sample handbook from the empty state (scroll it into view first).
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Add a handbook (optional)"))
         clickText("Load sample", scrollFirst = true)
         waitText("HackNite 2026 Handbook", timeoutMs = 15_000)
         waitText("Active handbook")
@@ -182,9 +195,9 @@ class UiSmokeTest {
         planList.performScrollToNode(hasText("Scheduled calls"))
         assertTrue(showsText("Scheduled calls"))
         assertTrue(showsText("Ring in 10s"))
-        // The autopilot schedules breaks, meals and milestone calls into the same list.
-        planList.performScrollToNode(hasText("Team check-in"))
-        assertTrue(showsText("Team check-in"))
+        // The autopilot schedules the official HACKNITE checkpoints plus breaks/meals in the same list.
+        planList.performScrollToNode(hasText("Checkpoint 1 \u00b7 one full task"))
+        assertTrue(showsText("Checkpoint 1 \u00b7 one full task"))
         planList.performScrollToNode(hasText("Stretch & hydrate break"))
         assertTrue(showsText("Stretch & hydrate break"))
         planList.performScrollToNode(hasText("Hackathon starts now"))

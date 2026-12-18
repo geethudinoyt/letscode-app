@@ -485,6 +485,107 @@ class CloudClient {
         }
     }
 
+    // ---------------------------------------------------------------- Team Finder (v4.0)
+
+    private fun parseFinderProfile(el: kotlinx.serialization.json.JsonElement?): com.letscode.buddy.core.FinderProfile? {
+        val o = runCatching { el?.jsonObject }.getOrNull() ?: return null
+        fun str(k: String) = o[k]?.jsonPrimitive?.contentOrNull ?: ""
+        val id = str("deviceId")
+        if (id.isBlank()) return null
+        return com.letscode.buddy.core.FinderProfile(
+            deviceId = id,
+            name = str("name"),
+            track = str("track").ifBlank { "Team" },
+            skills = str("skills"),
+            interests = str("interests"),
+            timezone = str("timezone"),
+            bio = str("bio"),
+            lookingFor = str("lookingFor"),
+            updatedAt = o["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+        )
+    }
+
+    suspend fun finderList(base: String, deviceId: String): CloudResult<List<com.letscode.buddy.core.FinderProfile>> = withContext(Dispatchers.IO) {
+        try {
+            val raw = postJson(
+                "$base/api/room/finder/list",
+                buildJsonObject { put("deviceId", deviceId) },
+                connectMs = 5000,
+                readMs = 15_000,
+            )
+            val obj = parseObj(raw)
+            if (raw.code !in 200..299 || obj == null || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+                return@withContext CloudResult.Err(errorMessage(raw), raw.code)
+            }
+            val list = obj["profiles"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty().mapNotNull { parseFinderProfile(it) }
+            CloudResult.Ok(list)
+        } catch (e: Throwable) {
+            CloudResult.Err(friendly(e))
+        }
+    }
+
+    suspend fun finderUpsert(base: String, profile: com.letscode.buddy.core.FinderProfile): CloudResult<com.letscode.buddy.core.FinderProfile> = withContext(Dispatchers.IO) {
+        try {
+            val raw = postJson(
+                "$base/api/room/finder/upsert",
+                buildJsonObject {
+                    put("deviceId", profile.deviceId)
+                    put("name", profile.name.take(40))
+                    put("track", profile.track.take(12))
+                    put("skills", profile.skills.take(160))
+                    put("interests", profile.interests.take(160))
+                    put("timezone", profile.timezone.take(48))
+                    put("bio", profile.bio.take(240))
+                    put("lookingFor", profile.lookingFor.take(120))
+                },
+                connectMs = 5000,
+                readMs = 15_000,
+            )
+            val obj = parseObj(raw)
+            if (raw.code !in 200..299 || obj == null || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+                return@withContext CloudResult.Err(errorMessage(raw), raw.code)
+            }
+            val saved = parseFinderProfile(obj["profile"])
+            if (saved != null) CloudResult.Ok(saved) else CloudResult.Ok(profile.copy(updatedAt = System.currentTimeMillis()))
+        } catch (e: Throwable) {
+            CloudResult.Err(friendly(e))
+        }
+    }
+
+    suspend fun finderRemove(base: String, deviceId: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            postJson(
+                "$base/api/room/finder/remove",
+                buildJsonObject { put("deviceId", deviceId) },
+                connectMs = 5000,
+                readMs = 10_000,
+            ).code in 200..299
+        }.getOrDefault(false)
+    }
+
+    suspend fun finderWave(base: String, fromDeviceId: String, fromName: String, targetDeviceId: String, message: String): CloudResult<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val raw = postJson(
+                "$base/api/room/finder/wave",
+                buildJsonObject {
+                    put("deviceId", fromDeviceId)
+                    put("name", fromName.take(40))
+                    put("targetId", targetDeviceId)
+                    put("message", message.take(400))
+                },
+                connectMs = 5000,
+                readMs = 15_000,
+            )
+            val obj = parseObj(raw)
+            if (raw.code !in 200..299 || obj == null || obj["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+                return@withContext CloudResult.Err(errorMessage(raw), raw.code)
+            }
+            CloudResult.Ok(true)
+        } catch (e: Throwable) {
+            CloudResult.Err(friendly(e))
+        }
+    }
+
     /** Delivery receipt: tells the Control Room this phone has delivered [id]. */
     suspend fun ackDevice(base: String, deviceId: String, id: String): Boolean = withContext(Dispatchers.IO) {
         runCatching {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.letscode.buddy.core.CoachLogic
+import com.letscode.buddy.core.HackNiteEvent
 import com.letscode.buddy.core.SubmissionPack
 import com.letscode.buddy.data.AppSettings
 import com.letscode.buddy.ui.components.BuddyTextField
@@ -60,49 +63,66 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
- * "Submission Pack" (v3.0): one screen to assemble everything the portal asks for, see live
- * pass/fail checks against the handbook's submission rules, copy a portal-ready block and run
- * the 3-minute demo timer. Fields auto-save when you close the screen.
+ * Submission Pack for HACKNITE 2026: problem statement, title/description, repository link, demo
+ * link, short build note, run instructions, README and judge-open links — with live checks, the
+ * 3-minute demo rehearsal timer, a portal-ready copy/share block and a shortcut into the AI
+ * README drafter and panic mode.
  */
 @Composable
 fun SubmissionScreen(
     settings: AppSettings,
     onBack: () -> Unit,
-    onSave: (title: String, pitch: String, repo: String, video: String, build: String, readme: Boolean, judge: Boolean) -> Unit,
+    onSave: (
+        title: String, pitch: String, repo: String, video: String, build: String, readme: Boolean, judge: Boolean,
+        problem: String, buildNote: String,
+    ) -> Unit,
+    onOpenReadme: () -> Unit = {},
+    onOpenPanic: () -> Unit = {},
 ) {
     var title by rememberSaveable(settings.submissionTitle) { mutableStateOf(settings.submissionTitle) }
     var pitch by rememberSaveable(settings.submissionPitch) { mutableStateOf(settings.submissionPitch) }
+    var problem by rememberSaveable(settings.submissionProblem) { mutableStateOf(settings.submissionProblem) }
     var repo by rememberSaveable(settings.submissionRepo) { mutableStateOf(settings.submissionRepo) }
     var video by rememberSaveable(settings.submissionVideo) { mutableStateOf(settings.submissionVideo) }
     var build by rememberSaveable(settings.submissionBuild) { mutableStateOf(settings.submissionBuild) }
+    var buildNote by rememberSaveable(settings.submissionBuildNote) { mutableStateOf(settings.submissionBuildNote) }
     var readme by rememberSaveable(settings.submissionReadme) { mutableStateOf(settings.submissionReadme) }
     var judge by rememberSaveable(settings.submissionJudgeAccess) { mutableStateOf(settings.submissionJudgeAccess) }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(5_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    val panic = HackNiteEvent.inPanicWindow(now, settings.deadlineAt)
+    val left = HackNiteEvent.remainingMs(now, settings.deadlineAt)
 
-    val draft = remember(title, pitch, repo, video, build, readme, judge) {
+    val draft = remember(title, pitch, problem, repo, video, build, buildNote, readme, judge) {
         settings.copy(
             submissionTitle = title,
             submissionPitch = pitch,
+            submissionProblem = problem,
             submissionRepo = repo,
             submissionVideo = video,
             submissionBuild = build,
+            submissionBuildNote = buildNote,
             submissionReadme = readme,
             submissionJudgeAccess = judge,
         )
     }
     val report = remember(draft) { SubmissionPack.evaluate(draft) }
     val words = report.wordCount
-    val dirty = title != settings.submissionTitle || pitch != settings.submissionPitch || repo != settings.submissionRepo ||
-        video != settings.submissionVideo || build != settings.submissionBuild || readme != settings.submissionReadme ||
-        judge != settings.submissionJudgeAccess
+    val dirty = title != settings.submissionTitle || pitch != settings.submissionPitch || problem != settings.submissionProblem ||
+        repo != settings.submissionRepo || video != settings.submissionVideo || build != settings.submissionBuild ||
+        buildNote != settings.submissionBuildNote || readme != settings.submissionReadme || judge != settings.submissionJudgeAccess
 
-    fun save() = onSave(title, pitch, repo, video, build, readme, judge)
+    fun save() = onSave(title, pitch, repo, video, build, readme, judge, problem, buildNote)
     fun close() {
         if (dirty) save()
         onBack()
     }
-    // Android Back closes the Submission Pack (saving edits) instead of leaving the app.
     BackHandler { close() }
 
     // ---- demo timer (3:00) ----
@@ -144,6 +164,18 @@ fun SubmissionScreen(
                 tint = progressTint,
                 container = progressTint.copy(alpha = 0.14f),
             )
+        }
+
+        if (panic) {
+            SurfaceCard(padding = PaddingValues(14.dp), borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Final stretch · ${CoachLogic.fmtSpan(left)} left", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Text("Stop adding features. Missing checks: ${report.missing.joinToString { it.label }.ifBlank { "none — submit now!" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    GhostButton("Panic mode", onOpenPanic, tint = MaterialTheme.colorScheme.error)
+                }
+            }
         }
 
         // ------------------------------------------------------------ readiness
@@ -198,7 +230,7 @@ fun SubmissionScreen(
                 Column(Modifier.weight(1f)) {
                     Text("3-minute demo timer", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "Structure: problem \u2192 working demo \u2192 stack \u2192 impact.",
+                        "Structure: problem \u2192 live agent run \u2192 stack & proof \u2192 what's next.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -259,6 +291,18 @@ fun SubmissionScreen(
                 onValueChange = { title = it.take(80) },
                 placeholder = "Project title",
                 modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            BuddyTextField(
+                value = problem,
+                onValueChange = { problem = it.take(400) },
+                placeholder = "Freewill problem statement — one specific, testable sentence (who + task + result)",
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
+                textStyle = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(8.dp))
             BuddyTextField(
@@ -282,11 +326,21 @@ fun SubmissionScreen(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
+            Spacer(Modifier.height(10.dp))
+            GhostButton(
+                text = "Draft description + README with AI",
+                onClick = onOpenReadme,
+                modifier = Modifier.fillMaxWidth(),
+                tint = MaterialTheme.colorScheme.primary,
+                icon = Icons.Rounded.AutoAwesome,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text("Opens the drafter with your notes — it never invents links or results.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         // ------------------------------------------------------------ links & confirmations
         SurfaceCard(padding = PaddingValues(16.dp)) {
-            Text("Links & deliverables", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text("Links, deliverables & build note", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(8.dp))
             BuddyTextField(
                 value = repo,
@@ -301,7 +355,7 @@ fun SubmissionScreen(
             BuddyTextField(
                 value = video,
                 onValueChange = { video = it.take(300) },
-                placeholder = "Demo video link (unlisted YouTube / Drive)",
+                placeholder = "Demo link (unlisted YouTube / Drive / live URL)",
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
@@ -311,22 +365,37 @@ fun SubmissionScreen(
             BuddyTextField(
                 value = build,
                 onValueChange = { build = it.take(300) },
-                placeholder = "Build: APK link, deployed URL or run instructions",
+                placeholder = "Run command, deployed URL or APK link",
                 modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
-                ),
+                textStyle = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            BuddyTextField(
+                value = buildNote,
+                onValueChange = { buildNote = it.take(1200) },
+                placeholder = "Short build note: problem, what the agent does, what you built in the 24h window, templates/boilerplate used, what's unfinished",
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false,
+                minLines = 4,
+                maxLines = 8,
+                textStyle = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${buildNote.trim().length} characters" + if (buildNote.trim().length < 40) " \u2014 at least 40 recommended" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (buildNote.trim().length >= 40) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             SubmitToggleRow(
-                title = "README has all 4 sections",
-                body = "Problem \u00b7 Solution \u00b7 How to run \u00b7 Resources and Licenses",
+                title = "README is ready in the repository",
+                body = "Problem \u00b7 Solution \u00b7 Demo \u00b7 How to run \u00b7 Built during HACKNITE \u00b7 Templates & licenses",
                 checked = readme,
                 onCheckedChange = { readme = it },
             )
             SubmitToggleRow(
-                title = "Judge access confirmed",
-                body = "Repository is public or judges have read access before the deadline",
+                title = "Repo & demo open for judges",
+                body = "Both links open in a private window without requesting access",
                 checked = judge,
                 onCheckedChange = { judge = it },
             )
@@ -371,7 +440,7 @@ fun SubmissionScreen(
             )
         }
         Text(
-            "Everything stays on this phone until you paste it into the official portal. Always double-check the portal before the deadline.",
+            "HACKNITE submission needs your repository link, demo link and short build note through the official form before Sunday 20 December 2026, 20:00 UTC. The form timestamp is the official record. Late or incomplete entries are not reviewed. This pack stays on your phone.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

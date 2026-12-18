@@ -271,6 +271,12 @@ export class ControlRoom extends DurableObject {
     return Array.isArray(h) ? h : [];
   }
 
+  /** Team Finder board: opt-in participant profiles (no emails), one per device. */
+  async _finder() {
+    const f = await this.ctx.storage.get("finder");
+    return Array.isArray(f) ? f : [];
+  }
+
   async _addenda() {
     const a = await this.ctx.storage.get("addenda");
     return Array.isArray(a) ? a : [];
@@ -662,7 +668,7 @@ export class ControlRoom extends DurableObject {
           existing.name = name;
           existing.lastSeen = now;
         } else {
-          if (target.members.length >= 12) return json({ ok: false, error: "That team already has 12 members." }, 409);
+          if (target.members.length >= 4) return json({ ok: false, error: "Teams can have up to 4 members (HACKNITE rule)." }, 409);
           target.members.push({ id: deviceId, name, status: "building", note: "", lastSeen: now });
         }
         target.updatedAt = now;
@@ -813,6 +819,74 @@ export class ControlRoom extends DurableObject {
       return json({ ok: false, error: "Unknown help action" }, 404);
     }
 
+    // ---- Team Finder board (v4.0): opt-in profiles for solo/remote participants
+    if (url.pathname.startsWith("/finder/") && request.method === "POST") {
+      const action = url.pathname.slice("/finder/".length);
+      let finder = (await this._finder()).filter((p) => p && p.deviceId && now - (p.updatedAt || 0) < 7 * 24 * 3600 * 1000);
+      if (action === "list") {
+        const profiles = finder
+          .filter((p) => now - (p.updatedAt || 0) <= 36 * 3600 * 1000)
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+          .slice(0, 120);
+        return json({ ok: true, profiles });
+      }
+      const deviceId = String(body.deviceId ?? "").trim().toUpperCase();
+      if (!DEVICE_ID_RE.test(deviceId)) return json({ ok: false, error: "Invalid device id" }, 400);
+      if (action === "remove") {
+        finder = finder.filter((p) => p.deviceId !== deviceId);
+        await this.ctx.storage.put("finder", finder);
+        return json({ ok: true, removed: true });
+      }
+      if (action === "upsert") {
+        const text = (k, n) => String(body[k] ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+        const prev = finder.find((p) => p.deviceId === deviceId) || {};
+        const profile = {
+          deviceId,
+          name: text("name", 40) || prev.name || "Hacker",
+          track: text("track", 12) === "Solo" ? "Solo" : "Team",
+          skills: text("skills", 160),
+          interests: text("interests", 160),
+          timezone: text("timezone", 48),
+          bio: text("bio", 240),
+          lookingFor: text("lookingFor", 120),
+          updatedAt: now,
+        };
+        if (!profile.skills && !profile.interests && !profile.bio) {
+          return json({ ok: false, error: "Add at least your skills, interests or a short bio so teammates can match with you." }, 400);
+        }
+        finder = finder.filter((p) => p.deviceId !== deviceId);
+        finder.push(profile);
+        if (finder.length > 300) finder = finder.slice(finder.length - 300);
+        await this.ctx.storage.put("finder", finder);
+        return json({ ok: true, profile });
+      }
+      if (action === "wave") {
+        const targetId = String(body.targetId ?? "").trim().toUpperCase();
+        if (!DEVICE_ID_RE.test(targetId)) return json({ ok: false, error: "Pick a teammate first." }, 400);
+        if (targetId === deviceId) return json({ ok: false, error: "That's your own profile." }, 400);
+        const fromName = String(body.name ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || "A builder";
+        const message = String(body.message ?? "").replace(/\s+/g, " ").trim().slice(0, 400) || "Hey! Want to team up for HACKNITE?";
+        let items = await this._items();
+        const item = {
+          id: crypto.randomUUID(),
+          kind: "message",
+          title: "Team Finder hello · " + fromName,
+          body: message,
+          at: now,
+          createdAt: now,
+          cancelled: false,
+          source: "team-finder",
+          to: targetId,
+        };
+        items.push(item);
+        if (items.length > ROOM_MAX_ITEMS) items = items.slice(items.length - ROOM_MAX_ITEMS);
+        await this.ctx.storage.put("items", items);
+        this._push((id) => id === targetId, { type: "item", item: { ...item, deliveredAt: null } });
+        return json({ ok: true, sent: 1 });
+      }
+      return json({ ok: false, error: "Unknown finder action" }, 404);
+    }
+
     // ---- organizer handbook publishing + inline gap answers (v3.0)
     if (url.pathname === "/handbook" && request.method === "POST") {
       const textValue = String(body.text ?? "").replace(/\r\n/g, "\n").trim();
@@ -823,6 +897,11 @@ export class ControlRoom extends DurableObject {
       const version = prev && Number(prev.version) ? Number(prev.version) + 1 : 1;
       const handbook = { version, title, text: textValue, updatedAt: now };
       await this.ctx.storage.put("handbook", handbook);
+      // Publishing a new official handbook can clear stale FAQ addenda from an older edition.
+      if (body.clearAddenda === true) {
+        await this.ctx.storage.put("addenda", []);
+        await this.ctx.storage.put("addendaRev", (await this._addendaRev()) + 1);
+      }
       // Wake every connected phone to pull the new version right away.
       this._push(() => true, { type: "handbook" });
       return json({ ok: true, handbook: { version, title, updatedAt: now, length: textValue.length } });
@@ -1307,7 +1386,7 @@ export default {
       }
 
       if (
-        (path.startsWith("/api/room/team/") || path.startsWith("/api/room/help/") || path === "/api/room/handbook" || path === "/api/room/gaps/answer") &&
+        (path.startsWith("/api/room/team/") || path.startsWith("/api/room/help/") || path.startsWith("/api/room/finder/") || path === "/api/room/handbook" || path === "/api/room/gaps/answer") &&
         request.method === "POST"
       ) {
         let body = {};
@@ -1320,6 +1399,7 @@ export default {
         let op;
         if (path.startsWith("/api/room/team/")) op = "/team/" + path.slice("/api/room/team/".length);
         else if (path.startsWith("/api/room/help/")) op = "/help/" + path.slice("/api/room/help/".length);
+        else if (path.startsWith("/api/room/finder/")) op = "/finder/" + path.slice("/api/room/finder/".length);
         else if (path === "/api/room/handbook") op = "/handbook";
         else op = "/gaps/answer";
         const res = await callRoom(env, op, "POST", body);

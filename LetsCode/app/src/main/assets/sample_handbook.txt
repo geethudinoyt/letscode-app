@@ -1,102 +1,105 @@
 HACKNITE 2026 — PARTICIPANT HANDBOOK
-The official terms, schedule and everything-in-between for HackNite 2026
+The 24-hour online buildathon for Gen AI agents. Everything about the event, in one place.
 
-1. WELCOME TO HACKNITE
-HackNite is a 36-hour build sprint for students, indie developers and early-career designers who want to ship something real in one weekend. In 2026 the theme is "Software that shows up for people" — tools that are private, fast and genuinely useful in everyday life. You do not need a winning idea before you arrive. You need curiosity, a laptop and the willingness to finish.
+1. WHAT HACKNITE IS
+HACKNITE is a 24-hour online hackathon (a "buildathon") for Gen AI agents. You build an AI agent that solves a problem you choose yourself. There is no given problem statement. It is free to enter and no card is needed. The event is fully online: kickoff, support and submission all happen online. The official website is https://hacknite-three.vercel.app.
 
-This handbook is the single source of truth for the event. If a mentor, a poster or a group chat says something that conflicts with this document, this document wins. Read it once before you arrive, and keep it handy during the sprint.
+The event is open to solo builders and teams of up to four people. You can be a first-time hacker: the flow is a 24-hour sprint, a clear submission and two rounds of judging. You write the problem, build an agent that actually does the job, and explain it honestly in your build note and demo.
 
-2. KEY DATES AND TIMES
-Kickoff and opening ceremony: Friday at 18:00 (6:00 PM) in the Aurora Hall, Innovation Block. Doors open at 17:15. Hacking officially begins when the opening ceremony ends at 18:45. Any code written before 18:45 on Friday is considered pre-existing and must be disclosed.
+2. KEY DATES AND TIMES (ALL UTC)
+Kickoff: Saturday 19 December 2026 at 20:00 UTC. The 24-hour clock starts for everyone at this moment.
+Submission closes: Sunday 20 December 2026 at 20:00 UTC. This is a hard deadline and the submission form closes at the 24-hour mark. The form timestamp is the official record. Late or incomplete entries are not reviewed. No late entries are accepted.
 
-Check-in and team formation deadline: Friday at 19:30. Every participant must have a wristband, and every team must have 2 to 4 members registered on the portal by this time. Solo participants can join the matchmaking circle in Room B12 between 18:45 and 19:30.
+The clock runs for 24 hours and does not pause. All schedule and submission times are listed in UTC. Convert UTC to your own time zone before you plan; for example, 20:00 UTC is 01:30 IST on the next day in India. The event website shows the official times.
 
-Mentorship office hours: Saturday 09:00 to 13:00 and 15:00 to 19:00. Book a 15-minute slot with a mentor on the portal. Walk-ins are welcome if a slot is free. Mentors can advise on product, design, AI, Android and pitching, but they cannot write code for your project.
+3. WHO CAN TAKE PART AND TRACKS
+Tracks: you pick one track at registration — Solo or Team. Your track is final.
+Solo track: you build alone.
+Team track: you build with up to 4 people. The maximum team size is 4 members. Every team member must be named at registration. Teams cannot add or replace members after kickoff. One person cannot be on two teams. Every team member must contribute to the work.
 
-Mid-sprint checkpoint (optional): Saturday at 21:00. Teams that submit a one-page progress note on the portal by then get written feedback from a mentor within two hours. It is not graded and it is not mandatory, but teams that attend the checkpoint historically score higher on the "Completeness" criterion.
+Registration happens on the Participate page of https://hacknite-three.vercel.app. Pick Solo or Team and fill in the Google Form. Teams list every member. You must give a working email address: it is the only channel for judging and reward messages. Every visitor also gets a personal referral link; the home page and Participate page count opens, form starts and real registrations (no names or emails are shown).
 
-Submission portal closes: Sunday at 09:00 (9:00 AM) sharp. The portal locks automatically. There is no grace period and no email exceptions. Late submissions are not judged. We strongly recommend uploading a working draft by Saturday midnight.
+4. THE FREEWILL PROBLEM STATEMENT
+You write the problem yourself, at registration or before kickoff. It must be specific and testable. "Help people" is too vague. "Read a messy receipt folder and make a sorted monthly ledger" is specific and testable. You can sharpen the wording of your statement during the build, but you cannot change it to a different problem after submissions close. Your agent should solve that declared problem. Judges score problem clarity, so keep the statement short, concrete and measurable.
 
-Judging and demo showcase: Sunday from 10:00 to 12:30. Each team gets a 3-minute live demo plus 2 minutes of questions from the judges. The top six teams are announced at 13:00.
+5. HOW TO TAKE PART (STEP BY STEP)
+Step 1 — Register on the Participate page. Pick Solo or Team and submit the Google Form. List every team member (maximum 4) and use a working email.
+Step 2 — Declare your freewill problem statement: one specific, testable problem your Gen AI agent will solve.
+Step 3 — Build for 24 hours. Everything that is part of your agent (logic, prompts and interface) must be made during the 24-hour window. Use the Resources page for free tools and guides.
+Step 4 — Submit before the 24-hour mark at Sunday 20:00 UTC: repository link, demo link and a short build note.
+Step 5 — Wait for judging. Winners are announced after both judging rounds. Every valid submission gets written feedback, even if it does not pass Round 1.
 
-Closing ceremony and awards: Sunday at 14:00 in Aurora Hall. You are expected to be packed and checked out of the venue by 15:00.
+6. WHAT TO SUBMIT
+The submission form asks for:
+- Repository link — your code repository. Make sure judges can open it, or that the demo lets them see the work.
+- Demo link — a working demo or recorded demo video that shows the agent doing the task by itself. A demo that is private or broken at review time is replaced by the written build note, so test the link first.
+- Short build note — a truthful explanation of the problem, what your agent does, how it works, what you built during the 24-hour window, templates or boilerplate you used, and what is not finished. A build note that overstates what the agent does counts as a false submission.
+Submit through the official submission form before Sunday 20:00 UTC. The form timestamp is the official record. Late or incomplete entries are not reviewed. You keep ownership of your work; you allow HACKNITE to show your project name, description and demo to promote the event.
 
-3. TEAMS AND ELIGIBILITY
-Teams must have between 2 and 4 members. Cross-college and cross-city teams are allowed. A participant may belong to only one team. Every member must be at least 16 years old and must register with a valid photo ID at check-in. Teams can add or remove a member until the check-in deadline on Friday at 19:30, after which the roster is locked.
+7. BUILD RULES AND ORIGINALITY
+- All agent logic, prompts and interface work must be made during the 24-hour window (Saturday 19 December 20:00 UTC to Sunday 20 December 20:00 UTC).
+- Open-source libraries, model APIs, hosted services and public data are allowed.
+- Templates and boilerplate are allowed, but you must say so in the build note.
+- Submitting an existing product or a pre-built agent as new work is not allowed. Work built before the event window must not be presented as new; undisclosed pre-existing work can lead to removal.
+- Every team member must contribute.
+- One person cannot be on two teams. Teams cannot add or replace members after kickoff.
+- No unlawful, harmful or deceptive content.
+- Keep your repository history honest: HACKNITE checks originality and may ask for repository history, commit timestamps, a live walkthrough or a recorded demo. Refusing a check can lead to disqualification. Faked commits, demos or proof, plagiarism, or using another person's project without credit can lead to disqualification.
 
-Every team must name one Team Lead who is responsible for submission and communication with organizers. The Team Lead is the only person who can submit the final project on the portal. Changing the Team Lead after Friday 19:30 requires a written request to the organizers and is only approved in exceptional cases.
+8. EVENT SCHEDULE AND CHECKPOINTS (ALL TIMES UTC)
+Saturday 19 December 2026
+20:00 — Kickoff. The clock starts for everyone. Start building your Gen AI agent.
+23:00 — Checkpoint 1: your agent should finish one full task by itself. Get one complete end-to-end path working before adding extras.
 
-Pre-existing projects are not allowed. All code, designs, assets and content must be created during the hacking window from Friday 18:45 to Sunday 09:00. Open-source libraries, APIs, pre-trained AI models and public datasets are allowed, but they must be listed in the "Resources and Licenses" section of your README with the license name. Using a pre-trained model is fine; submitting a project that was built before the event is not.
+Sunday 20 December 2026
+02:00 — Checkpoint 2: freeze the feature list. Stop adding new features and make the demo path reliable.
+08:00 — Halfway mark: support pass. Post blockers, use the Resources page, and cut what cannot ship.
+19:00 — Final hour: write the build note, record the demo, push your repository, and check every submission link.
+20:00 — Submissions close. Hard deadline. No late entries.
 
-4. TRACKS AND SPECIAL AWARDS
-Every project must choose one primary track at submission. The five tracks are:
+The checkpoints are there to protect your demo. An agent that reliably completes one clear task beats an ambitious agent that never works end to end.
 
-(a) On-Device AI — applications that run machine learning models locally on a phone, laptop or edge device, with a strong focus on privacy and offline reliability.
-(b) Developer Tools — anything that makes programmers faster, safer or happier, from CLI utilities and IDE plugins to testing and observability tools.
-(c) Health and Wellbeing — tools that help people sleep better, move more, manage stress, remember medication or access care with dignity.
-(d) Civic and Community — projects that strengthen local communities, improve public information, support accessibility or help volunteers organize.
-(e) Open Innovation — anything brilliant that does not fit the four tracks above. Previously, Open Innovation winners have included hardware gadgets, games with a purpose and sustainability dashboards.
+9. JUDGING AND FEEDBACK
+Judging has two rounds.
+Round 1 — AI screening. Every valid entry is scored on four points: problem clarity, agent behaviour, technical execution and originality. Clear problem statements, agents that actually do the task, solid engineering, and original work score best.
+Round 2 — Management review. The shortlist is checked by the management team. They read the build note, run the demo where possible, and decide the winners.
+Judges' decisions are final. Scores are not published one by one. Every valid submission gets written feedback, even if it does not pass Round 1. A demo that is private or broken at review time is replaced by the written build note.
+Disqualified entries get no prize and no feedback.
 
-Special awards are judged independently of the track prizes. The Best Use of On-Device AI award (one prize of 15,000 INR) goes to the team that best demonstrates a machine learning model running entirely offline with a model under 1 billion parameters. The Best First Hack award celebrates the strongest team in which at least half of the members are attending their first hackathon. The Community Choice award is decided by audience voting during the closing ceremony.
+10. PRIZE
+There is one prize only: a CommandCode subscription worth $10, for winners.
+- A solo winner gets one subscription.
+- In a winning team, every member gets one subscription of their own.
+There is no cash prize and no other credit. The email address you registered with is the only channel for reward messages.
 
-5. WHAT YOU MUST SUBMIT
-The Team Lead must submit all five items on the portal before Sunday 09:00:
+11. PROOF CHECKS AND DISQUALIFICATION
+HACKNITE checks that work is original. It may ask for repository history, commit timestamps, a live walkthrough or a recorded demo. Refusing a check can lead to disqualification. A build note that overstates what the agent does counts as a false submission.
+An entry can be removed from judging for:
+- Work built before the event window, not disclosed.
+- Plagiarism, or using another person's project without credit.
+- Faked commits, demos or proof.
+- Harassment of participants, judges or organisers.
+- Breaking these rules or a tool provider's terms.
+A disqualified entry gets no prize and no feedback.
 
-1) Project title and a short description (maximum 100 words) written in plain language.
-2) A public or judge-accessible code repository link (GitHub, GitLab or similar) containing the complete, runnable source code and a README. Private repositories must grant read access to the judge account "hacknite-judges" before the deadline.
-3) A demo video of no more than 3 minutes (MP4, 1080p recommended, maximum 250 MB) uploaded to YouTube as unlisted or attached directly to the portal submission. The video must show the working software, not slides.
-4) The README with four required sections: Problem, Solution, How to run, and Resources and Licenses. The README is where you disclose every third-party library, API, dataset and pre-trained model you used.
-5) A working build or installation path. For Android apps, attach a debug APK (maximum 150 MB) or provide one-line build instructions. For web apps, provide the deployed URL or clear local setup steps.
+12. VENUE, COST AND WELLBEING
+HACKNITE is fully online. There is no physical venue, no travel and no food provided. Kickoff, support and submission all happen online through https://hacknite-three.vercel.app and the official channels. It is free: no card is needed. Take breaks, sleep if you can, and keep your build scope realistic for 24 hours. Save your work often and push to your repository early. Only use tools and services whose terms allow your use.
 
-If any of the five items is missing at the deadline, the submission is marked incomplete and is not scored. Emails or messages to organizers asking for extra time will not be accepted.
+13. SUPPORT AND OFFICIAL CONTACTS
+These are the only official contacts:
+- Email: heyvibecoders@atomicmail.io
+- Discord: https://discord.gg/jKFhDgPSB
+- Instagram: https://www.instagram.com/hacknite_htg
+Use the Resources page on the official website for free tools and guides. For submission problems, contact the official email before the deadline. The site may change the schedule, judges or prize structure if needed, with notice by email to registered participants. Full rules are on the Terms page of https://hacknite-three.vercel.app.
 
-6. JUDGING CRITERIA AND SCORING
-Each project is scored by a panel of three judges on a 100-point rubric. The score is the average of the three judges, and ties are broken by the highest Design and Polish score.
-
-Impact and Usefulness (25 points): Does this solve a real problem for a real person? Is the benefit clear within the first minute of the demo? Would someone actually use it again next week?
-
-Technical Execution (25 points): Does the thing work? Is the engineering thoughtful and honest? Team-made components are valued more than glue over generated boilerplate. Working software beats an ambitious plan that does not run.
-
-Design and Polish (20 points): Is the interface clear, intentional and pleasant to use? Are edge cases, error states and empty states considered? Is the visual identity coherent, or does it look like default components? Accessibility — readable contrast, large touch targets and screen-reader labels — counts here.
-
-Feasibility and Integrity (15 points): Is the scope realistic and well managed? Are limitations stated honestly? Is privacy handled responsibly, and are licenses respected? Pre-existing work or undisclosed resources result in disqualification.
-
-Pitch and Demo (15 points): Can the team explain the problem and the product clearly in three minutes? Does the live demo work under pressure? Judges penalize reading slide decks aloud.
-
-7. RULES, TOOLS AND HONESTY
-Be honest about what you built. Judges may ask to see commit history, model files or usage logs. Disclosing your tools is always safe; hiding them is not. Using AI coding assistants is allowed and encouraged, but you must understand and be able to explain every part of your submission during questions.
-
-The following will lead to disqualification: copying another team's work, using pre-built project code from before the hacking window, faking a live demo with a video recording, harassing any participant or volunteer, or tampering with venue equipment, the network or the submission portal.
-
-Network and hardware: the venue provides Wi-Fi (network "HackNite-Guest", password shared at check-in) with a 25 Mbps share per team. Power strips are available in every hall; bring your own charger and extension cord. Two LAN ports, a 3D printer and a soldering station are available in the Maker Room on a first-come basis. Hardware kits can be borrowed from the hardware desk with a student ID as deposit and must be returned before 13:00 on Sunday.
-
-8. VENUE, FOOD AND WELLBEING
-The venue stays open through the night on Friday and Saturday. Quiet rooms for sleeping are on the second floor in rooms 204 and 206, available from 01:00 to 07:00. Showers are open from 06:00 to 08:00 on Saturday and Sunday.
-
-Meals are provided free for all registered participants: dinner on Friday at 20:30, breakfast on Saturday at 08:00, lunch at 13:00, dinner at 20:00, and breakfast on Sunday at 08:00. Midnight snacks and unlimited tea and coffee are available at the food counter on the ground floor from 23:00 to 03:00. Vegetarian, vegan and Jain options are labeled at every meal; mention allergies in the registration form at least 48 hours before kickoff.
-
-Participants must carry their wristband at all times inside the venue. Outside food is allowed in the atrium only. Smoking and alcohol are strictly prohibited anywhere on campus. Organizers are not responsible for lost devices; lockers are available at the help desk.
-
-9. SUPPORT AND CONTACTS
-The help desk is next to Aurora Hall and is staffed 24 hours during the event. Reach the organizers on the portal chat or call the volunteer hotline listed on your wristband. For medical emergencies, contact any volunteer wearing a red vest or go to the first-aid room on the ground floor.
-
-Technical emergencies: if the submission portal is unreachable, the portal automatically emails a backup upload link to every Team Lead. Do not ask for extensions by direct message; always use the help desk so your issue is logged.
-
-10. PRIZES
-Overall Winner: 1,00,000 INR cash prize, incubation mentorship for three months and the HackNite trophy.
-
-First Runner-up: 50,000 INR and six months of cloud credits.
-
-Track Winners (one per track, five in total): 25,000 INR each and a featured profile on the HackNite website.
-
-Special Awards: Best Use of On-Device AI (15,000 INR), Best First Hack (10,000 INR) and Community Choice (10,000 INR). Prizes are split equally among the registered team members, and prize money is transferred within 30 days of the closing ceremony.
-
-11. AFTER THE EVENT
-All submissions remain the intellectual property of the teams that built them. By submitting, you grant HackNite a non-exclusive license to feature your project name, screenshots and demo video in showcase and promotional material. If your project uses personal data, you must delete any data collected during judging within seven days of the event.
-
-Teams that complete the event receive a verified participation certificate by email within two weeks. Winners must provide bank and tax details to the finance desk before the closing ceremony ends. Feedback from judges is shared with each Team Lead within ten days of the event.
-
-12. QUICK CHECKLIST
-Before the deadline, make sure you have: registered your 2 to 4 person team by Friday 19:30; selected one primary track; submitted the 100-word description; pushed the full source code with the four README sections; uploaded a demo video under 3 minutes; attached an APK or clear run instructions; and granted judge access to your repository.
-
-That is everything. Build something you are proud of, get some sleep, and show up for your demo on time. Good luck — we cannot wait to see what you make.
+14. QUICK FAQ
+What is HACKNITE? A 24-hour online buildathon for Gen AI agents, from Saturday 19 December 2026 20:00 UTC to Sunday 20 December 2026 20:00 UTC. You choose your own specific, testable problem.
+Is there a problem statement? No given problem. You write a freewill problem statement at registration or before kickoff; it must be specific and testable.
+Can I join alone? Yes. Pick the Solo track at registration. Teams can have up to 4 members, and every member must be listed at registration.
+Can I add a teammate after kickoff? No. Teams cannot add or replace members after kickoff, and one person cannot be on two teams.
+What does it cost? Nothing. It is free, no card needed.
+What do I submit? Repository link, demo link and a short build note, through the official submission form before Sunday 20:00 UTC.
+What happens if my demo link is broken? A demo that is private or broken at review time is replaced by the written build note.
+What is the prize? A $10 CommandCode subscription. A solo winner gets one; every member of a winning team gets one of their own. No cash and no other credit.
+When is kickoff and when is the deadline? Kickoff is Saturday 19 December 2026 at 20:00 UTC. Submission closes Sunday 20 December 2026 at 20:00 UTC. The clock runs 24 hours and does not pause.
+Who can I contact? Email heyvibecoders@atomicmail.io, Discord https://discord.gg/jKFhDgPSB, or Instagram https://www.instagram.com/hacknite_htg. Full rules are on the Terms page.

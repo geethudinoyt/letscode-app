@@ -358,24 +358,28 @@ object BuddyAgent {
                     s.deadlineAt in 1L..now ->
                         "The submission deadline has passed \u2014 upload whatever you have and check the portal."
                     report.allReady ->
-                        "You're **submission-ready** \u2705 \u2014 polish the demo, rehearse your 3-minute pitch, and submit early." +
+                        "You're **submission-ready** \u2705 \u2014 freeze features, rehearse your 2-minute demo, check the form links, and submit early." +
                             (openTasks.firstOrNull()?.let { " Next open task: **${it.title}**." } ?: "")
                     s.submissionTitle.trim().isEmpty() || com.letscode.buddy.core.SubmissionPack.wordCount(s.submissionPitch) == 0 ->
-                        "Open **Submission Pack** in Home and add your **project title + 100-word description** first \u2014 it takes two minutes and everything else hangs off it."
-                    missing.any { it.id == "video" } && hoursLeft in 0.0..8.0 ->
-                        "Record your **3-minute demo video now** \u2014 it is the item teams lose the most points on. Show the working app, upload it, and paste the link in Submission Pack."
+                        "Open **Submission Pack** in Hackathon HQ and add your **project title + short description** first \u2014 it takes two minutes and everything else hangs off it."
+                    missing.any { it.id == "video" } && hoursLeft in 0.0..2.0 ->
+                        "Record your **2-minute demo video now** \u2014 run the agent on one prepared input, show the result, upload it and paste the link in Submission Pack."
                     missing.first().id == "identity" ->
-                        "Finish your **title + 100-word description** in Submission Pack (${report.wordCount}/${com.letscode.buddy.core.SubmissionPack.MAX_PITCH_WORDS} words)."
+                        "Finish your **title + short description** in Submission Pack (${report.wordCount}/${com.letscode.buddy.core.SubmissionPack.MAX_PITCH_WORDS} words)."
+                    missing.first().id == "problem" ->
+                        "Declare your **freewill problem statement** in Submission Pack as one specific, testable sentence (who + task + result)."
                     missing.first().id == "repo" ->
-                        "Add your **repository link** in Submission Pack, make sure it is public or judges have read access."
-                    missing.first().id == "readme" ->
-                        "Complete your **README** \u2014 Problem, Solution, How to run, Resources and Licenses \u2014 then tick it off in Submission Pack."
+                        "Add your **repository link** in Submission Pack and open it in a private window to be sure judges can see it."
                     missing.first().id == "video" ->
-                        "Record and upload your **3-minute demo video**, then paste the link in Submission Pack."
+                        "Record and upload your **demo** showing the agent finishing one task by itself, then paste the link in Submission Pack."
+                    missing.first().id == "buildNote" ->
+                        "Write your **short build note** in Submission Pack: problem, what the agent does, what you built in the 24-hour window, templates used, what's unfinished."
                     missing.first().id == "build" ->
-                        "Add your **working build or run instructions** to Submission Pack (debug APK or deployed URL)."
+                        "Add your **run instructions or deployed URL** to Submission Pack so a judge can run it."
+                    missing.first().id == "readme" ->
+                        "Draft your **README** (Problem, What the agent does, Demo, How to run, Built during HACKNITE, Templates & licenses), paste it in your repo and tick it off."
                     else ->
-                        "Confirm **judge access** in Submission Pack so judges can open your repo or build."
+                        "Confirm **repo & demo links open for judges** in Submission Pack by opening both in a private window."
                 }
                 buildString {
                     appendLine("**Do this next**")

@@ -72,7 +72,10 @@ import com.letscode.buddy.ui.theme.JetBrainsMono
 @Composable
 fun OnboardingScreen(
     initial: AppSettings,
-    onDone: (name: String, role: String, eventName: String, startAt: Long, deadlineAt: Long, wakeOnStart: Boolean) -> Unit,
+    onDone: (
+        name: String, role: String, eventName: String, startAt: Long, deadlineAt: Long, wakeOnStart: Boolean,
+        track: String, skillLevel: String, teamSize: Int, interests: String,
+    ) -> Unit,
     onSkip: (() -> Unit)? = null,
 ) {
     val defaults = remember { defaultMoments() }
@@ -82,6 +85,10 @@ fun OnboardingScreen(
     var startAt by rememberSaveable { mutableLongStateOf(if (initial.startAt > 0) initial.startAt else defaults.first) }
     var deadlineAt by rememberSaveable { mutableLongStateOf(if (initial.deadlineAt > 0) initial.deadlineAt else defaults.second) }
     var wakeOnStart by rememberSaveable { mutableStateOf(initial.wakeOnStart) }
+    var track by rememberSaveable { mutableStateOf(com.letscode.buddy.core.CoachLogic.normalizeTrack(initial.track)) }
+    var skillLevel by rememberSaveable { mutableStateOf(com.letscode.buddy.core.CoachLogic.normalizeSkill(initial.skillLevel)) }
+    var teamSize by rememberSaveable { mutableIntStateOf(initial.teamSize.coerceIn(1, 4)) }
+    var interests by rememberSaveable { mutableStateOf(initial.interests) }
 
     Column(
         Modifier
@@ -109,7 +116,7 @@ fun OnboardingScreen(
                 letterSpacing = 2.sp,
             )
             Spacer(Modifier.weight(1f))
-            StepDots(current = step, total = 3)
+            StepDots(current = step, total = 4)
         }
 
         AnimatedContent(
@@ -131,13 +138,26 @@ fun OnboardingScreen(
                         eventName = eventName,
                         onEventName = { eventName = it.take(40) },
                     )
-                    else -> MomentsPage(
+                    2 -> MomentsPage(
                         startAt = startAt,
                         onStart = { startAt = it },
                         deadlineAt = deadlineAt,
                         onDeadline = { deadlineAt = it },
                         wakeOnStart = wakeOnStart,
                         onWake = { wakeOnStart = it },
+                    )
+                    else -> HowYouBuildPage(
+                        track = track,
+                        onTrack = {
+                            track = it
+                            if (it == "Team" && teamSize < 2) teamSize = 2
+                        },
+                        teamSize = teamSize,
+                        onTeamSize = { teamSize = it },
+                        skillLevel = skillLevel,
+                        onSkillLevel = { skillLevel = it },
+                        interests = interests,
+                        onInterests = { interests = it.take(120) },
                     )
                 }
             }
@@ -176,7 +196,14 @@ fun OnboardingScreen(
                         modifier = Modifier.weight(1.7f),
                     )
                 }
-
+                2 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryAction("Back", Modifier.weight(1f)) { step = 1 }
+                    PrimaryButton(
+                        text = "Next: how you build",
+                        onClick = { step = 3 },
+                        modifier = Modifier.weight(1.7f),
+                    )
+                }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton(
                         text = "Start hacking",
@@ -188,12 +215,16 @@ fun OnboardingScreen(
                                 startAt,
                                 deadlineAt,
                                 wakeOnStart,
+                                track,
+                                skillLevel,
+                                if (track == "Team") teamSize.coerceIn(2, 4) else 1,
+                                interests.trim().take(120),
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
                         icon = Icons.Rounded.AutoAwesome,
                     )
-                    SecondaryAction("Back", Modifier.fillMaxWidth()) { step = 1 }
+                    SecondaryAction("Back", Modifier.fillMaxWidth()) { step = 2 }
                 }
             }
         }
@@ -246,7 +277,7 @@ private fun WelcomePage() {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "An AI info buddy that reads your hackathon handbook, answers with page citations, and literally rings you when it matters.",
+            text = "An AI companion for HACKNITE 2026: it answers questions (with page citations when you load the handbook), scopes your idea to the time left, coaches your pitch and calls you before deadlines.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -255,20 +286,18 @@ private fun WelcomePage() {
         Spacer(Modifier.height(24.dp))
         FeatureRow(
             icon = Icons.Rounded.MenuBook,
-            title = "Knows your handbook",
-            body = "Import the PDF or TXT. Buddy finds the rule, time or prize in seconds.",
+            title = "Knows the event",
+            body = "Load the HACKNITE handbook. Buddy finds the rule, time or prize in seconds, with the page.",
         )
-        Spacer(Modifier.height(10.dp))
         FeatureRow(
             icon = Icons.Rounded.PhoneInTalk,
-            title = "Calls you at the right moment",
-            body = "Kickoff, 2-hour warning, final 30 minutes. Answer and get briefed out loud.",
+            title = "Coaches the scary parts",
+            body = "Idea \u2192 scoped MVP, stuck triage, pitch Q&A, progress mirror and submission panic mode.",
         )
-        Spacer(Modifier.height(10.dp))
         FeatureRow(
             icon = Icons.Rounded.Lock,
             title = "Connected, yet private",
-            body = "Connects automatically for organizer alerts, cloud answers and a neural voice. Your handbook stays on your phone.",
+            body = "Organizer alerts, cloud answers and a neural voice connect automatically. Your handbook stays on your phone.",
         )
     }
 }
@@ -348,7 +377,7 @@ private fun MomentsPage(
         Text("When does it all happen?", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Buddy schedules your kickoff and deadline calls — plus a full autopilot plan of stretch breaks, meals and milestone reminders around these two moments. Times use your phone's time zone (pin another zone in Settings \u2192 Time zone). Fine-tune everything later in Plan.",
+            "HACKNITE is a 24-hour online buildathon for Gen AI agents. Buddy schedules kickoff and deadline calls plus a 24-hour autopilot plan of checkpoints, meals and breaks around these two moments. Times use your phone's time zone; the official schedule is in UTC. Fine-tune everything later in Plan.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -358,7 +387,7 @@ private fun MomentsPage(
             valueMillis = startAt,
             onChange = {
                 onStart(it)
-                if (deadlineAt <= it) onDeadline(it + 36 * 60 * 60 * 1000L)
+                if (deadlineAt <= it) onDeadline(it + 24 * 60 * 60 * 1000L)
             },
             supporting = "Kickoff call at ${TimeFmt.formatClock(startAt)}",
         )
@@ -403,19 +432,112 @@ private fun MomentsPage(
     }
 }
 
-/** Sensible default moments: the upcoming Friday 18:00 kickoff and that Sunday 09:00 deadline. */
-private fun defaultMoments(): Pair<Long, Long> {
-    val now = System.currentTimeMillis()
-    val zone = java.time.ZoneId.systemDefault()
-    val zdt = TimeFmt.zdt(now)
-    var kickoff = zdt.toLocalDate()
-        .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.FRIDAY))
-        .atTime(18, 0)
-        .atZone(zone)
-    // Leave at least 15 minutes of lead time; otherwise use next week's Friday.
-    if (kickoff.toInstant().toEpochMilli() <= now + 15 * 60 * 1000L) kickoff = kickoff.plusWeeks(1)
-    val start = kickoff.toInstant().toEpochMilli()
-    val deadline = kickoff.plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0)
-        .toInstant().toEpochMilli()
-    return start to deadline
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HowYouBuildPage(
+    track: String,
+    onTrack: (String) -> Unit,
+    teamSize: Int,
+    onTeamSize: (Int) -> Unit,
+    skillLevel: String,
+    onSkillLevel: (String) -> Unit,
+    interests: String,
+    onInterests: (String) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Overline("Step 3 · How you build")
+        Spacer(Modifier.height(8.dp))
+        Text("Let's tune your coach.", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "These answers shape your first 30 minutes checklist, MVP plans and pitch coaching. Your HACKNITE track is final once registered, so pick what you registered as.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(20.dp))
+        Text("Track", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Solo", "Team").forEach { option ->
+                FilterChip(
+                    selected = track == option,
+                    onClick = { onTrack(option) },
+                    label = { Text(option) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                        selectedLabelColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            }
+        }
+        if (track == "Team") {
+            Spacer(Modifier.height(10.dp))
+            Text("Team size (max 4)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(2, 3, 4).forEach { n ->
+                    FilterChip(
+                        selected = teamSize == n,
+                        onClick = { onTeamSize(n) },
+                        label = { Text("$n people") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                            selectedLabelColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Experience", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.letscode.buddy.core.CoachLogic.SKILL_LEVELS.forEach { option ->
+                val selected = skillLevel == option
+                SurfaceCard(
+                    onClick = { onSkillLevel(option) },
+                    padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            when (option) {
+                                com.letscode.buddy.core.CoachLogic.SKILL_BEGINNER -> "First hackathon or first AI agent"
+                                com.letscode.buddy.core.CoachLogic.SKILL_SOME -> "I've built small projects before"
+                                else -> "I ship projects often"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            option,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("What do you enjoy? (optional)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        BuddyTextField(
+            value = interests,
+            onValueChange = onInterests,
+            placeholder = "e.g. Python, web apps, prompts, design, demo video",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "We'll add a first-30-minutes checklist to Plan and tune your idea plan to the time left.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
+
+/** HACKNITE 2026 official window: 19 Dec 2026 20:00 UTC → 20 Dec 2026 20:00 UTC. */
+private fun defaultMoments(): Pair<Long, Long> =
+    com.letscode.buddy.core.HackNiteEvent.START_AT to com.letscode.buddy.core.HackNiteEvent.DEADLINE_AT

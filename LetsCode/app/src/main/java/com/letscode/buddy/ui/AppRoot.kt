@@ -63,7 +63,9 @@ import com.letscode.buddy.ui.components.Overline
 import com.letscode.buddy.ui.onboarding.OnboardingScreen
 import com.letscode.buddy.ui.screens.BridgeScreen
 import com.letscode.buddy.ui.screens.ChatScreen
+import com.letscode.buddy.ui.screens.CoachScreen
 import com.letscode.buddy.ui.screens.DocsScreen
+import com.letscode.buddy.ui.screens.HqScreen
 import com.letscode.buddy.ui.screens.HomeScreen
 import com.letscode.buddy.ui.screens.HelpScreen
 import com.letscode.buddy.ui.screens.PlanScreen
@@ -135,8 +137,8 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                     !booted -> SplashView()
                     !settings.onboardingDone || replayOnboarding -> OnboardingScreen(
                         initial = settings,
-                        onDone = { name, role, eventName, startAt, deadlineAt, wakeOnStart ->
-                            appVm.completeOnboarding(name, role, eventName, startAt, deadlineAt, wakeOnStart)
+                        onDone = { name, role, eventName, startAt, deadlineAt, wakeOnStart, track, skillLevel, teamSize, interests ->
+                            appVm.completeOnboarding(name, role, eventName, startAt, deadlineAt, wakeOnStart, track, skillLevel, teamSize, interests)
                             replayOnboarding = false
                             tabName = MainTab.HOME.name
                         },
@@ -188,6 +190,8 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                             chatVm.queueQuestion(question)
                                             tabName = MainTab.CHAT.name
                                         },
+                                        onOpenHq = { hqScreen = HqRoutes.HQ },
+                                        onOpenHqRoute = { hqScreen = it },
                                     )
                                 }
 
@@ -247,6 +251,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onPreviewCall = { reason: CallReason -> appVm.previewCall(reason) },
                                         onOpenDocs = { tabName = MainTab.DOCS.name },
                                         onOpenSettings = { tabName = MainTab.SETTINGS.name },
+                                        onSetQuietHours = { enabled, start, end -> appVm.updateQuietHours(enabled, start, end) },
                                     )
                                 }
 
@@ -311,15 +316,41 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                 color = MaterialTheme.colorScheme.background,
                             ) {
                                 when (hqScreen) {
-                                    "submission" -> SubmissionScreen(
-                                        settings = settings,
+                                    HqRoutes.HQ -> HqScreen(
+                                        appVm = appVm,
                                         onBack = { hqScreen = "" },
-                                        onSave = { t, p, r, v, b, rd, j -> appVm.updateSubmission(t, p, r, v, b, rd, j) },
+                                        onNavigate = { hqScreen = it },
                                     )
 
-                                    "team" -> TeamScreen(appVm = appVm, onBack = { hqScreen = "" })
+                                    HqRoutes.SUBMISSION -> SubmissionScreen(
+                                        settings = settings,
+                                        onBack = { hqScreen = "" },
+                                        onSave = { t, p, r, v, b, rd, j, prob, bn ->
+                                            appVm.updateSubmission(t, p, r, v, b, rd, j, problem = prob, buildNote = bn)
+                                        },
+                                        onOpenReadme = { hqScreen = HqRoutes.README },
+                                        onOpenPanic = { hqScreen = HqRoutes.PANIC },
+                                    )
 
-                                    else -> HelpScreen(appVm = appVm, onBack = { hqScreen = "" })
+                                    HqRoutes.TEAM -> TeamScreen(appVm = appVm, onBack = { hqScreen = "" })
+
+                                    HqRoutes.HELP -> HelpScreen(appVm = appVm, onBack = { hqScreen = "" })
+
+                                    else -> CoachScreen(
+                                        route = hqScreen,
+                                        appVm = appVm,
+                                        onBack = { hqScreen = "" },
+                                        onNavigate = { hqScreen = it },
+                                        onOpenPlan = {
+                                            hqScreen = ""
+                                            tabName = MainTab.PLAN.name
+                                        },
+                                        onAskBuddy = { question ->
+                                            hqScreen = ""
+                                            chatVm.queueQuestion(question)
+                                            tabName = MainTab.CHAT.name
+                                        },
+                                    )
                                 }
                             }
                         }

@@ -23,6 +23,7 @@ import com.letscode.buddy.calls.RoomWatchdog
 import com.letscode.buddy.calls.SystemScheduleSync
 import com.letscode.buddy.core.CallReason
 import com.letscode.buddy.core.CallRequest
+import com.letscode.buddy.core.FinderProfile
 import com.letscode.buddy.core.HandbookHealth
 import com.letscode.buddy.core.HandbookHealthAnalyzer
 import com.letscode.buddy.core.RuntimePrefs
@@ -184,16 +185,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         scope.launch {
             runCatching {
-                val s = settingsStore.get()
-                if (s.deviceId.isBlank()) {
+                val initial = settingsStore.get()
+                if (initial.deviceId.isBlank()) {
                     // First launch of the auto-connect build: mint this phone's Control Room id.
                     // Rows from the old manual pairing-code flow are dropped so they can't ring twice.
                     runCatching { cloudSync.purgeLocal() }
                     settingsStore.update { it.copy(deviceId = generateDeviceId()) }
                 }
                 RuntimePrefs.sync(app, settingsStore.get())
-                val now = settingsStore.get()
-                if (now.onboardingDone) syncSchedules() else ServiceLocator.scheduler.rescheduleAll()
+                // Only reconcile schedules here when onboarding was ALREADY finished when this
+                // view model started. A fresh onboarding handles its own sync; doing both raced
+                // and could briefly rebuild the default HACKNITE window over a custom one.
+                if (initial.onboardingDone) {
+                    val seeded = settingsStore.get()
+                    // v4.0 upgrade: existing installs get the adaptive first-30-minutes checklist too.
+                    if (!seeded.first30Seeded) {
+                        seedFirst30IfNeeded(
+                            com.letscode.buddy.core.CoachLogic.normalizeTrack(seeded.track),
+                            com.letscode.buddy.core.CoachLogic.normalizeSkill(seeded.skillLevel),
+                            seeded.teamSize,
+                            seeded.interests,
+                            force = false,
+                        )
+                    }
+                    syncSchedules()
+                } else {
+                    ServiceLocator.scheduler.rescheduleAll()
+                }
             }
             // Foreground Control Room polling: auto-join, presence heartbeat and near-instant
             // delivery of broadcasts while the app is open. No pairing code involved.
@@ -230,8 +248,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         startAt: Long,
         deadlineAt: Long,
         wakeOnStart: Boolean,
+        track: String = "Solo",
+        skillLevel: String = "Beginner",
+        teamSize: Int = 1,
+        interests: String = "",
     ) {
+        val cleanTrack = com.letscode.buddy.core.CoachLogic.normalizeTrack(track)
+        val cleanSkill = com.letscode.buddy.core.CoachLogic.normalizeSkill(skillLevel)
+        val cleanTeam = if (cleanTrack == "Team") teamSize.coerceIn(2, 4) else 1
         scope.launch {
+            val before = settingsStore.get()
             settingsStore.update {
                 it.copy(
                     onboardingDone = true,
@@ -243,11 +269,85 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     wakeOnStart = wakeOnStart,
                     autoPlan = true,
                     dismissedPlanKeys = emptyList(),
+                    // Explicit onboarding choices are never overwritten by the one-time v4 migration.
+                    hackniteScheduleMigrated = true,
+                    track = cleanTrack,
+                    skillLevel = cleanSkill,
+                    teamSize = cleanTeam,
+                    interests = interests.trim().take(120),
                 )
             }
+            seedFirst30IfNeeded(cleanTrack, cleanSkill, cleanTeam, interests, force = !before.first30Seeded)
             syncSchedules()
         }
     }
+
+    /** Inserts (or replaces) the "First 30 minutes" checklist for the current track/skill. */
+    private suspend fun seedFirst30IfNeeded(track: String, skill: String, teamSize: Int, interests: String, force: Boolean) {
+        val dao = db.taskDao()
+        val existing = dao.all().count { it.source == "FIRST30" }
+        if (!force && existing > 0) return
+        val now = System.currentTimeMillis()
+        val items = com.letscode.buddy.core.CoachLogic.first30(track, skill, teamSize, interests)
+        dao.deleteBySource("FIRST30")
+        dao.insertAll(
+            items.map { item ->
+                TaskEntity(
+                    title = "${String.format(java.util.Locale.US, "%02d", item.minute)}:00 · ${item.title}",
+                    detail = item.detail,
+                    source = "FIRST30",
+                    createdAt = now + item.minute,
+                )
+            },
+        )
+        settingsStore.update { it.copy(first30Seeded = true) }
+    }
+
+    /** Rebuilds the first-30-minutes checklist from the latest onboarding answers. */
+    fun reseedFirst30() {
+        scope.launch {
+            val s = settingsStore.get()
+            seedFirst30IfNeeded(com.letscode.buddy.core.CoachLogic.normalizeTrack(s.track), com.letscode.buddy.core.CoachLogic.normalizeSkill(s.skillLevel), s.teamSize, s.interests, force = true)
+            toast("First 30 minutes checklist refreshed.")
+        }
+    }
+
+    /** Remembers the idea and stack currently being scoped so plans stay personalised. */
+    fun updateProjectIdea(idea: String, stack: String) {
+        scope.launch {
+            settingsStore.update { it.copy(projectIdea = idea.trim().take(600), projectStack = stack.trim().take(120)) }
+        }
+    }
+
+    /** Saves "what works right now" — used by the progress mirror, pitch coach and README writer. */
+    fun updateProjectNotes(notes: String) {
+        scope.launch {
+            settingsStore.update { it.copy(projectNotes = notes.trim().take(1500)) }
+        }
+    }
+
+    /** Quiet hours preference: suppress non-urgent calls and notifications while sleeping. */
+    fun updateQuietHours(enabled: Boolean, startMinute: Int, endMinute: Int) {
+        scope.launch {
+            settingsStore.update {
+                it.copy(
+                    quietHoursEnabled = enabled,
+                    quietStartMinute = startMinute.coerceIn(0, 1439),
+                    quietEndMinute = endMinute.coerceIn(0, 1439),
+                )
+            }
+            toast(
+                if (enabled) "Quiet hours ${com.letscode.buddy.core.QuietHours.formatMinute(startMinute)} – ${com.letscode.buddy.core.QuietHours.formatMinute(endMinute)}. Deadlines and organizer calls still ring."
+                else "Quiet hours off \u2014 all calls can ring.",
+            )
+        }
+    }
+
+    /** AI completion for the first-timer coach screens; caller labels the answer as general AI. */
+    suspend fun askCoach(prompt: com.letscode.buddy.ai.CoachPrompt): com.letscode.buddy.ai.BuddyAnswer =
+        withContext(Dispatchers.IO) {
+            engine.complete(prompt.system, prompt.prompt, prompt.maxTokens, prompt.temperature)
+        }
 
     /** Marks the first-run permission walkthrough as finished so Home opens next. */
     fun completePermissionsSetup() {
@@ -275,6 +375,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     startAt = startAt,
                     deadlineAt = deadlineAt,
                     wakeOnStart = wakeOnStart,
+                    hackniteScheduleMigrated = true,
                     // A moved event window gets the full autopilot plan back; same window keeps dismissals.
                     dismissedPlanKeys = if (windowMoved) emptyList() else it.dismissedPlanKeys,
                 )
@@ -547,19 +648,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importSample() {
         if (importing.value) return
-        if (documents.value.any { it.title.startsWith("HackNite 2026 Handbook") }) {
-            val existing = documents.value.first { it.title.startsWith("HackNite 2026 Handbook") }
-            scope.launch { settingsStore.setActiveDoc(existing.id) }
-            toast("Sample handbook is already in your library — set as active.")
-            return
-        }
         scope.launch {
             importing.value = true
             try {
                 val extracted = withContext(Dispatchers.IO) { importer.loadSample() }
-                val id = persistExtracted(extracted)
+                val chunks = Chunker.chunkPages(extracted.pages)
+                val existing = documents.value.firstOrNull { it.title == extracted.title }
+                val id: Long
+                if (existing != null) {
+                    // Refresh the bundled sample in place so installs from older handbook editions
+                    // (and their chat history) move to the current HACKNITE 2026 facts.
+                    db.chunkDao().deleteForDoc(existing.id)
+                    db.documentDao().delete(existing.id)
+                    db.documentDao().insert(
+                        DocumentEntity(
+                            id = existing.id,
+                            title = extracted.title.take(80),
+                            kind = extracted.kind,
+                            pageCount = extracted.pages.size,
+                            chunkCount = chunks.size,
+                            charCount = extracted.charCount,
+                            addedAt = System.currentTimeMillis(),
+                            sizeBytes = extracted.sizeBytes,
+                        ),
+                    )
+                    db.chunkDao().insertAll(chunks.map { ChunkEntity(docId = existing.id, page = it.page, ord = it.ord, text = it.text) })
+                    id = existing.id
+                } else {
+                    id = persistExtracted(extracted)
+                }
                 settingsStore.setActiveDoc(id)
-                toast("Sample handbook loaded. Try asking about the submission deadline!")
+                toast(
+                    if (existing != null) "Sample handbook refreshed to the current HACKNITE 2026 edition."
+                    else "Sample handbook loaded. Try asking about the submission deadline!",
+                )
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
@@ -738,6 +860,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         build: String,
         readme: Boolean,
         judge: Boolean,
+        problem: String? = null,
+        buildNote: String? = null,
+        notes: String? = null,
+        readmeDraft: String? = null,
     ) {
         scope.launch {
             settingsStore.update {
@@ -749,9 +875,146 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     submissionBuild = build.trim().take(300),
                     submissionReadme = readme,
                     submissionJudgeAccess = judge,
+                    submissionProblem = (problem ?: it.submissionProblem).trim().take(400),
+                    submissionBuildNote = (buildNote ?: it.submissionBuildNote).trim().take(1200),
+                    projectNotes = (notes ?: it.projectNotes).trim().take(1500),
+                    readmeDraft = (readmeDraft ?: it.readmeDraft).trim().take(8000),
                 )
             }
             toast("Submission Pack saved.")
+        }
+    }
+
+    /** Saves project facts collected in the pitch coach without touching submission checks. */
+    fun savePitchFacts(title: String, problem: String, notes: String) {
+        scope.launch {
+            settingsStore.update {
+                it.copy(
+                    submissionTitle = title.trim().take(80),
+                    submissionProblem = problem.trim().take(400),
+                    projectNotes = notes.trim().take(1500),
+                )
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Team Finder (v4.0)
+
+    val finderProfiles = MutableStateFlow<List<FinderProfile>>(emptyList())
+    val finderBusy = MutableStateFlow(false)
+    val finderError = MutableStateFlow("")
+    val finderNotice = MutableStateFlow("")
+
+    private suspend fun finderContext(): Pair<String, String>? {
+        val s = settingsStore.get()
+        val base = cloud.normalizeBase(s.workerUrl)
+        val deviceId = cloud.normalizeCode(s.deviceId)
+        if (base.isBlank() || !cloud.validCode(deviceId)) return null
+        return base to deviceId
+    }
+
+    fun refreshTeamFinder() {
+        scope.launch {
+            val (base, deviceId) = finderContext() ?: run {
+                finderError.value = "Organizer alerts aren't connected, so Team Finder is unavailable right now."
+                return@launch
+            }
+            finderBusy.value = true
+            when (val res = cloud.finderList(base, deviceId)) {
+                is CloudResult.Ok -> {
+                    finderProfiles.value = res.value
+                    finderError.value = ""
+                }
+                is CloudResult.Err -> finderError.value = res.message
+            }
+            finderBusy.value = false
+        }
+    }
+
+    fun publishFinderProfile(
+        name: String,
+        skills: String,
+        interests: String,
+        timezone: String,
+        bio: String,
+        lookingFor: String,
+        track: String,
+    ) {
+        scope.launch {
+            val (base, deviceId) = finderContext() ?: run {
+                finderError.value = "Organizer alerts aren't connected, so Team Finder is unavailable right now."
+                return@launch
+            }
+            finderBusy.value = true
+            val profile = FinderProfile(
+                deviceId = deviceId,
+                name = name.trim().take(40).ifBlank { settingsStore.get().name.ifBlank { "Hacker" } },
+                track = com.letscode.buddy.core.CoachLogic.normalizeTrack(track),
+                skills = skills.trim().take(160),
+                interests = interests.trim().take(160),
+                timezone = timezone.trim().take(48),
+                bio = bio.trim().take(240),
+                lookingFor = lookingFor.trim().take(120),
+                updatedAt = System.currentTimeMillis(),
+            )
+            when (val res = cloud.finderUpsert(base, profile)) {
+                is CloudResult.Ok -> {
+                    settingsStore.update {
+                        it.copy(
+                            finderVisible = true,
+                            finderSkills = profile.skills,
+                            finderInterests = profile.interests,
+                            finderTimezone = profile.timezone,
+                            finderBio = profile.bio,
+                            finderLookingFor = profile.lookingFor,
+                        )
+                    }
+                    finderNotice.value = "You're on the Team Finder board. Teammates can now send you a hello."
+                    finderError.value = ""
+                    refreshTeamFinder()
+                }
+                is CloudResult.Err -> {
+                    finderError.value = res.message
+                    finderNotice.value = ""
+                }
+            }
+            finderBusy.value = false
+        }
+    }
+
+    fun removeFinderProfile() {
+        scope.launch {
+            val ctx = finderContext()
+            if (ctx != null) cloud.finderRemove(ctx.first, ctx.second)
+            settingsStore.update { it.copy(finderVisible = false) }
+            finderProfiles.value = emptyList()
+            finderNotice.value = "Your Team Finder profile was removed."
+            finderError.value = ""
+        }
+    }
+
+    fun waveFinder(targetDeviceId: String, message: String, onDone: (Boolean) -> Unit = {}) {
+        scope.launch {
+            val (base, deviceId) = finderContext() ?: run {
+                finderError.value = "Team Finder needs organizer alerts to be connected."
+                onDone(false)
+                return@launch
+            }
+            finderBusy.value = true
+            val s = settingsStore.get()
+            val res = cloud.finderWave(base, deviceId, s.name.ifBlank { "A builder" }, targetDeviceId, message)
+            when (res) {
+                is CloudResult.Ok -> {
+                    finderNotice.value = "Hello sent. It arrives on their phone as a Buddy notification."
+                    finderError.value = ""
+                    onDone(true)
+                }
+                is CloudResult.Err -> {
+                    finderError.value = res.message
+                    onDone(false)
+                }
+            }
+            finderBusy.value = false
         }
     }
 
