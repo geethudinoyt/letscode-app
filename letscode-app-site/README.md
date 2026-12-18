@@ -5,6 +5,7 @@ The handcrafted dark download page for the Let's Code Android app, now hosted as
 - **Primary (Cloudflare Pages, static direct upload):** https://letscode-app-site.pages.dev/
 - **Mirror (GitHub Pages, built from `/docs`):** https://geethudinoyt.github.io/letscode-app/
 - **Direct APK (GitHub Releases):** https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.0/LetsCode-v4.4.0.apk
+- **Participant Handbook PDF:** https://letscode-app-site.pages.dev/HackNite-2026-Handbook.pdf (also `/handbook` → 302)
 - **Static update feed:** https://letscode-app-site.pages.dev/release.json
 - **Branded download:** https://letscode-app-site.pages.dev/download/LetsCode.apk → static 302 to the GitHub Release asset
 - **Legacy Worker URL:** https://letscode-app.djalokyt27.workers.dev/ (kept only as a legacy mirror; Cloudflare Workers free plan counts total requests and rate-limits at its daily cap, so the site no longer depends on it)
@@ -20,7 +21,9 @@ Cloudflare Workers free-plan limits are **request counts**, not unique visitors:
 | `/` | Static page (`public/index.html` mirrored to `docs/`) — editorial dark hero, annotated screenshot rail, AI Bridge story, bento features, auto-update notes, install + checksum card, 12 FAQ/release details |
 | `/download/LetsCode.apk` | `302` via `_redirects` → GitHub Release asset `LetsCode-v4.4.0.apk` (18,889,812 bytes) |
 | `/download` | `302` → `/download/LetsCode.apk` |
+| `/HackNite-2026-Handbook.pdf` | Designed 6-page A4 Participant Handbook PDF (195,353 bytes, SHA-256 `4CA225521B23D5AF73EA26B2EB8E1715E6AD77EFDC307E97EB96D1FE80AAC49D`) |
 | `/release.json` | Static release feed with `releaseNotes` and `downloadEndpoint` (`Cache-Control: no-cache` via `_headers`) |
+| `/handbook` | `302` via `_redirects` → `/HackNite-2026-Handbook.pdf` |
 | `/404.html` | Styled 404 page |
 
 - `_headers` adds CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`, cache hints for assets/fonts/shots and no-cache for `release.json`.
@@ -31,7 +34,7 @@ Cloudflare Workers free-plan limits are **request counts**, not unique visitors:
 ## Files
 
 - `src/index.js`, `wrangler.jsonc` — legacy Cloudflare Worker (still present but no longer the primary site).
-- `public/` — source page, CSS, JS, fonts, screenshots, favicon.
+- `public/` — source page, CSS, JS, fonts, screenshots, favicon, `HackNite-2026-Handbook.pdf`.
 - `../repo/docs/` (GitHub repo `docs/`) — the deployable static site built from `public/` with relative asset paths + direct release links + static `release.json` + `_headers` + `_redirects` + `404.html`.
 - Mirror `release.json` at repo root is the raw-GitHub fallback feed used by the Android updater when a network path is unavailable.
 

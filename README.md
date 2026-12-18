@@ -7,6 +7,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 > **Mirror (GitHub Pages):** https://geethudinoyt.github.io/letscode-app/  
 > **Direct APK:** https://letscode-app-site.pages.dev/download/LetsCode.apk (302 → GitHub Release asset)  
 > **Static update feed:** https://letscode-app-site.pages.dev/release.json  
+> **Participant handbook:** https://letscode-app-site.pages.dev/HackNite-2026-Handbook.pdf (PDF) · https://github.com/geethudinoyt/letscode-app/blob/main/HackNite-2026-Handbook.txt (TXT)  
 > **Current release:** [v4.4.0 - in-app auto update: automatic checks, verified download, one-tap installer](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)  
 > **Legacy Worker URL:** https://letscode-app.djalokyt27.workers.dev/ (retained only as a legacy mirror; Cloudflare Workers free plan is limited by total requests, so the site no longer depends on it)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
