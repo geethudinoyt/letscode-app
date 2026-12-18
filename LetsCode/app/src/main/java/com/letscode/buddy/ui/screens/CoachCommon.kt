@@ -1,7 +1,11 @@
 package com.letscode.buddy.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,28 +17,43 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.letscode.buddy.core.CoachLogic
 import com.letscode.buddy.ui.components.BuddyMarkdown
 import com.letscode.buddy.ui.components.CircleIconButton
 import com.letscode.buddy.ui.components.Overline
+import com.letscode.buddy.ui.components.Pill
 import com.letscode.buddy.ui.components.SurfaceCard
 import com.letscode.buddy.ui.theme.JetBrainsMono
+import kotlinx.coroutines.delay
 
-/** Shared scrollable shell for every coach tool screen. */
+/** Shared scrollable shell for every coach tool / HQ overlay screen. */
 @Composable
 internal fun CoachScaffold(
     title: String,
@@ -51,24 +70,121 @@ internal fun CoachScaffold(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 32.dp),
+            .padding(top = 10.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CircleIconButton(Icons.Rounded.Close, "Close $title", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, size = 44.dp)
             Column(Modifier.weight(1f)) {
                 Overline(overline, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                )
             }
         }
         content()
     }
 }
 
+/** Segmented pill tabs used to split long screens into digestible modes. */
+@Composable
+internal fun CoachSegmentedTabs(
+    tabs: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SurfaceCard(
+        modifier = modifier.fillMaxWidth(),
+        padding = PaddingValues(4.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            tabs.forEachIndexed { index, label ->
+                val active = index == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (active) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.sp,
+                        ),
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Circular progress ring used by the progress mirror, panic mode and Home. */
+@Composable
+internal fun ProgressRing(
+    percent: Int,
+    size: Dp = 88.dp,
+    stroke: Dp = 8.dp,
+    trackColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.tertiary,
+    label: String? = null,
+) {
+    val clamped = percent.coerceIn(0, 100)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val strokePx = stroke.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = color,
+                startAngle = -90f,
+                sweepAngle = 360f * clamped / 100f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "$clamped%",
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (label != null) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Exact general-AI label required on every AI answer that is not from the handbook. */
 @Composable
 internal fun GeneralAiFooter(engine: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (!engine.isNullOrBlank()) {
             Text(
                 "General AI \u00b7 $engine",
@@ -93,7 +209,10 @@ internal fun FallbackFooter(label: String = "Built-in plan \u00b7 works offline,
     )
 }
 
-/** Renders a Markdown result card, with the right AI/fallback label underneath. */
+/**
+ * Renders a Markdown result card with a clear Built-in / AI badge, a copy action when provided,
+ * and automatic scroll-into-view the first time a result appears.
+ */
 @Composable
 internal fun CoachResultCard(
     text: String,
@@ -104,28 +223,55 @@ internal fun CoachResultCard(
     onCopy: (() -> Unit)? = null,
     footerLabel: String = "Built-in plan \u00b7 works offline, no AI or handbook needed.",
 ) {
-    if (text.isNotBlank() || pending) {
-        SurfaceCard(
-            padding = PaddingValues(16.dp),
-            borderColor = (if (isAi) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline).copy(alpha = if (isAi) 0.4f else 0.4f),
-        ) {
-            if (pending) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(pendingLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                }
-                if (text.isNotBlank()) Spacer(Modifier.height(10.dp))
+    if (text.isBlank() && !pending) return
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(text.isNotBlank()) {
+        if (text.isNotBlank()) {
+            delay(140)
+            runCatching { reveal.bringIntoView() }
+        }
+    }
+    SurfaceCard(
+        modifier = Modifier.bringIntoViewRequester(reveal),
+        padding = PaddingValues(18.dp),
+        borderColor = (if (isAi) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline).copy(alpha = if (isAi) 0.45f else 0.35f),
+    ) {
+        if (pending) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(pendingLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
-            if (text.isNotBlank()) {
-                BuddyMarkdown(
-                    text = text,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textStyle = MaterialTheme.typography.bodyMedium,
+            if (text.isNotBlank()) Spacer(Modifier.height(10.dp))
+        }
+        if (text.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(
+                    text = if (isAi) "AI GENERATED" else "BUILT-IN",
+                    tint = if (isAi) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                    container = (if (isAi) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary).copy(alpha = 0.14f),
                 )
+                Spacer(Modifier.weight(1f))
+                if (onCopy != null && !pending) {
+                    Text(
+                        "Copy",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onCopy)
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                    )
+                }
             }
-            if (!pending && text.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                if (isAi) GeneralAiFooter(engine) else FallbackFooter(footerLabel)
-            }
+            Spacer(Modifier.height(10.dp))
+            BuddyMarkdown(
+                text = text,
+                color = MaterialTheme.colorScheme.onSurface,
+                textStyle = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (!pending && text.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            if (isAi) GeneralAiFooter(engine) else FallbackFooter(footerLabel)
         }
     }
 }
@@ -162,9 +308,9 @@ internal fun CoachChipRow(
             SurfaceCard(
                 onClick = { onSelect(option) },
                 padding = PaddingValues(horizontal = 8.dp, vertical = 9.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                borderColor = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                color = if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(14.dp),
+                borderColor = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.weight(1f),
             ) {
                 Text(

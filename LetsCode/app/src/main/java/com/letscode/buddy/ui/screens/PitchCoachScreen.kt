@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -179,164 +180,181 @@ fun PitchCoachScreen(appVm: AppViewModel, onBack: () -> Unit) {
             judgePending = false
         }
     }
-
-    CoachScaffold(title = "Pitch coach", overline = "HACKATHON HQ · DEMO COACH", onBack = onBack) {
-        CoachHint("The demo is the scariest five minutes. Turn your own notes into a 60-second script, a 3-slide outline and judge answers — then practice against a judge who asks the awkward questions.")
-        SurfaceCard(padding = PaddingValues(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconTile(Icons.Rounded.Psychology, tint = MaterialTheme.colorScheme.secondary, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text("Your project facts", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    CoachHint("Filled from your Submission Pack. Keep them honest — the coach only uses what you write here.")
-                }
-                Pill(
-                    text = when {
-                        hours <= 0.0 -> "CLOSED"
-                        else -> "${CoachLogic.fmtHours(hours)} left"
-                    },
-                    tint = MaterialTheme.colorScheme.secondary,
-                    container = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            BuddyTextField(
-                value = title,
-                onValueChange = { title = it.take(80) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Project title",
-                textStyle = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            BuddyTextField(
-                value = problem,
-                onValueChange = { problem = it.take(300) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Specific, testable problem: who needs what result?",
-                singleLine = false,
-                minLines = 2,
-                maxLines = 4,
-                textStyle = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            BuddyTextField(
-                value = notes,
-                onValueChange = { notes = it.take(700) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "What works right now? e.g. agent reads 3 receipts and outputs a sorted table",
-                singleLine = false,
-                minLines = 2,
-                maxLines = 5,
-                textStyle = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            BuddyTextField(
-                value = stack,
-                onValueChange = { stack = it.take(120) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Stack you will mention (e.g. Python, Gemini API, Streamlit)",
-                textStyle = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(
-                text = if (packPending) "Building your pitch pack…" else "Build my pitch pack",
-                onClick = { buildPack() },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = problem.trim().length >= 10 && !packPending,
-                loading = packPending,
-            )
-            if (problem.trim().length < 10) {
-                Spacer(Modifier.height(6.dp))
-                CoachHint("Write a problem statement first (at least 10 characters) — it is the first thing judges score.")
-            }
-        }
-
-        if (packNote.isNotBlank()) CoachErrorCard(packNote)
-        CoachResultCard(
-            text = pack,
-            engine = packEngine,
-            isAi = packAi,
-            pending = packPending && pack.isNotBlank(),
-            pendingLabel = "Buddy is writing a sharper pitch pack… the built-in version is below.",
-            footerLabel = "Built-in pitch pack from your own notes · works offline, no AI needed.",
-        )
-
-        // ------------------------------------------------------------ judge roleplay
-        Spacer(Modifier.height(4.dp))
-        Text("Practice against the AI judge", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        CoachHint("Answer each question like you're in the 3-minute pitch Q&A. The judge gives one line of feedback, then asks the next question about problem, agent behaviour, technical execution, originality or proof.")
-        if (messages.isEmpty()) {
-            PrimaryButton(
-                text = if (judgePending) "Judge is joining…" else "Start mock pitch Q&A",
-                onClick = { startJudge() },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !judgePending,
-                loading = judgePending,
-            )
-        } else {
-            messages.forEachIndexed { idx, (role, text) ->
-                SurfaceCard(
-                    padding = PaddingValues(13.dp),
-                    borderColor = (if (role == "Judge") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary).copy(alpha = 0.4f),
-                ) {
-                    Text(
-                        if (role == "Judge") "JUDGE" else "YOU",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (role == "Judge") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    CoachScaffold(title = "Pitch coach", overline = "HACKATHON HQ \u00b7 DEMO COACH", onBack = onBack) {
+        CoachSegmentedTabs(listOf("Pitch pack", "Practice"), tab, { tab = it })
+        if (tab == 0) {
+            CoachHint("The demo is the scariest five minutes. Turn your own notes into a 60-second script, a 3-slide outline and judge answers — then practice against a judge who asks the awkward questions.")
+            SurfaceCard(padding = PaddingValues(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IconTile(Icons.Rounded.Psychology, tint = MaterialTheme.colorScheme.secondary, size = 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Your project facts", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        CoachHint("Filled from your Submission Pack. Keep them honest — the coach only uses what you write here.")
+                    }
+                    Pill(
+                        text = when {
+                            hours <= 0.0 -> "CLOSED"
+                            else -> "${CoachLogic.fmtHours(hours)} left"
+                        },
+                        tint = MaterialTheme.colorScheme.secondary,
+                        container = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
                     )
-                    Spacer(Modifier.height(4.dp))
-                    if (role == "Judge") {
-                        BuddyMarkdown(text, color = MaterialTheme.colorScheme.onSurface, textStyle = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    if (role == "Judge" && idx == messages.lastIndex) {
-                        Spacer(Modifier.height(6.dp))
-                        if (judgeHasAi) {
-                            GeneralAiFooter(judgeEngine)
-                        } else {
-                            FallbackFooter("Built-in judge drill \u00b7 offline fallback, not AI.")
-                        }
-                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                BuddyTextField(
+                    value = title,
+                    onValueChange = { title = it.take(80) },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "Project title",
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                BuddyTextField(
+                    value = problem,
+                    onValueChange = { problem = it.take(300) },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "Specific, testable problem: who needs what result?",
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 4,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                BuddyTextField(
+                    value = notes,
+                    onValueChange = { notes = it.take(700) },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "What works right now? e.g. agent reads 3 receipts and outputs a sorted table",
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 5,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                BuddyTextField(
+                    value = stack,
+                    onValueChange = { stack = it.take(120) },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "Stack you will mention (e.g. Python, Gemini API, Streamlit)",
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                PrimaryButton(
+                    text = if (packPending) "Building your pitch pack…" else "Build my pitch pack",
+                    onClick = { buildPack() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = problem.trim().length >= 10 && !packPending,
+                    loading = packPending,
+                )
+                if (problem.trim().length < 10) {
+                    Spacer(Modifier.height(6.dp))
+                    CoachHint("Write a problem statement first (at least 10 characters) — it is the first thing judges score.")
                 }
             }
-            if (judgePending) {
-                Text("Judge is thinking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-            }
-            if (judgeError.isNotBlank()) CoachErrorCard(judgeError)
-            BuddyTextField(
-                value = judgeInput,
-                onValueChange = { judgeInput = it.take(600) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Answer the judge in 2–3 sentences…",
-                singleLine = false,
-                minLines = 2,
-                maxLines = 5,
-                textStyle = MaterialTheme.typography.bodyMedium,
+
+            if (packNote.isNotBlank()) CoachErrorCard(packNote)
+            CoachResultCard(
+                text = pack,
+                engine = packEngine,
+                isAi = packAi,
+                pending = packPending && pack.isNotBlank(),
+                pendingLabel = "Buddy is writing a sharper pitch pack… the built-in version is below.",
+                footerLabel = "Built-in pitch pack from your own notes · works offline, no AI needed.",
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton(
-                    text = "Restart",
-                    onClick = {
-                        messages.clear()
-                        judgeError = ""
-                        judgeHasAi = false
-                        judgeInput = ""
-                    },
-                    modifier = Modifier.weight(1f),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    enabled = !judgePending,
+                    text = if (messages.isEmpty()) "Practice with AI judge \u2192" else "Continue practice \u2192",
+                    onClick = { tab = 1 },
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = MaterialTheme.colorScheme.secondary,
+                    container = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
+                    icon = Icons.Rounded.Psychology,
                 )
+            }
+        }
+        if (tab == 1) {
+            CoachHint("Answer each question like it is the real 3-minute pitch Q&A. The judge gives one line of feedback, then asks the next question on problem, agent behaviour, execution, originality or proof.")
+
+            // ------------------------------------------------------------ judge roleplay
+            Spacer(Modifier.height(4.dp))
+            Text("Practice against the AI judge", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            CoachHint("Answer each question like you're in the 3-minute pitch Q&A. The judge gives one line of feedback, then asks the next question about problem, agent behaviour, technical execution, originality or proof.")
+            if (messages.isEmpty()) {
                 PrimaryButton(
-                    text = if (judgePending) "Sending…" else "Answer the judge",
-                    onClick = { sendToJudge() },
-                    modifier = Modifier.weight(1.6f),
-                    enabled = judgeInput.trim().length >= 2 && !judgePending,
+                    text = if (judgePending) "Judge is joining…" else "Start mock pitch Q&A",
+                    onClick = { startJudge() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !judgePending,
                     loading = judgePending,
                 )
+            } else {
+                messages.forEachIndexed { idx, (role, text) ->
+                    SurfaceCard(
+                        padding = PaddingValues(13.dp),
+                        borderColor = (if (role == "Judge") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary).copy(alpha = 0.4f),
+                    ) {
+                        Text(
+                            if (role == "Judge") "JUDGE" else "YOU",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (role == "Judge") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        if (role == "Judge") {
+                            BuddyMarkdown(text, color = MaterialTheme.colorScheme.onSurface, textStyle = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        if (role == "Judge" && idx == messages.lastIndex) {
+                            Spacer(Modifier.height(6.dp))
+                            if (judgeHasAi) {
+                                GeneralAiFooter(judgeEngine)
+                            } else {
+                                FallbackFooter("Built-in judge drill \u00b7 offline fallback, not AI.")
+                            }
+                        }
+                    }
+                }
+                if (judgePending) {
+                    Text("Judge is thinking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+                if (judgeError.isNotBlank()) CoachErrorCard(judgeError)
+                BuddyTextField(
+                    value = judgeInput,
+                    onValueChange = { judgeInput = it.take(600) },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "Answer the judge in 2–3 sentences…",
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 5,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(
+                        text = "Restart",
+                        onClick = {
+                            messages.clear()
+                            judgeError = ""
+                            judgeHasAi = false
+                            judgeInput = ""
+                        },
+                        modifier = Modifier.weight(1f),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        enabled = !judgePending,
+                    )
+                    PrimaryButton(
+                        text = if (judgePending) "Sending…" else "Answer the judge",
+                        onClick = { sendToJudge() },
+                        modifier = Modifier.weight(1.6f),
+                        enabled = judgeInput.trim().length >= 2 && !judgePending,
+                        loading = judgePending,
+                    )
+                }
             }
         }
     }
 }
+
 
 /** README + 100-word description drafter that can fill the Submission Pack from the participant's notes. */
 @Composable

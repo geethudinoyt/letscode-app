@@ -29,6 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
@@ -445,35 +449,51 @@ private fun HowYouBuildPage(
     onInterests: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Overline("Step 3 · How you build")
+        Overline("Step 3 of 3 \u00b7 How you build")
         Spacer(Modifier.height(8.dp))
         Text("Let's tune your coach.", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(6.dp))
         Text(
-            "These answers shape your first 30 minutes checklist, MVP plans and pitch coaching. Your HACKNITE track is final once registered, so pick what you registered as.",
-            style = MaterialTheme.typography.bodyMedium,
+            "These answers shape your first 30 minutes checklist, MVP plans and pitch coaching. Your HACKNITE track is final once registered \u2014 pick what you registered as.",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         Text("Track", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Solo", "Team").forEach { option ->
-                FilterChip(
-                    selected = track == option,
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                Triple("Solo", Icons.Rounded.Person, "You build alone"),
+                Triple("Team", Icons.Rounded.Groups, "Up to 4 people"),
+            ).forEach { (option, icon, hint) ->
+                val selected = track == option
+                SurfaceCard(
                     onClick = { onTrack(option) },
-                    label = { Text(option) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                        selectedLabelColor = MaterialTheme.colorScheme.primary,
-                    ),
-                )
+                    modifier = Modifier.weight(1f),
+                    padding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+                    borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconTile(icon, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, size = 36.dp)
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = if (selected) "$option selected" else "Select $option",
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(option, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if (track == "Team") {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text("Team size (max 4)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(2, 3, 4).forEach { n ->
                     FilterChip(
@@ -497,25 +517,37 @@ private fun HowYouBuildPage(
                 SurfaceCard(
                     onClick = { onSkillLevel(option) },
                     padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else MaterialTheme.colorScheme.surfaceContainer,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            when (option) {
-                                com.letscode.buddy.core.CoachLogic.SKILL_BEGINNER -> "First hackathon or first AI agent"
-                                com.letscode.buddy.core.CoachLogic.SKILL_SOME -> "I've built small projects before"
-                                else -> "I ship projects often"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Icon(
+                            if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
                         )
-                        Text(
-                            option,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when (option) {
+                                    com.letscode.buddy.core.CoachLogic.SKILL_BEGINNER -> "Beginner"
+                                    com.letscode.buddy.core.CoachLogic.SKILL_SOME -> "Some experience"
+                                    else -> "Experienced"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                when (option) {
+                                    com.letscode.buddy.core.CoachLogic.SKILL_BEGINNER -> "First hackathon or first AI agent"
+                                    com.letscode.buddy.core.CoachLogic.SKILL_SOME -> "I've built small projects before"
+                                    else -> "I ship projects often"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -529,7 +561,7 @@ private fun HowYouBuildPage(
             placeholder = "e.g. Python, web apps, prompts, design, demo video",
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "We'll add a first-30-minutes checklist to Plan and tune your idea plan to the time left.",
             style = MaterialTheme.typography.bodySmall,

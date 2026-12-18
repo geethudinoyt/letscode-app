@@ -60,9 +60,9 @@ fun SurfaceCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(20.dp),
-    color: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-    shape: Shape = RoundedCornerShape(26.dp),
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
+    shape: Shape = RoundedCornerShape(24.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var m = modifier.clip(shape).background(color).border(1.dp, borderColor, shape)
@@ -88,12 +88,12 @@ fun PrimaryButton(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
         label = "press",
     )
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(17.dp)
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
-            .background(if (enabled) container else container.copy(alpha = 0.35f))
+            .background(if (enabled) container else container.copy(alpha = 0.26f))
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(color = contentColor),
@@ -132,11 +132,11 @@ fun GhostButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface,
-    container: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+    container: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f),
 ) {
     Row(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(15.dp))
             .background(if (enabled) container else container.copy(alpha = 0.35f))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -333,12 +333,12 @@ fun BuddyTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
-            disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+            disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
             cursorColor = MaterialTheme.colorScheme.primary,
             focusedTextColor = MaterialTheme.colorScheme.onSurface,
             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,

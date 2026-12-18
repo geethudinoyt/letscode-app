@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v4.0.0 - HACKNITE 2026 companion: official handbook + clock, first-timer survival coach, Team Finder, panic mode, quiet hours](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.0.0)  
+> **Current release:** [v4.1.0 - UI 2.0: Today Home, tabbed Plan, master-detail Settings, Overview/Edit Submission Pack, refreshed HQ & landing page](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.1.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -24,20 +24,22 @@ locked or dozing.
 
 Version 4.0.0 rebuilds Let's Code as a **HACKNITE 2026 companion**: the bundled handbook and default clock now match the real 24-hour online buildathon for Gen AI agents (19 Dec 2026 20:00 UTC → 20 Dec 2026 20:00 UTC); Hackathon HQ adds a time-aware **Idea → MVP** planner, **realistic build** options, **stuck triage with an error explainer**, **pitch coach with AI judge roleplay**, a **progress mirror**, and **submission panic mode** (missing checks + next 15 minutes in the final two hours); plus a **README drafter**, **Team Finder**, guided **first 30 minutes**, plain-English **event guide**, **10-minute crash courses**, **.ics calendar export** and **quiet hours**. The original AI handbook Q&A, calls, autopilot, Submission Pack and Team Rooms remain.
 
-## Download v4.0.0 — lightweight core APK
+Version 4.1.0 is the **UI 2.0 redesign** of the HACKNITE 2026 companion: a calm Today Home with one contextual "Do this next" card, Plan split into Schedule / Checklist / Automate / Reliability tabs, master-detail Settings, a two-mode Submission Pack (Overview + Edit), a contextual 2-column Hackathon HQ grid, tabbed Pitch coach, Topic-based Event guide, circular rings and 2×2 evidence tiles in the Progress mirror, cleaner Chat citations and an expandable Docs health card. Every overlay now uses one back-arrow header and hierarchical back (tool → HQ → Home). The landing page gets a single-phone hero showcase, a bento feature grid and a "How it works" band.
+
+## Download v4.1.0 — UI 2.0 core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v4.0.0.apk` (attached to the GitHub Release) |
-| Size | 18.0 MB (18,845,184 bytes) |
+| File | `LetsCode-v4.1.0.apk` (attached to the GitHub Release) |
+| Size | 18.0 MB (18,863,224 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 4.0.0, build 16 (versionCode 16) |
-| SHA-256 | `69ea3140d7adc46cd06811416a95969b5c5686fc9554af6f0a3da47f20b5750d` |
+| Version | 4.1.0, build 17 (versionCode 17) |
+| SHA-256 | `238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v4.0.0.apk
+adb install -r LetsCode-v4.1.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -56,6 +58,16 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **UI 2.0 — Today Home (v4.1.0)** — one contextual Focus card computed from the clock, short Ask Buddy bar, four action tiles, two Up-next calls, a progress-ring strip, handbook row, compact Action plan preview and a collapsed Connections card. Autopilot + test tools moved to Plan → Automate.
+- **UI 2.0 — tabbed Plan, master-detail Settings & two-mode Submission Pack (v4.1.0)** — Plan tabs Schedule / Checklist / Automate / Reliability; Settings overview (Profile & event, Alerts & cloud AI, Offline brain, Voice & calls, Appearance, About) opening focused detail screens; Submission Pack Overview (ring, missing checks only, passed checks tucked away, demo timer) + Edit pack; README drafter shortcut.
+- **UI 2.0 — HQ grid, coach polish & landing refresh (v4.1.0)** — 2-column HQ tool tiles; auto-revealing result cards with Built-in / AI badge + Copy; Pitch pack / Practice tabs; Progress ring + 2×2 evidence tiles; Panic CTA above next-15 steps; Event guide topic chips + timeline; cleaner Chat header and single Sources row; expandable Docs health card; onboarding Solo/Team + experience cards; single-phone hero showcase, bento features and How-it-works band on the landing page.
+- **HACKNITE 2026 handbook + clock (v4.0.0)** — the bundled handbook is the official 24-hour buildathon handbook (kickoff Sat 19 Dec 20:00 UTC, submission Sun 20 Dec 20:00 UTC, Solo/Team up to 4, freewill problem, checkpoints, judging, $10 CommandCode prize, disqualification, contacts). Existing HackNite installs migrate once to the real window; autopilot schedules Checkpoint 1 (+3h), Checkpoint 2 (+6h), halfway (+12h) and final hour (deadline −1h).
+- **First-timer survival coach (v4.0.0)** — Idea → scoped MVP, "what can I realistically build?" (3 scoped options), "I'm stuck" triage (error explainer / scope cut / confidence check), pitch coach + AI judge roleplay, progress mirror, submission panic mode (final 2h) with next-15-minute plan, and README + 100-word description drafter.
+- **Team Finder, first 30 minutes, guide & crash courses (v4.0.0)** — Worker-backed opt-in Team Finder with ranked matches, icebreakers, role split and "Say hello" notifications; adaptive first-30 checklist; event guide; just-in-time 10-minute crash courses with offline fallbacks.
+- **Calendar export, quiet hours & expanded Submission Pack (v4.0.0)** — RFC 5545 .ics export; quiet hours suppress non-urgent calls but never deadlines/checkpoints/organizer calls; 8 submission checks for repo + demo + build note + problem statement + README.
+- **General AI answers + live call captions + calls without a handbook (v3.1.x)** — general answers end with "Not from your handbook — this is a general AI answer." (calls: "This is not from your handbook."), calls/briefings work with or without a handbook, live "YOU'RE SAYING" captions, on-device speech recognizer fallback, first-run permission walkthrough, custom ringtone + chime.
+- **Ask Buddy from Home, copy answers, share transcript/app (v3.2.0)** — Ask Buddy bar on Home, Copy action on answers, Share transcript on the call summary, Share Let's Code in Settings.
+- **Hackathon HQ, Submission Pack, Team Rooms, Get unstuck, organizer handbook updates, AI Bridge (v3.0.0)** — structured mentor queue, team rooms with shared checklist and nudges, live organizer handbook/FAQ sync, WhatsApp-style wake-ups, tappable citation sources, local OpenAI-compatible AI Bridge.
 - **HACKNITE 2026 handbook + clock (v4.0.0)** — the bundled handbook is the official 24-hour buildathon handbook (kickoff Sat 19 Dec 20:00 UTC, submission Sun 20 Dec 20:00 UTC, Solo/Team up to 4, freewill problem, checkpoints, judging, $10 CommandCode prize, disqualification, contacts). Existing HackNite installs migrate once to the real window; autopilot schedules Checkpoint 1 (+3h), Checkpoint 2 (+6h), halfway (+12h) and final hour (deadline −1h).
 - **First-timer survival coach (v4.0.0)** — Idea → scoped MVP (pitch, timed plan, cut list, if-demo-breaks), "what can I realistically build?" (3 scoped options), "I'm stuck" triage (error explainer / scope cut / confidence check), pitch coach + AI judge roleplay, progress mirror, submission panic mode (final 2h) with next-15-minute plan, and README + 100-word description drafter.
 - **Team Finder, first 30 minutes, guide & crash courses (v4.0.0)** — Worker-backed opt-in Team Finder with ranked matches, icebreakers, role split and "Say hello" notifications; onboarding step for Solo/Team, team size and experience seeding an adaptive first-30 checklist; plain-English event guide; just-in-time 10-minute crash courses with offline fallbacks.

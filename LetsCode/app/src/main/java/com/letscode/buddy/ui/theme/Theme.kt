@@ -36,14 +36,14 @@ object Buddy {
     val Amber = Color(0xFFFFB454)
     val Sky = Color(0xFF5AB8FF)
 
-    val Ink = Color(0xFF08090C)
-    val Surface = Color(0xFF11131A)
-    val SurfaceHigh = Color(0xFF191C26)
-    val SurfaceHigher = Color(0xFF242836)
-    val Outline = Color(0xFF2B3040)
-    val Text = Color(0xFFF4F6EF)
-    val TextDim = Color(0xFFA3AABB)
-    val TextFaint = Color(0xFF70778B)
+    val Ink = Color(0xFF07090D)
+    val Surface = Color(0xFF0E1118)
+    val SurfaceHigh = Color(0xFF161B25)
+    val SurfaceHigher = Color(0xFF212838)
+    val Outline = Color(0xFF2C3345)
+    val Text = Color(0xFFF5F7FA)
+    val TextDim = Color(0xFFA2ABBD)
+    val TextFaint = Color(0xFF70798D)
 
     val LightBg = Color(0xFFF4F3EC)
     val LightSurface = Color(0xFFFFFFFF)
@@ -83,19 +83,19 @@ val BuddyTypography = Typography(
     titleMedium = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
     titleSmall = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp),
     bodyLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
-    labelMedium = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
-    labelSmall = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Medium, fontSize = 10.5.sp, lineHeight = 14.sp, letterSpacing = 0.5.sp),
+    bodyMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.5.sp),
+    bodySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.5.sp),
+    labelLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    labelMedium = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
+    labelSmall = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.5.sp, letterSpacing = 0.35.sp),
 )
 
 val BuddyShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 private val DarkScheme = darkColorScheme(
@@ -128,11 +128,11 @@ private val DarkScheme = darkColorScheme(
     errorContainer = Color(0xFF4A1511),
     onErrorContainer = Color(0xFFFFDAD6),
     scrim = Color(0xFF000000),
-    surfaceContainerLowest = Color(0xFF0B0D12),
-    surfaceContainerLow = Color(0xFF11131A),
-    surfaceContainer = Color(0xFF151822),
-    surfaceContainerHigh = Buddy.SurfaceHigh,
-    surfaceContainerHighest = Buddy.SurfaceHigher,
+    surfaceContainerLowest = Color(0xFF090B10),
+    surfaceContainerLow = Color(0xFF0E1118),
+    surfaceContainer = Color(0xFF131823),
+    surfaceContainerHigh = Color(0xFF191F2C),
+    surfaceContainerHighest = Color(0xFF222A3B),
 )
 
 private val LightScheme = lightColorScheme(

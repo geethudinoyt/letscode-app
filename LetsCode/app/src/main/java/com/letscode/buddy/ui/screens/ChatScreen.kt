@@ -187,10 +187,16 @@ fun ChatScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Overline("Ask Buddy \u00b7 Agent", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Overline(
+                    if (doc != null) "Buddy chat \u00b7 handbook" else "Buddy chat \u00b7 general AI",
+                    color = MaterialTheme.colorScheme.secondary,
+                )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = doc?.title ?: "Buddy Agent",
+                    text = doc?.title
+                        ?.replace("Official Handbook", "Handbook")
+                        ?.let { if (it.length > 24) it.take(22).trimEnd() + "\u2026" else it }
+                        ?: "Ask Buddy",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -277,9 +283,9 @@ fun ChatScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (doc == null) {
-                            "Ask me anything \u2014 basic questions like \u201cwhat is HTML?\u201d are answered by your AI (on-device model first, cloud fallback). I also set reminders, plan your hackathon and run focus timers. Load a handbook for page-cited answers."
+                            "Ask anything, or give Buddy a job. General answers work without a handbook \u2014 load one for page-cited event rules."
                         } else {
-                            "I read \u201c${doc.title.take(42)}\u201d and answer with page citations \u2014 or ask anything else and I'll use general AI. Ask me to set reminders, breaks and focus sessions too."
+                            "Answers come from \u201c${doc.title.take(34)}\u201d with page citations. Ask anything else and Buddy uses general AI."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -557,7 +563,12 @@ private fun AssistantBubble(
                     val cites = message.citationList()
                     if (cites.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "SOURCES",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             cites.forEach { page ->
                                 Pill(
                                     text = "p.$page",
@@ -570,11 +581,6 @@ private fun AssistantBubble(
                                         .semantics { contentDescription = "Open source on page $page" },
                                 )
                             }
-                            Text(
-                                "Tap a page to see its source",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }
@@ -596,8 +602,10 @@ private fun AssistantBubble(
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.3.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     if (message != null) {
@@ -620,7 +628,7 @@ private fun AssistantBubble(
                             )
                             Text(
                                 "Copy",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.3.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

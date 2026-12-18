@@ -78,26 +78,34 @@
           <ul class="trust-row" aria-label="Highlights">
             <li>Free · MIT licensed</li>
             <li>No account inside the app</li>
+            <li>UI 2.0 redesign</li>
             <li>Built for Solo &amp; teams up to 4</li>
             <li>Works with or without a handbook</li>
           </ul>
-          <p class="version-line">Version 4.0.0 · Build 16 · HACKNITE 2026 edition · <a href="#install">Install guide</a> · <a href="#release-notes">Release notes</a></p>
+          <p class="version-line">Version 4.1.0 · Build 17 · HACKNITE 2026 edition · <a href="#install">Install guide</a> · <a href="#release-notes">Release notes</a></p>
         </div>
 
-        <div class="hero-visual reveal" aria-label="Let's Code app screens">
+        <div class="hero-showcase reveal" aria-label="Let's Code app preview">
           <div class="orb orb-left" aria-hidden="true"></div>
           <div class="orb orb-right" aria-hidden="true"></div>
-          <figure class="phone phone-left">
-            <img src="/shots/home.png" width="540" height="1170" alt="Let's Code home screen for HACKNITE 2026 with Ask Buddy bar, countdown and progress mirror" fetchpriority="high">
+          <figure class="show-phone">
+            <img src="/shots/home.png" width="540" height="1170" alt="Let's Code Home: Ask Buddy bar, contextual Do this next card and action tiles for HACKNITE 2026" fetchpriority="high">
           </figure>
-          <figure class="phone phone-center">
-            <img src="/shots/mvp.png" width="540" height="1170" alt="Idea to scoped MVP screen with a timed build plan" fetchpriority="high">
-          </figure>
-          <figure class="phone phone-right">
-            <img src="/shots/pitch.png" width="540" height="1170" alt="Pitch coach with 60-second demo script and AI judge roleplay" fetchpriority="high">
-          </figure>
-          <div class="float-chip chip-a"><span class="chip-dot"></span> Knows your deadline · 24h clock</div>
-          <div class="float-chip chip-b">Final 2h · panic mode</div>
+          <div class="show-card sc-a">
+            <span class="sc-tag">DO THIS NEXT</span>
+            <strong>Scope your idea before kickoff</strong>
+            <small>24h plan · cut list · pitch coach</small>
+          </div>
+          <div class="show-card sc-b">
+            <span class="sc-tag violet">AI JUDGE</span>
+            <strong>“What does your agent finish by itself?”</strong>
+            <small>One-line feedback + next question</small>
+          </div>
+          <div class="show-card sc-c">
+            <span class="sc-tag coral">PANIC MODE</span>
+            <strong>1h 7m left · next 15 minutes</strong>
+            <small>Missing checks, then submit</small>
+          </div>
         </div>
       </div>
 
@@ -120,6 +128,34 @@
             <div><strong>Submits with confidence</strong><span>Submission Pack checks, README drafter and panic mode with the exact next 15 minutes.</span></div>
           </div>
         </div>
+
+        <div class="how-grid reveal" aria-label="How Let's Code works">
+          <div class="how-head">
+            <span class="overline">HOW IT WORKS</span>
+            <h2>Three moments. One calm companion.</h2>
+          </div>
+          <div class="how-step">
+            <span class="how-num">01</span>
+            <div class="icon-tile violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7l8 4 8-4z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></svg></div>
+            <h3>Scope before you start</h3>
+            <p>Idea → MVP, realistic build options and a first-30-minutes checklist that fits the real time left.</p>
+            <span class="how-tags">Idea → MVP · First 30 min · Event guide</span>
+          </div>
+          <div class="how-step">
+            <span class="how-num">02</span>
+            <div class="icon-tile lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></div>
+            <h3>Build without losing the plot</h3>
+            <p>Calls at official checkpoints, stuck triage, error explainer, crash courses and a grounded progress mirror.</p>
+            <span class="how-tags">Calls · I'm stuck · Progress mirror</span>
+          </div>
+          <div class="how-step">
+            <span class="how-num">03</span>
+            <div class="icon-tile amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <h3>Pitch and submit with proof</h3>
+            <p>Rehearse against an AI judge, draft your README, and switch to panic mode for the exact next 15 minutes.</p>
+            <span class="how-tags">Pitch coach · README drafter · Panic mode</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -135,48 +171,40 @@
         <div class="rail-wrap reveal">
           <div class="shot-rail" role="list" aria-label="App screenshots">
             <figure class="shot-card" role="listitem">
-              <img src="/shots/home.png" width="540" height="1170" alt="Home screen with Ask Buddy bar, countdown and progress mirror" loading="lazy">
-              <figcaption><b>Home at a glance</b>Ask Buddy, countdown to the UTC deadline, what's next and your progress mirror.</figcaption>
+              <img src="/shots/home.png" width="540" height="1170" alt="One contextual Do this next card, four action tiles, Up next and a slim progress ring." loading="lazy">
+              <figcaption><b>Home at a glance</b>One contextual Do this next card, four action tiles, Up next and a slim progress ring.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/hq.png" width="540" height="1170" alt="Hackathon HQ hub with first-timer tools like Idea to MVP, stuck triage, pitch coach and panic mode" loading="lazy">
-              <figcaption><b>Hackathon HQ</b>Every survival tool in one hub — and the hub suggests the right one for the current hour.</figcaption>
+              <img src="/shots/hq.png" width="540" height="1170" alt="A smart Right now card, then compact 2-column tiles for every survival tool." loading="lazy">
+              <figcaption><b>Hackathon HQ</b>A smart Right now card, then compact 2-column tiles for every survival tool.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/mvp.png" width="540" height="1170" alt="Idea to scoped MVP result with one-line pitch, timed build plan and cut list" loading="lazy">
-              <figcaption><b>Idea → scoped MVP</b>One-line pitch, a plan that fits the clock, and a cut-this-if-behind list.</figcaption>
+              <img src="/shots/plan.png" width="540" height="1170" alt="Schedule, Checklist, Automate and Reliability tabs — no more endless scrolling." loading="lazy">
+              <figcaption><b>Plan, organized</b>Schedule, Checklist, Automate and Reliability tabs — no more endless scrolling.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/realistic.png" width="540" height="1170" alt="What can I realistically build screen with three scoped-down project options" loading="lazy">
-              <figcaption><b>What can I build?</b>Three scoped-down versions for the hours left, skill level and stack — with what to skip.</figcaption>
+              <img src="/shots/settings.png" width="540" height="1170" alt="Six grouped categories open into focused detail screens with automatic save." loading="lazy">
+              <figcaption><b>Settings that make sense</b>Six grouped categories open into focused detail screens with automatic save.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/pitch.png" width="540" height="1170" alt="Pitch coach with a 60-second script and an AI judge asking questions" loading="lazy">
-              <figcaption><b>Pitch coach + AI judge</b>60-second script, 3-slide outline and a mock pitch Q&amp;A with feedback.</figcaption>
+              <img src="/shots/submission.png" width="540" height="1170" alt="Progress ring, only missing checks expanded, and a focused Edit pack tab with a 3-minute timer." loading="lazy">
+              <figcaption><b>Submission Pack</b>Progress ring, only missing checks expanded, and a focused Edit pack tab with a 3-minute timer.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/panic.png" width="540" height="1170" alt="Home in submission panic mode showing missing checks and the next 15 minutes" loading="lazy">
+              <img src="/shots/pitch.png" width="540" height="1170" alt="Generate a script and 3-slide outline, then switch to Practice for judge feedback." loading="lazy">
+              <figcaption><b>Pitch coach + AI judge</b>Generate a script and 3-slide outline, then switch to Practice for judge feedback.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/mvp.png" width="540" height="1170" alt="One-line pitch, a timed build plan that fits the clock, and a cut-this-if-behind list." loading="lazy">
+              <figcaption><b>Idea → scoped MVP</b>One-line pitch, a timed build plan that fits the clock, and a cut-this-if-behind list.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/finder.png" width="540" height="1170" alt="Matched on skills and time zone, with an icebreaker and a one-tap hello." loading="lazy">
+              <figcaption><b>Team Finder</b>Matched on skills and time zone, with an icebreaker and a one-tap hello.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/panic.png" width="540" height="1170" alt="Final two hours: the schedule steps back; missing checks and the next 15 minutes step forward." loading="lazy">
               <figcaption><b>Submission panic mode</b>Final two hours: the schedule steps back; missing checks and the next 15 minutes step forward.</figcaption>
-            </figure>
-            <figure class="shot-card" role="listitem">
-              <img src="/shots/finder.png" width="540" height="1170" alt="Team Finder with opt-in profiles, ranked matches, icebreakers and role split" loading="lazy">
-              <figcaption><b>Team Finder</b>Remote and solo? Match on skills and time zone, copy an icebreaker, say hello.</figcaption>
-            </figure>
-            <figure class="shot-card" role="listitem">
-              <img src="/shots/general-ai.png" width="540" height="1170" alt="Chat answering a general question and ending with the not-from-your-handbook note" loading="lazy">
-              <figcaption><b>Ask Buddy anything</b>General AI answers clearly say they're not from your handbook.</figcaption>
-            </figure>
-            <figure class="shot-card" role="listitem">
-              <img src="/shots/call-answer.png" width="540" height="1170" alt="Buddy voice call showing live captions of the question and answer" loading="lazy">
-              <figcaption><b>Calls with live captions</b>Hear the answer and read it live — typed or spoken, with or without a handbook.</figcaption>
-            </figure>
-            <figure class="shot-card" role="listitem">
-              <img src="/shots/faq-answer.png" width="540" height="1170" alt="Chat answering from the official HACKNITE handbook with clickable page citations" loading="lazy">
-              <figcaption><b>Official handbook Q&amp;A</b>Answers cite the page — tap a pill to read the exact passage.</figcaption>
-            </figure>
-            <figure class="shot-card" role="listitem">
-              <img src="/shots/permission-setup.png" width="540" height="1170" alt="Permission walkthrough explaining notifications, microphone, exact alarms, full-screen calls and battery" loading="lazy">
-              <figcaption><b>One permission screen</b>Everything Buddy needs, explained and in one place.</figcaption>
             </figure>
           </div>
         </div>
@@ -192,10 +220,15 @@
           <p>Not more AI for its own sake — timing, personal context and removing fear at starting, pitching and submitting.</p>
         </div>
         <div class="feature-grid">
-          <article class="feature-card simple reveal">
+          <article class="feature-card simple reveal wide">
             <div class="icon-tile lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7l8 4 8-4z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></svg></div>
             <h3>Idea → scoped MVP</h3>
             <p>Type your idea and get a one-line pitch, an hour-by-hour build plan built from the time actually left, and a “cut this if you're behind” list. The plan matches your skill level (beginner plans stay on a template and one API) and always reserves time for the build note, demo and submission.</p>
+          </article>
+          <article class="feature-card simple reveal wide">
+            <div class="icon-tile amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></div>
+            <h3>Pitch coach + AI judge Q&amp;A</h3>
+            <p>Turn your notes into a 60-second demo script, a 3-slide outline and answers to the awkward judge questions. Then start a mock pitch: an AI judge gives one line of feedback on each answer and asks the next question on problem clarity, agent behaviour, technical execution, originality or proof.</p>
           </article>
           <article class="feature-card simple reveal">
             <div class="icon-tile violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/><path d="m20.5 19.5 2 2"/></svg></div>
@@ -206,11 +239,6 @@
             <div class="icon-tile coral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4"/></svg></div>
             <h3>“I'm stuck” triage</h3>
             <p>One button, three routes. A technical blocker opens a plain-language error explainer: paste a stack trace, get the likely cause and step-by-step fixes. A scope issue gets a cut plan for the time left. A motivation dip gets an honest reality check built from your real checklist — not empty flattery.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></div>
-            <h3>Pitch coach + AI judge Q&amp;A</h3>
-            <p>Turn your notes into a 60-second demo script, a 3-slide outline and answers to the awkward judge questions. Then start a mock pitch: an AI judge gives one line of feedback on each answer and asks the next question on problem clarity, agent behaviour, technical execution, originality or proof.</p>
           </article>
           <article class="feature-card simple reveal">
             <div class="icon-tile mint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 6-7 3 3"/><path d="M3 21h18"/></svg></div>
@@ -232,7 +260,7 @@
             <h3>Team Finder &amp; Team Rooms</h3>
             <p>Building solo or remote? Put up an opt-in profile (no email shared), get matched on complementary skills and time zone, copy a ready-made icebreaker and send a hello that lands as a notification. Team Rooms give up to 4 people one shared checklist, status dots and nudges — matching the HACKNITE team limit.</p>
           </article>
-          <article class="feature-card simple reveal">
+          <article class="feature-card simple reveal wide banner">
             <div class="icon-tile sky" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 19h16"/></svg></div>
             <h3>Calls, quiet hours &amp; the full kit</h3>
             <p>Full-screen calls at kickoff, official checkpoints and deadline warnings, with live “YOU'RE SAYING” captions and a custom ringtone. Quiet hours skip non-urgent breaks and reminders while deadlines still ring. Also: first-30-minutes checklist, plain-English event guide, 10-minute crash courses, .ics calendar export, AI Bridge for your own app, and an optional offline model.</p>
@@ -266,20 +294,20 @@
             <div class="dev-note">
               <span class="tag lime">FOR DEVELOPERS</span>
               <p>Install over ADB or build from source:</p>
-              <code>adb install -r LetsCode-v4.0.0.apk</code>
+              <code>adb install -r LetsCode-v4.1.0.apk</code>
             </div>
           </div>
 
           <aside class="download-card reveal" id="download">
             <div class="download-badge">FREE · ANDROID 8.0+ · ARM64 · 18.0 MB</div>
-            <h3>Let's Code <span>v4.0.0</span></h3>
+            <h3>Let's Code <span>v4.1.0</span></h3>
             <p class="download-desc">HACKNITE 2026 companion: time-aware MVP planner, realistic build options, stuck triage with error explainer, pitch coach with AI judge roleplay, progress mirror, submission panic mode, README drafter, Team Finder, official handbook Q&amp;A with citations, calls at official checkpoints with live captions, quiet hours, calendar export, Team Rooms and AI Bridge. The 2.5 GB offline Gemma model is an optional Wi-Fi-only download.</p>
             <div class="download-facts" aria-label="App facts">
               <span>HACKNITE 2026 edition</span><span>MIT licensed</span><span>No account</span>
             </div>
             <dl class="file-facts">
-              <div><dt>Version</dt><dd>4.0.0 · build 16</dd></div>
-              <div><dt>File</dt><dd>LetsCode-v4.0.0.apk</dd></div>
+              <div><dt>Version</dt><dd>4.1.0 · build 17</dd></div>
+              <div><dt>File</dt><dd>LetsCode-v4.1.0.apk</dd></div>
               <div><dt>Size</dt><dd>18.0 MB</dd></div>
               <div><dt>Requires</dt><dd>Android 8.0+ · arm64</dd></div>
             </dl>
@@ -289,24 +317,25 @@
             </a>
             <p class="checksum-label">SHA-256 checksum</p>
             <div class="checksum-row">
-              <code>69ea3140d7adc46cd06811416a95969b5c5686fc9554af6f0a3da47f20b5750d</code>
-              <button class="copy-btn light" type="button" data-copy-text="69ea3140d7adc46cd06811416a95969b5c5686fc9554af6f0a3da47f20b5750d">Copy</button>
+              <code>238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb</code>
+              <button class="copy-btn light" type="button" data-copy-text="238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb">Copy</button>
             </div>
-            <p class="mirror-line">Version 4.0.0 · Build 16 · Android 8.0+ · 18,845,184 bytes</p>
+            <p class="mirror-line">Version 4.1.0 · Build 17 · Android 8.0+ · 18,863,224 bytes</p>
           </aside>
         </div>
 
         <details class="faq reveal release-notes" id="release-notes">
-          <summary>What's new in version 4.0.0</summary>
+          <summary>What's new in version 4.1.0 — UI 2.0</summary>
           <ul>
-            <li><strong>HACKNITE 2026 handbook + clock:</strong> the bundled handbook and default event window now match the official 24-hour online buildathon (19 Dec 20:00 UTC → 20 Dec 20:00 UTC) with its real checkpoints, tracks, rules, judging criteria, $10 CommandCode prize and contacts.</li>
-            <li><strong>Idea → scoped MVP &amp; realistic build:</strong> a time-aware one-line pitch, hour-by-hour build plan and cut list; plus three scoped-down project options for the hours, skill and stack you enter.</li>
-            <li><strong>“I'm stuck” triage:</strong> routes technical blockers to an error explainer, scope panic to a cut plan, and motivation dips to a grounded confidence check.</li>
-            <li><strong>Pitch coach + AI judge roleplay:</strong> 60-second demo script, 3-slide outline, judge Q&amp;A answers and a live mock pitch with feedback.</li>
-            <li><strong>Progress mirror &amp; submission panic mode:</strong> judge-criteria evidence from your own checklist; in the final two hours Home shows missing checks, the exact next 15 minutes and a README drafter.</li>
-            <li><strong>Team Finder &amp; guided first 30 minutes:</strong> opt-in matching with icebreakers and role splits, and an onboarding checklist that adapts to Solo/Team and experience.</li>
-            <li><strong>More table stakes:</strong> plain-language event guide, 10-minute crash courses, .ics calendar export, quiet hours for non-urgent calls, expanded Submission Pack for repo + demo + build note, and AI README/description drafter.</li>
-            <li><strong>Kept from 3.x:</strong> general AI answers ending with “Not from your handbook — this is a general AI answer.”, calls and briefings with or without a handbook, live call captions, robust speech-recognition fallback, custom ringtone/chime, permission walkthrough and Copy/Share actions.</li>
+            <li><strong>Home is now a calm “Today” dashboard:</strong> one contextual <em>Do this next</em> card that knows the clock, the short Ask Buddy bar, four action tiles (Ask, I’m stuck, Pitch coach, Submission), two Up next calls, a progress ring, the handbook and the action plan. Autopilot and test tools moved to Plan → Automate.</li>
+            <li><strong>Plan is organized into four tabs:</strong> Schedule (next call hero + grouped list), Checklist (progress ring, AI plan, tasks), Automate (autopilot, quiet hours, calendar export, test tools) and Reliability. No more single endless scroll.</li>
+            <li><strong>Settings is master-detail:</strong> six clear categories — Profile &amp; event, Alerts &amp; cloud AI, Offline brain, Voice &amp; calls, Appearance, About — each opening a focused screen with a back arrow. Profile only shows Save when something changed.</li>
+            <li><strong>Submission Pack split into Overview and Edit pack:</strong> a progress ring, only missing checks expanded, passed checks tucked away, a 3-minute demo timer, and a focused editor with all links, build note and README toggles.</li>
+            <li><strong>Hackathon HQ, Pitch coach, Progress mirror and Panic mode redesigned:</strong> contextual hero plus compact 2-column tool tiles; Pitch pack / Practice tabs; auto-reveal result cards with Built-in or AI badge and Copy; 2×2 evidence tiles; panic CTA moved above the next-15-minutes steps.</li>
+            <li><strong>Chat, Docs and Event guide:</strong> cleaner Chat header, one Sources row, readable engine footer; Docs gets a compact expandable health card, “pages” instead of “sections” and tucked-away gaps; Event guide uses topic tabs with a schedule timeline.</li>
+            <li><strong>Onboarding and navigation polish:</strong> visual Solo/Team and experience cards; one consistent back-arrow header on every overlay, returning to Hackathon HQ first; new darker surface tiers, calmer borders and readable type scale.</li>
+            <li><strong>Refreshed landing page:</strong> single hero phone showcase with floating feature cards, a bento feature grid, a new “How it works” 3-step band and updated UI 2.0 screenshots.</li>
+            <li><strong>All HACKNITE 2026 features kept:</strong> official handbook + clock, Idea → MVP, realistic build, stuck triage, pitch coach + AI judge, progress mirror, panic mode, README drafter, Team Finder, first 30 minutes, event guide, crash courses, ICS export, quiet hours, calls with live captions, Team Rooms, Get unstuck, AI Bridge and the optional offline brain.</li>
           </ul>
         </details>
 

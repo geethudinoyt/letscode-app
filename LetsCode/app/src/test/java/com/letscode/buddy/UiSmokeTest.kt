@@ -1,4 +1,4 @@
-package com.letscode.buddy
+﻿package com.letscode.buddy
 
 import android.os.Looper
 import androidx.compose.ui.test.hasContentDescription
@@ -118,43 +118,47 @@ class UiSmokeTest {
             clickText("Continue to app", scrollFirst = true)
         }
 
-        // ---------------------------------------------------------------- home
+        // ---------------------------------------------------------------- home (UI 2.0 "Today" dashboard)
         waitText("Hey, Ari")
-        waitText("Add a handbook (optional)")
-        assertTrue(showsText("HackNite 2026"))
+        waitText("Add the HACKNITE handbook")
+        assertTrue(showsText("HACKNITE 2026 \u00b7 BEFORE KICKOFF", substring = true))
         assertTrue(showsText("Ask Buddy"))
-        assertTrue(showsText("Call me now"))
-        assertTrue(showsText("Ring in 10s"))
+        assertTrue(showsText("I'm stuck"))
+        assertTrue(showsText("Pitch coach"))
+        assertTrue(showsText("Submission"))
         assertTrue(showsText("Ask Buddy anything", substring = true))
         // v4.0: the first-30-minutes checklist adapts to Solo + Beginner and is seeded into Plan.
-        assertTrue(showsText("PROGRESS MIRROR", substring = true))
-        assertTrue(showsText("Hackathon HQ", substring = true))
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Progress mirror"))
+        assertTrue(showsText("Progress mirror", substring = true))
         rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Action plan"))
         assertTrue(showsText("Read the event guide", substring = true))
         assertTrue(showsText("Solo track plan", substring = true))
 
         // Load the bundled sample handbook from the empty state (scroll it into view first).
-        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Add a handbook (optional)"))
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Add the HACKNITE handbook"))
         clickText("Load sample", scrollFirst = true)
         waitText("HackNite 2026 Handbook", timeoutMs = 15_000)
-        waitText("Active handbook")
-        waitText("Up next")
+        assertTrue(showsText("Up next"))
+        assertTrue(showsText("Action plan"))
 
         // ---------------------------------------------------------------- docs tab
         clickTab("Docs")
         waitText("Your handbooks")
         waitText("Handbook health", timeoutMs = 15_000)
-        assertTrue(showsText("Import updated handbook"))
         assertTrue(showsText("Import a PDF or text file"))
         assertTrue(showsText("Paste text"))
+        // UI 2.0: health details (import button, gaps) stay collapsed until tapped.
+        clickText("Handbook health")
+        assertTrue(showsText("Import updated handbook"))
         // The health card sits above the library list; scroll down to the handbook card itself.
         rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("HackNite 2026 Handbook"))
         waitText("HackNite 2026 Handbook")
         assertTrue(showsText("ACTIVE"))
+        assertTrue(showsText("pages", substring = true))
 
         // ---------------------------------------------------------------- chat tab: ask via the composer
         clickTab("Chat")
-        waitText("ASK BUDDY \u00b7 AGENT")
+        waitText("BUDDY CHAT \u00b7 HANDBOOK")
         waitText("What do you want to know?")
         assertTrue(showsText("Plan my hackathon"))
         assertTrue(showsText("What is the submission deadline?"))
@@ -182,20 +186,17 @@ class UiSmokeTest {
         assertTrue(showsText("Reminder set", substring = true))
         assertTrue(showsText("Buddy Agent", substring = true))
 
-        // ---------------------------------------------------------------- plan tab
+        // ---------------------------------------------------------------- plan tab (UI 2.0 tabbed Plan)
         clickTab("Plan")
-        waitText("Stay ahead of the clock")
-        waitText("Hackathon autopilot")
-        assertTrue(showsText("Rebuild plan"))
-        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("AI action plan"))
-        waitText("AI action plan")
-        assertTrue(showsText("Generate my checklist"))
-        // The plan is a LazyColumn: scroll each section into composition before checking it.
+        waitText("Your day, organized.")
         val planList = rule.onAllNodes(hasScrollAction()).onFirst()
+        assertTrue(showsText("Schedule"))
+        assertTrue(showsText("Checklist"))
+        assertTrue(showsText("Automate"))
+        assertTrue(showsText("Reliability"))
+        // --- Schedule tab: upcoming official calls and history
         planList.performScrollToNode(hasText("Scheduled calls"))
         assertTrue(showsText("Scheduled calls"))
-        assertTrue(showsText("Ring in 10s"))
-        // The autopilot schedules the official HACKNITE checkpoints plus breaks/meals in the same list.
         planList.performScrollToNode(hasText("Checkpoint 1 \u00b7 one full task"))
         assertTrue(showsText("Checkpoint 1 \u00b7 one full task"))
         planList.performScrollToNode(hasText("Stretch & hydrate break"))
@@ -206,38 +207,77 @@ class UiSmokeTest {
         assertTrue(showsText("2 hours to submit"))
         planList.performScrollToNode(hasText("30 minutes left"))
         assertTrue(showsText("30 minutes left"))
-        planList.performScrollToNode(hasText("RELIABILITY CHECK"))
+        planList.performScrollToNode(hasText("Call history"))
+        assertTrue(showsText("Call history"))
+        // --- Checklist tab: progress ring, AI action plan, seeded first-30 tasks
+        planList.performScrollToNode(hasText("Checklist"))
+        clickText("Checklist")
+        pump(5_000, "checklist tab") { showsText("AI action plan") }
+        assertTrue(showsText("AI action plan"))
+        assertTrue(showsText("Generate my checklist"))
+        planList.performScrollToNode(hasText("Your checklist"))
+        assertTrue(showsText("Read the event guide", substring = true))
+        planList.performScrollToNode(hasText("Add your own to-do\u2026"))
+        assertTrue(showsText("Add your own to-do\u2026"))
+        // --- Automation tab: autopilot, quiet hours, calendar export, test tools
+        planList.performScrollToNode(hasText("Automate"))
+        clickText("Automate")
+        pump(5_000, "automate tab") { showsText("Hackathon autopilot") }
+        assertTrue(showsText("Hackathon autopilot"))
+        assertTrue(showsText("Rebuild plan"))
+        assertTrue(showsText("Quiet hours"))
+        planList.performScrollToNode(hasText("Ring in 10s"))
+        assertTrue(showsText("Ring in 10s"))
+        assertTrue(showsText("Preview call"))
+        planList.performScrollToNode(hasText("Export schedule to calendar (.ics)"))
+        assertTrue(showsText("Export schedule to calendar (.ics)"))
+        // --- Reliability tab
+        planList.performScrollToNode(hasText("Reliability"))
+        clickText("Reliability")
+        pump(5_000, "reliability tab") { showsText("RELIABILITY CHECK") }
         assertTrue(showsText("RELIABILITY CHECK"))
         assertTrue(showsText("Notifications"))
         assertTrue(showsText("Microphone"))
-        planList.performScrollToNode(hasText("Call history"))
-        assertTrue(showsText("Call history"))
 
-        // ---------------------------------------------------------------- settings tab
+        // ---------------------------------------------------------------- settings tab (UI 2.0 master-detail)
         clickTab("Settings")
         waitText("Make Buddy yours")
         val settingsList = rule.onAllNodes(hasScrollAction()).onFirst()
-        settingsList.performScrollToNode(hasText("Your profile"))
-        assertTrue(showsText("Your profile"))
+        assertTrue(showsText("Profile & event"))
+        assertTrue(showsText("Alerts & cloud AI"))
+        assertTrue(showsText("Offline brain"))
+        assertTrue(showsText("Voice & calls"))
+        assertTrue(showsText("Appearance"))
+        settingsList.performScrollToNode(hasText("About Let's Code"))
+        assertTrue(showsText("About Let's Code"))
+        // Profile & event detail
+        settingsList.performScrollToNode(hasText("Profile & event"))
+        clickText("Profile & event")
+        waitText("Your profile")
+        assertTrue(showsText("Saved automatically"))
         settingsList.performScrollToNode(hasText("Time zone"))
         assertTrue(showsText("Time zone"))
         assertTrue(showsText("Change time zone"))
-        settingsList.performScrollToNode(hasText("Optional offline brain"))
-        assertTrue(showsText("Optional offline brain"))
-        assertTrue(
-            showsText("Download 2.5 GB") || showsText("Resume download") || showsText("Try again"),
-        )
-        settingsList.performScrollToNode(hasText("Voice & calls"))
-        assertTrue(showsText("Hear a sample"))
-        settingsList.performScrollToNode(hasText("Appearance"))
-        assertTrue(showsText("Wallpaper colors"))
-        settingsList.performScrollToNode(hasText("Replay setup"))
+        settingsList.performScrollToNode(hasText("Profile & event"))
+        rule.onNodeWithContentDescription("Back to settings").performClick()
+        rule.waitForIdle()
+        // About detail
+        settingsList.performScrollToNode(hasText("About Let's Code"))
+        clickText("About Let's Code")
+        pump(6_000, "about detail") { showsText("Replay setup") }
+        assertTrue(showsText("Replay setup"))
         assertTrue(showsText("Let's Code"))
+        settingsList.performScrollToNode(hasText("About Let's Code"))
+        rule.onNodeWithContentDescription("Back to settings").performClick()
+        rule.waitForIdle()
+        // Offline brain detail is reachable from the overview
+        settingsList.performScrollToNode(hasText("Offline brain"))
+        assertTrue(showsText("Offline brain"))
 
         // ---------------------------------------------------------------- back home via dock
         clickTab("Home")
         waitText("Hey, Ari")
-        assertTrue(showsText("HackNite 2026"))
+        assertTrue(showsText("HACKNITE 2026", substring = true))
 
         // ---------------------------------------------------------------- incoming call overlay (scheduled-call look)
         com.letscode.buddy.calls.CallCoordinator.ring(
@@ -261,14 +301,23 @@ class UiSmokeTest {
         shadowOf(Looper.getMainLooper()).idle()
         rule.waitForIdle()
         pump(10_000, "call overlay dismissed") { !showsText("Tap answer to hear your brief") && !showsText("INCOMING CALL", substring = true) }
+        // Let the declined call finish its short fade-out before starting the next call.
+        Thread.sleep(450)
+        rule.mainClock.advanceTimeBy(1_200)
+        shadowOf(Looper.getMainLooper()).idle()
+        rule.waitForIdle()
 
-        // ---------------------------------------------------------------- "Call me now": active call -> end -> summary
-        clickText("Call me now", scrollFirst = true)
-        pump(15_000, "active call screen") {
-            // The app auto-joins the Control Room, so the header shows the hybrid brain pill.
-            (showsText("BUDDY · CLOUD + ON-DEVICE") || showsText("BUDDY · ON-DEVICE")) && showsText("Buddy · Voice call")
-        }
-        assertTrue(showsText("Buddy · Voice call"))
+        // ---------------------------------------------------------------- active call -> end -> summary
+        com.letscode.buddy.calls.CallCoordinator.ring(
+            com.letscode.buddy.core.CallRequest(
+                title = "Buddy \u00b7 Voice call",
+                subtitle = "Ask anything \u2014 handbook or general",
+                reason = com.letscode.buddy.core.CallReason.VOICE_ASK,
+                autoAccept = true,
+            ),
+        )
+        pump(15_000, "active call screen") { showsText("Buddy \u00b7 Voice call") }
+        assertTrue(showsText("Buddy \u00b7 Voice call"))
         // The greeting caption is added before speech starts, so it should be on screen.
         pump(10_000, "greeting caption") { showsText("What do you want to know?", substring = true) }
         // End the call from the red hang-up button.

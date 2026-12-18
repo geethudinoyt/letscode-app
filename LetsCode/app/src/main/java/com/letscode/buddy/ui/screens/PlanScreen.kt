@@ -31,6 +31,8 @@ import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneInTalk
@@ -54,6 +56,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,27 +124,346 @@ fun PlanScreen(
             value = System.currentTimeMillis()
         }
     }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var showAddCall by remember { mutableStateOf(false) }
     var newTask by remember { mutableStateOf("") }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
+    val tabs = listOf("Schedule", "Checklist", "Automate", "Reliability")
+    val sorted = schedules.sortedWith(compareBy<ScheduledCallEntity> { it.isTest }.thenBy { it.triggerAt })
+    val nextCall = sorted.firstOrNull { it.enabled && !it.isTest && it.triggerAt > now }
+    val openTasks = tasks.filter { !it.done }
+    val doneTasks = tasks.count { it.done }
+    val plannedAhead = schedules.count { it.key.startsWith(HackathonPlanSync.KEY_PREFIX) && it.enabled && it.triggerAt > now }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 34.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // ------------------------------------------------------------ header
+        // ------------------------------------------------------------ header + segmented tabs
         item(key = "header") {
             Column {
                 Overline("Plan", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Text("Stay ahead of the clock", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(3.dp))
+                Text("Your day, organized.", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Turn your handbook into a checklist and decide exactly when Buddy should ring you. Official HACKNITE times are UTC; wall-clock calls use ${com.letscode.buddy.core.TimeZones.label(com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId))} \u2014 change it in Settings \u2192 Time zone.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Official HACKNITE times are UTC. Calls use ${com.letscode.buddy.core.TimeZones.label(com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId))}.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
+                CoachSegmentedTabs(tabs = tabs, selected = tab, onSelect = { tab = it })
+            }
+        }
+
+        // ============================================================ SCHEDULE
+        if (tab == 0) {
+            item(key = "next-call-hero") {
+                if (nextCall != null) {
+                    SurfaceCard(
+                        padding = PaddingValues(16.dp),
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Overline("NEXT CALL", color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.weight(1f))
+                            Pill(
+                                text = TimeFmt.relative(nextCall.triggerAt, now),
+                                tint = MaterialTheme.colorScheme.primary,
+                                container = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(nextCall.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            TimeFmt.formatDateTime(nextCall.triggerAt) + (if (nextCall.subtitle.isNotBlank()) " \u00b7 ${nextCall.subtitle.take(72)}" else ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    SurfaceCard(padding = PaddingValues(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            IconTile(Icons.Rounded.Schedule, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 40.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text("No calls armed", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                                Text("Add a custom call below, or turn on the autopilot in Automation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "schedules-header") {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Text("Scheduled calls", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Text("${sorted.size} total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            if (sorted.isEmpty()) {
+                item(key = "no-schedules") {
+                    SurfaceCard(padding = PaddingValues(16.dp)) {
+                        Text(
+                            "Nothing scheduled yet. Set your event window in Settings \u2192 Profile & event, turn on the autopilot, or add a call below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(sorted.size, key = { "sched-${sorted[it].id}" }) { index ->
+                    val call = sorted[index]
+                    ScheduleRow(
+                        call = call,
+                        now = now,
+                        onToggle = { onSetScheduleEnabled(call.id, it) },
+                        onDelete = { onDeleteSchedule(call.id) },
+                    )
+                }
+            }
+
+            val daily = schedules.firstOrNull { it.key == "daily_brief" }
+            if (daily != null) {
+                item(key = "daily-time") {
+                    TimeOfDayField(
+                        label = "Morning brief time",
+                        minuteOfDay = settings.dailyBriefMinute,
+                        onChange = onSetDailyBriefTime,
+                        supporting = "Daily call with today's key times and focus. Toggle it with the switch above.",
+                    )
+                }
+            }
+
+            item(key = "add-custom") {
+                GhostButton(
+                    text = "Schedule a custom call",
+                    onClick = { showAddCall = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Add,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            item(key = "history-toggle") {
+                SurfaceCard(
+                    onClick = { historyOpen = !historyOpen },
+                    padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        IconTile(Icons.Rounded.PhoneInTalk, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 36.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Call history", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (callLogs.isEmpty()) "No calls yet" else "${callLogs.size} recent call${if (callLogs.size == 1) "" else "s"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            if (historyOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            if (historyOpen) {
+                if (callLogs.isEmpty()) {
+                    item(key = "no-history") {
+                        SurfaceCard(padding = PaddingValues(14.dp)) {
+                            Text(
+                                "No calls yet. Open Automation \u2192 Test tools, tap Ring in 10s, lock your phone, and Buddy will ring you like a real call.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    items(callLogs.size.coerceAtMost(10), key = { "log-${callLogs[it].id}" }) { index ->
+                        CallLogRow(callLogs[index])
+                    }
+                }
+            }
+        }
+
+        // ============================================================ CHECKLIST
+        if (tab == 1) {
+            item(key = "task-progress") {
+                val pct = if (tasks.isEmpty()) 0 else (doneTasks * 100) / tasks.size
+                SurfaceCard(padding = PaddingValues(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        com.letscode.buddy.ui.screens.ProgressRing(
+                            percent = pct,
+                            size = 62.dp,
+                            stroke = 6.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (tasks.isEmpty()) "No tasks yet" else "$doneTasks of ${tasks.size} done",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                if (openTasks.isEmpty() && tasks.isNotEmpty()) "Everything is checked off. Nice."
+                                else "${openTasks.size} open \u00b7 ${tasks.count { it.source == "FIRST30" }} in your first-30 plan",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "checklist") {
+                SurfaceCard(padding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(Icons.Rounded.AutoAwesome, tint = MaterialTheme.colorScheme.secondary, size = 38.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("AI action plan", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                when {
+                                    activeDoc == null -> "Add a handbook and Buddy can pull out the must-do items."
+                                    extracting -> "Reading \u201c${activeDoc.title.take(28)}\u201d\u2026"
+                                    else -> "Scan your handbook for deadlines and must-dos."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    GhostButton(
+                        text = when {
+                            activeDoc == null -> "Open Library to add a handbook"
+                            extracting -> "Scanning handbook\u2026"
+                            tasks.any { it.source == "AI" } -> "Re-scan handbook"
+                            else -> "Generate my checklist"
+                        },
+                        onClick = if (activeDoc == null) onOpenDocs else onGenerateChecklist,
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = if (activeDoc == null) null else Icons.Rounded.AutoAwesome,
+                        enabled = !extracting,
+                        tint = MaterialTheme.colorScheme.primary,
+                        container = MaterialTheme.colorScheme.primary.copy(alpha = if (activeDoc == null) 0.08f else 0.14f),
+                    )
+                }
+            }
+
+            if (tasks.isNotEmpty()) {
+                item(key = "tasks-label") {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("Your checklist", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                        Text("${tasks.size} items", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                items(tasks.size, key = { "task-${tasks[it].id}" }) { index ->
+                    TaskRow(task = tasks[index], onToggle = { onToggleTask(tasks[index]) }, onDelete = { onDeleteTask(tasks[index]) })
+                }
+            }
+
+            item(key = "add-task") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BuddyTextField(
+                        value = newTask,
+                        onValueChange = { newTask = it.take(90) },
+                        modifier = Modifier.weight(1f),
+                        placeholder = "Add your own to-do\u2026",
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(if (newTask.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable(enabled = newTask.isNotBlank()) {
+                                onAddTask(newTask, "")
+                                newTask = ""
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = "Add task",
+                            tint = if (newTask.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ============================================================ AUTOMATION
+        if (tab == 2) {
+            item(key = "autopilot") {
+                SurfaceCard(
+                    padding = PaddingValues(15.dp),
+                    borderColor = if (autoPlan) MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(Icons.Rounded.AutoAwesome, tint = MaterialTheme.colorScheme.secondary, size = 40.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Hackathon autopilot", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                if (autoPlan) "$plannedAhead planned \u00b7 official checkpoints, meals, breaks"
+                                else "Off \u00b7 no automatic checkpoints, meals or breaks",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = autoPlan,
+                            onCheckedChange = onSetAutoPlan,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                            ),
+                        )
+                    }
+                    if (autoPlan) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Checkpoint 1 \u00b7 freeze features \u00b7 halfway \u00b7 final hour",
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "Rebuild plan",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onRebuildPlan)
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "quiet-hours") {
+                QuietHoursCard(settings = settings, onSetQuietHours = onSetQuietHours)
+            }
+
+            item(key = "calendar-export") {
                 GhostButton(
                     text = "Export schedule to calendar (.ics)",
                     onClick = { com.letscode.buddy.ui.ShareUtils.exportCalendar(context, settings, schedules) },
@@ -150,254 +472,35 @@ fun PlanScreen(
                     icon = Icons.Rounded.Schedule,
                 )
             }
-        }
 
-        // ------------------------------------------------------------ hackathon autopilot
-        item(key = "autopilot") {
-            val plannedAhead = schedules.count { it.key.startsWith(HackathonPlanSync.KEY_PREFIX) && it.enabled && it.triggerAt > now }
-            SurfaceCard(
-                padding = PaddingValues(16.dp),
-                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = if (autoPlan) 0.5f else 0.35f),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconTile(Icons.Rounded.AutoAwesome, tint = MaterialTheme.colorScheme.secondary, size = 44.dp)
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Hackathon autopilot", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            Pill(
-                                text = if (autoPlan) "ON" else "OFF",
-                                tint = if (autoPlan) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                container = if (autoPlan) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                            )
+            item(key = "test-tools") {
+                SurfaceCard(padding = PaddingValues(15.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(Icons.Rounded.PhoneInTalk, tint = MaterialTheme.colorScheme.tertiary, size = 38.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Test tools", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                            Text("Preview how Buddy rings you. Hidden from Home to keep it calm.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "Auto-schedules stretch breaks, meals, hydration and official HACKNITE checkpoint calls (Checkpoint 1, freeze features, halfway support pass, final hour) across your event.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
-                    Switch(
-                        checked = autoPlan,
-                        onCheckedChange = onSetAutoPlan,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-                        ),
-                    )
-                }
-                if (autoPlan) {
                     Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "$plannedAhead planned call${if (plannedAhead == 1) "" else "s"} ahead",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            "Rebuild plan",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(onClick = onRebuildPlan)
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton("Ring in 10s", onRingSoon, Modifier.weight(1f), icon = Icons.Rounded.Alarm)
+                        GhostButton("Preview call", { onPreviewCall(CallReason.EVENT_START) }, Modifier.weight(1f), icon = Icons.Rounded.PhoneInTalk, tint = MaterialTheme.colorScheme.onSurface)
                     }
-                }
-            }
-        }
-
-        // ------------------------------------------------------------ quiet hours
-        item(key = "quiet-hours") {
-            QuietHoursCard(settings = settings, onSetQuietHours = onSetQuietHours)
-        }
-
-        // ------------------------------------------------------------ AI checklist
-        item(key = "checklist") {
-            SurfaceCard(padding = PaddingValues(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconTile(Icons.Rounded.AutoAwesome, tint = MaterialTheme.colorScheme.secondary, size = 44.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("AI action plan", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            when {
-                                activeDoc == null -> "Load a handbook and Buddy will pull out the must-do items in order."
-                                extracting -> "Buddy is reading “${activeDoc.title.take(30)}” and extracting action items…"
-                                else -> "Buddy scans “${activeDoc.title.take(34)}” and extracts deadlines and must-dos."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                PrimaryButton(
-                    text = when {
-                        activeDoc == null -> "Open Library to add a handbook"
-                        extracting -> "Scanning handbook…"
-                        tasks.any { it.source == "AI" } -> "Re-scan handbook"
-                        else -> "Generate my checklist"
-                    },
-                    onClick = if (activeDoc == null) onOpenDocs else onGenerateChecklist,
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = if (activeDoc == null) null else Icons.Rounded.AutoAwesome,
-                    loading = extracting,
-                    enabled = !extracting,
-                    container = if (tasks.any { it.source == "AI" }) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                    contentColor = if (tasks.any { it.source == "AI" }) Color(0xFF140C3A) else MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-        }
-
-        if (tasks.isNotEmpty()) {
-            item(key = "task-progress") {
-                val done = tasks.count { it.done }
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$done of ${tasks.size} done", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            "${((done.toFloat() / tasks.size) * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { done.toFloat() / tasks.size },
-                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                }
-            }
-            items(tasks.size, key = { "task-${tasks[it].id}" }) { index ->
-                TaskRow(task = tasks[index], onToggle = { onToggleTask(tasks[index]) }, onDelete = { onDeleteTask(tasks[index]) })
-            }
-        }
-
-        item(key = "add-task") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BuddyTextField(
-                    value = newTask,
-                    onValueChange = { newTask = it.take(90) },
-                    modifier = Modifier.weight(1f),
-                    placeholder = "Add your own to-do…",
-                    shape = RoundedCornerShape(18.dp),
-                )
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = newTask.isNotBlank()) {
-                            onAddTask(newTask, "")
-                            newTask = ""
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    IconTile(Icons.Rounded.Add, tint = MaterialTheme.colorScheme.primary, size = 46.dp)
-                }
-            }
-        }
-
-        // ------------------------------------------------------------ scheduled calls
-        item(key = "schedules-header") {
-            Column(Modifier.padding(top = 8.dp)) {
-                SectionHeader(title = "Scheduled calls", overline = "Buddy rings you")
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        text = "Ring in 10s",
-                        onClick = onRingSoon,
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Rounded.Alarm,
-                    )
-                    GhostButton(
-                        text = "Preview call",
-                        onClick = { onPreviewCall(CallReason.EVENT_START) },
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Rounded.PhoneInTalk,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-
-        val sorted = schedules.sortedWith(compareBy<ScheduledCallEntity> { it.isTest }.thenBy { it.triggerAt })
-        if (sorted.isEmpty()) {
-            item(key = "no-schedules") {
-                SurfaceCard(padding = PaddingValues(16.dp)) {
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        "No calls scheduled yet. Set your event times in Settings → Profile, or add a custom call below.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        "Saving profile changes or rebuilding the plan re-arms calls automatically.",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        } else {
-            items(sorted.size, key = { "sched-${sorted[it].id}" }) { index ->
-                val call = sorted[index]
-                ScheduleRow(
-                    call = call,
-                    now = now,
-                    onToggle = { onSetScheduleEnabled(call.id, it) },
-                    onDelete = { onDeleteSchedule(call.id) },
-                )
-            }
         }
 
-        val daily = schedules.firstOrNull { it.key == "daily_brief" }
-        if (daily != null) {
-            item(key = "daily-time") {
-                TimeOfDayField(
-                    label = "Morning brief time",
-                    minuteOfDay = settings.dailyBriefMinute,
-                    onChange = onSetDailyBriefTime,
-                    supporting = "Daily call with today's key times and focus. Toggle it with the switch above.",
-                )
-            }
-        }
-
-        item(key = "add-custom") {
-            GhostButton(
-                text = "Schedule a custom call",
-                onClick = { showAddCall = true },
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.Add,
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        // ------------------------------------------------------------ permissions
-        item(key = "permissions") {
-            PermissionsCard(onOpenSettings = onOpenSettings)
-        }
-
-        // ------------------------------------------------------------ call history
-        item(key = "history-header") {
-            Column(Modifier.padding(top = 6.dp)) {
-                SectionHeader(title = "Call history", overline = "Recent calls")
-            }
-        }
-        if (callLogs.isEmpty()) {
-            item(key = "no-history") {
-                SurfaceCard(padding = PaddingValues(16.dp)) {
-                    Text(
-                        "No calls yet. Tap “Ring in 10s”, lock your phone, and Buddy will ring you like a real call.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            items(callLogs.size.coerceAtMost(10), key = { "log-${callLogs[it].id}" }) { index ->
-                CallLogRow(callLogs[index])
+        // ============================================================ RELIABILITY
+        if (tab == 3) {
+            item(key = "permissions") {
+                PermissionsCard(onOpenSettings = onOpenSettings)
             }
         }
     }
@@ -406,8 +509,8 @@ fun PlanScreen(
         AddCallDialog(
             onDismiss = { showAddCall = false },
             onConfirm = { title, note, at ->
-                showAddCall = false
                 onAddCustomCall(title, note, at)
+                showAddCall = false
             },
         )
     }
@@ -808,23 +911,28 @@ private fun QuietHoursCard(
     settings: AppSettings,
     onSetQuietHours: (Boolean, Int, Int) -> Unit,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val quietNow = com.letscode.buddy.core.QuietHours.inWindow(
         System.currentTimeMillis(), settings.quietStartMinute, settings.quietEndMinute,
         com.letscode.buddy.core.TimeZones.zoneFor(settings.timezoneId),
     )
-    SurfaceCard(padding = PaddingValues(16.dp)) {
+    SurfaceCard(
+        onClick = { if (settings.quietHoursEnabled) expanded = !expanded },
+        padding = PaddingValues(horizontal = 15.dp, vertical = 14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(Icons.Rounded.Snooze, tint = MaterialTheme.colorScheme.tertiary, size = 42.dp)
+            IconTile(Icons.Rounded.Snooze, tint = MaterialTheme.colorScheme.tertiary, size = 40.dp)
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Quiet hours", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Quiet hours", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     if (settings.quietHoursEnabled && quietNow) {
                         Pill("QUIET NOW", tint = MaterialTheme.colorScheme.tertiary, container = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f))
                     }
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "No stretch breaks, meals, focus reminders, custom reminders or organizer messages buzz you during these hours. Kickoff, deadline warnings, official checkpoints, organizer calls and test calls always ring.",
+                    if (settings.quietHoursEnabled) "${com.letscode.buddy.core.QuietHours.formatMinute(settings.quietStartMinute)} – ${com.letscode.buddy.core.QuietHours.formatMinute(settings.quietEndMinute)} · deadlines & checkpoints still ring"
+                    else "Off · all calls and reminders can ring",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -841,13 +949,19 @@ private fun QuietHoursCard(
                 ),
             )
         }
-        if (settings.quietHoursEnabled) {
+        if (expanded && settings.quietHoursEnabled) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Suppresses breaks, meals, focus reminders, custom reminders and organizer messages during these hours. Kickoff, deadline warnings, official checkpoints, organizer calls and test calls always ring.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(8.dp))
             TimeOfDayField(
                 label = "Quiet from",
                 minuteOfDay = settings.quietStartMinute,
                 onChange = { onSetQuietHours(true, it, settings.quietEndMinute) },
-                supporting = "Non-urgent calls paused from ${com.letscode.buddy.core.QuietHours.formatMinute(settings.quietStartMinute)}.",
+                supporting = "Calls pause from ${com.letscode.buddy.core.QuietHours.formatMinute(settings.quietStartMinute)}.",
             )
             Spacer(Modifier.height(4.dp))
             TimeOfDayField(

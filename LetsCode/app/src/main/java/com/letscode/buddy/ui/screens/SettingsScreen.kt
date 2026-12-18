@@ -1,5 +1,6 @@
 package com.letscode.buddy.ui.screens
 
+import androidx.activity.compose.BackHandler
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -27,7 +28,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
@@ -87,6 +91,7 @@ import com.letscode.buddy.data.AppSettings
 import com.letscode.buddy.ui.CloudUiState
 import com.letscode.buddy.ui.components.BuddyOrb
 import com.letscode.buddy.ui.components.BuddyTextField
+import com.letscode.buddy.ui.components.CircleIconButton
 import com.letscode.buddy.ui.components.DateTimeField
 import com.letscode.buddy.ui.components.GhostButton
 import com.letscode.buddy.ui.components.IconTile
@@ -126,6 +131,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var showTimezonePicker by remember { mutableStateOf(false) }
+    // UI 2.0 master-detail: "" = settings overview, otherwise one focused section.
+    var section by rememberSaveable { mutableStateOf("") }
+    BackHandler(enabled = section.isNotEmpty()) { section = "" }
 
     // ---------------------------------------------------------------- profile draft
     var name by rememberSaveable(settings.name) { mutableStateOf(settings.name) }
@@ -151,15 +159,116 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "header") {
-            Column {
-                Overline("Settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Text("Make Buddy yours", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+            if (section.isEmpty()) {
+                Column {
+                    Overline("Settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Make Buddy yours", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Profile, AI, appearance and privacy \u2014 grouped so nothing gets lost.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back to settings", { section = "" })
+                    Column(Modifier.weight(1f)) {
+                        Overline("Settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            when (section) {
+                                "profile" -> "Profile & event"
+                                "cloud" -> "Alerts & cloud AI"
+                                "model" -> "Offline brain"
+                                "voice" -> "Voice & calls"
+                                "appearance" -> "Appearance"
+                                "about" -> "About Let's Code"
+                                else -> "Settings"
+                            },
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (section.isEmpty()) {
+            item(key = "settings-nav") {
+                val modelSpec = BuddyModels.byId(settings.modelId)
+                val modelSummary = when (modelStates[modelSpec.id]) {
+                    is ModelState.Ready -> "Installed"
+                    is ModelState.Downloading -> "Downloading\u2026"
+                    is ModelState.Error -> "Paused"
+                    else -> "Not installed"
+                }
+                val themeSummary = when (settings.themeMode) {
+                    "dark" -> "Dark"
+                    "light" -> "Light"
+                    else -> "System"
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.Person,
+                        title = "Profile & event",
+                        subtitle = "Name, event window, time zone",
+                        value = "${settings.name.ifBlank { "Not set" }} \u00b7 ${settings.eventName.ifBlank { "No event" }}",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = { section = "profile" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.Cloud,
+                        title = "Alerts & cloud AI",
+                        subtitle = "Organizer alerts, cloud brain, natural voice",
+                        value = when {
+                            cloudStatus.connected -> "Connected"
+                            cloudStatus.syncing -> "Syncing\u2026"
+                            else -> "Auto-connecting"
+                        },
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        onClick = { section = "cloud" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Offline brain",
+                        subtitle = "Optional on-device model for offline answers",
+                        value = modelSummary,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        onClick = { section = "model" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        title = "Voice & calls",
+                        subtitle = "Speech rate, haptics, quick links",
+                        value = "${"%.1f".format(settings.speechRate)}\u00d7",
+                        tint = MaterialTheme.colorScheme.secondary,
+                        onClick = { section = "voice" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.Palette,
+                        title = "Appearance",
+                        subtitle = "Theme and wallpaper colours",
+                        value = themeSummary,
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = { section = "appearance" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.Info,
+                        title = "About Let's Code",
+                        subtitle = "Version, share app, replay setup",
+                        value = "v${com.letscode.buddy.BuildConfig.VERSION_NAME}",
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        onClick = { section = "about" },
+                    )
+                }
             }
         }
 
         // ------------------------------------------------------------ profile
         item(key = "profile") {
+            if (section.isNotEmpty() && section != "profile") return@item
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(Icons.Rounded.Person, "Your profile", "Used to greet you on calls and brief you.")
                 Spacer(Modifier.height(12.dp))
@@ -170,7 +279,7 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Pill("PARTICIPANT", tint = MaterialTheme.colorScheme.secondary)
                     Text(
-                        "Participant access only — organizer controls stay off this app.",
+                        "Shown on your briefs and calls.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -181,7 +290,7 @@ fun SettingsScreen(
                     valueMillis = startAt,
                     onChange = {
                         startAt = it
-                        if (deadlineAt <= it) deadlineAt = it + 36 * 60 * 60 * 1000L
+                        if (deadlineAt <= it) deadlineAt = it + 24 * 60 * 60 * 1000L
                     },
                     icon = Icons.Rounded.AutoAwesome,
                 )
@@ -191,29 +300,32 @@ fun SettingsScreen(
                 SettingSwitchRow(
                     icon = Icons.Rounded.Download,
                     title = "Wake me at kickoff",
-                    body = "Ring when the hackathon starts (saves & reschedules).",
+                    body = "Ring when the event starts.",
                     checked = wakeOnStart,
                     onCheckedChange = { wakeOnStart = it },
                     showIcon = false,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Saving also re-plans your hackathon-day calls: kickoff, a morning brief for every event day, plus 2-hour and 30-minute submission warnings.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                PrimaryButton(
-                    text = if (profileDirty) "Save profile & reschedule calls" else "Profile saved",
-                    onClick = { onSaveProfile(name, role, eventName, startAt, deadlineAt, wakeOnStart) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = profileDirty,
-                )
+                if (profileDirty) {
+                    Spacer(Modifier.height(12.dp))
+                    PrimaryButton(
+                        text = "Save profile & reschedule calls",
+                        onClick = { onSaveProfile(name, role, eventName, startAt, deadlineAt, wakeOnStart) },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.Rounded.CheckCircle,
+                    )
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(15.dp))
+                        Text("Saved automatically", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
 
         // ------------------------------------------------------------ time zone
         item(key = "timezone") {
+            if (section.isNotEmpty() && section != "profile") return@item
             val effectiveZone = remember(settings.timezoneId) { TimeZones.zoneFor(settings.timezoneId) }
             val pinned = settings.timezoneId.isNotBlank()
             SurfaceCard(padding = PaddingValues(16.dp)) {
@@ -254,6 +366,7 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ organizer alerts (participant)
         item(key = "cloud") {
+            if (section.isNotEmpty() && section != "cloud") return@item
             SurfaceCard(
                 padding = PaddingValues(16.dp),
                 borderColor = if (settings.workerUrl.isNotBlank()) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
@@ -388,6 +501,7 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ on-device models
         item(key = "model") {
+            if (section.isNotEmpty() && section != "model") return@item
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(
                     Icons.Rounded.AutoAwesome,
@@ -429,6 +543,7 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ voice & calls
         item(key = "voice") {
+            if (section.isNotEmpty() && section != "voice") return@item
             var rate by rememberSaveable(settings.speechRate) { mutableFloatStateOf(settings.speechRate) }
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(
@@ -491,6 +606,7 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ appearance
         item(key = "appearance") {
+            if (section.isNotEmpty() && section != "appearance") return@item
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(Icons.Rounded.Palette, "Appearance", "Ink, acid lime and a little violet.", tint = MaterialTheme.colorScheme.secondary)
                 Spacer(Modifier.height(14.dp))
@@ -541,6 +657,7 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ about
         item(key = "about") {
+            if (section.isNotEmpty() && section != "about") return@item
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BuddyOrb(size = 52.dp, mode = OrbMode.IDLE)
@@ -830,6 +947,30 @@ private fun ExtraSmallAction(text: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     )
+}
+
+@Composable
+private fun SettingsCategoryCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    value: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    SurfaceCard(onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 13.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconTile(icon, tint = tint, size = 42.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Spacer(Modifier.height(3.dp))
+                Text(value, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp), color = tint, maxLines = 1)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
+    }
 }
 
 @Composable

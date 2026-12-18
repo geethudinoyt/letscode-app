@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -283,85 +285,92 @@ private fun HandbookHealthCard(
     gaps: List<HandbookGapEntity>,
     onImportUpdated: () -> Unit,
 ) {
+    var expanded by remember { mutableStateOf(false) }
     val tint = when {
         health.score >= 90 -> MaterialTheme.colorScheme.tertiary
         health.score >= 60 -> MaterialTheme.colorScheme.secondary
         else -> MaterialTheme.colorScheme.error
     }
-    SurfaceCard(padding = PaddingValues(16.dp), borderColor = tint.copy(alpha = 0.45f)) {
+    SurfaceCard(
+        onClick = { expanded = !expanded },
+        padding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
+        borderColor = tint.copy(alpha = 0.34f),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(Icons.Rounded.CheckCircle, tint = tint, size = 44.dp)
+            IconTile(Icons.Rounded.CheckCircle, tint = tint, size = 40.dp)
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Handbook health", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Pill("${health.score}%", tint = tint)
-                }
+                Text("Handbook health", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "${health.statusLabel} \u00b7 imported ${TimeFmt.relative(health.updatedAt)} \u00b7 ${"%,d".format(health.wordCount)} words \u00b7 ${health.checks.size} topics checked",
+                    "${health.statusLabel} · ${health.checks.count { it.found }}/${health.checks.size} topics · ${"%,d".format(health.wordCount)} words",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Pill("${health.score}%", tint = tint)
+            Icon(
+                if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (expanded) "Hide handbook health details" else "Show handbook health details",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
-        if (health.gaps.isNotEmpty()) {
+        if (expanded) {
             Spacer(Modifier.height(10.dp))
-            Text(
-                "Missing topics \u2014 add these to your handbook so Buddy can answer:",
-                style = MaterialTheme.typography.labelMedium,
-                color = tint,
-            )
-            Spacer(Modifier.height(4.dp))
-            health.gaps.forEach { gap ->
+            if (health.gaps.isNotEmpty()) {
                 Text(
-                    "\u2022 ${gap.label}: ${gap.hint}",
+                    "Missing topics — add these so Buddy can answer:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tint,
+                )
+                Spacer(Modifier.height(4.dp))
+                health.gaps.take(5).forEach { gap ->
+                    Text(
+                        "• ${gap.label}: ${gap.hint}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
+            } else {
+                Text(
+                    "All 9 must-have topics are covered: dates, submission, teams, judging, tracks & prizes, agenda, rules, venue and contacts.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        } else {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "All must-have topics are covered: dates, submission, teams, judging, tracks & prizes, agenda, rules, venue and contacts.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (gaps.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Unanswered questions (${gaps.size}) · shared with organizers",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                gaps.take(3).forEach { g ->
+                    Text(
+                        "• “${g.question.take(84)}”" + (if (g.count > 1) " · asked ${g.count}×" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            GhostButton(
+                text = "Import updated handbook",
+                onClick = onImportUpdated,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.Add,
             )
-        }
-        Spacer(Modifier.height(10.dp))
-        GhostButton(
-            text = "Import updated handbook",
-            onClick = onImportUpdated,
-            modifier = Modifier.fillMaxWidth(),
-            icon = Icons.Rounded.Add,
-        )
-        if (gaps.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                "Questions the handbook didn't answer (${gaps.size})",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                "Automatically shared with organizers so they know exactly what to update.",
+                "“${doc.title.take(48)}” · the newest imported copy becomes active.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(6.dp))
-            gaps.take(4).forEach { g ->
-                Text(
-                    "\u2022 \u201c${g.question.take(96)}\u201d" + (if (g.count > 1) " \u00b7 asked ${g.count}\u00d7" else ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "“${doc.title.take(48)}” \u00b7 import a newer copy any time; the newest import becomes active and Buddy cites from it.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -374,80 +383,63 @@ private fun DocCard(
     onDelete: () -> Unit,
 ) {
     SurfaceCard(
-        padding = PaddingValues(16.dp),
-        borderColor = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+        padding = PaddingValues(14.dp),
+        borderColor = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
     ) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconTile(
                 icon = if (doc.kind == "PDF") Icons.Rounded.PictureAsPdf else Icons.Rounded.Description,
                 tint = if (doc.kind == "PDF") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
-                size = 46.dp,
+                size = 42.dp,
             )
             Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        doc.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isActive) {
+                        Pill(text = "ACTIVE", tint = MaterialTheme.colorScheme.primary, container = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
                 Text(
-                    doc.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "${doc.kind} · ${doc.pageCount} ${if (doc.kind == "PDF") "pages" else "sections"} · ${doc.chunkCount} passages · ${TimeFmt.relative(doc.addedAt)}",
+                    "${doc.kind} · ${doc.pageCount} pages · ${doc.chunkCount} passages · ${"%,d".format(doc.charCount)} chars",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(9.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (isActive) {
-                        Pill(
-                            text = "ACTIVE",
-                            icon = Icons.Rounded.CheckCircle,
-                            tint = MaterialTheme.colorScheme.primary,
-                            container = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        )
-                    } else {
-                        Pill(
-                            text = "SET ACTIVE",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            container = MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    }
-                    Pill(
-                        text = "${"%,d".format(doc.charCount)} CHARS",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        container = Color.Transparent,
-                    )
-                }
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (isActive) {
-                GhostButton(
-                    text = "Ask Buddy about this",
-                    onClick = onAsk,
-                    icon = Icons.Rounded.Forum,
-                    tint = MaterialTheme.colorScheme.primary,
-                    container = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                )
-            } else {
-                GhostButton(
-                    text = "Set active",
-                    onClick = onSetActive,
-                    icon = Icons.Rounded.CheckCircle,
-                )
-            }
-            Spacer(Modifier.weight(1f))
             CircleIconButton(
                 icon = Icons.Rounded.Delete,
                 contentDescription = "Remove ${doc.title}",
                 onClick = onDelete,
                 tint = MaterialTheme.colorScheme.error,
-                container = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                size = 40.dp,
+                container = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                size = 36.dp,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        if (isActive) {
+            GhostButton(
+                text = "Ask Buddy about this handbook",
+                onClick = onAsk,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.Forum,
+                tint = MaterialTheme.colorScheme.primary,
+                container = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            )
+        } else {
+            GhostButton(
+                text = "Set active",
+                onClick = onSetActive,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.CheckCircle,
             )
         }
     }

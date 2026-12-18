@@ -1,7 +1,6 @@
 package com.letscode.buddy.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,16 +23,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Api
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
@@ -51,8 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -73,11 +75,13 @@ import com.letscode.buddy.data.AppSettings
 import com.letscode.buddy.data.db.DocumentEntity
 import com.letscode.buddy.data.db.ScheduledCallEntity
 import com.letscode.buddy.data.db.TaskEntity
+import com.letscode.buddy.ui.HqRoutes
 import com.letscode.buddy.ui.components.BuddyOrb
 import com.letscode.buddy.ui.components.BuddyTextField
 import com.letscode.buddy.ui.components.GhostButton
 import com.letscode.buddy.ui.components.IconTile
 import com.letscode.buddy.ui.components.OrbMode
+import com.letscode.buddy.ui.components.Overline
 import com.letscode.buddy.ui.components.Pill
 import com.letscode.buddy.ui.components.PrimaryButton
 import com.letscode.buddy.ui.components.SectionHeader
@@ -87,9 +91,9 @@ import com.letscode.buddy.ui.theme.SpaceGrotesk
 import kotlinx.coroutines.delay
 
 /**
- * Home: a calm, single-column overview. Greeting -> countdown -> what's next -> Hackathon HQ
- * -> quick actions -> agent, handbook and connected services. Heavy boxes and decorative
- * telemetry from earlier versions were removed so the important next action is obvious.
+ * Home (UI 2.0): a compact "Today" dashboard. One contextual Focus card answers "what should I
+ * do next?", four action tiles cover the common jobs, then only the essentials follow: Up next,
+ * a slim progress strip, the handbook, the action plan and a collapsed Connections section.
  */
 @Composable
 fun HomeScreen(
@@ -128,9 +132,22 @@ fun HomeScreen(
     }
     val keyboard = LocalSoftwareKeyboardController.current
     var askText by rememberSaveable { mutableStateOf("") }
+    var showConnections by rememberSaveable { mutableStateOf(false) }
     val panic = HackNiteEvent.inPanicWindow(now, settings.deadlineAt)
     val submitReport = SubmissionPack.evaluate(settings)
     val mirror = CoachLogic.progressMirror(settings, tasks, now)
+    val zone = TimeZones.zoneFor(settings.timezoneId)
+    val beforeStart = settings.startAt > now
+    val afterDeadline = settings.deadlineAt in 1..now
+    val stageLabel = when {
+        panic -> "FINAL STRETCH"
+        afterDeadline -> "EVENT WRAPPED"
+        beforeStart -> "BEFORE KICKOFF"
+        else -> "LIVE BUILD"
+    }
+    val zoneAware = settings.deadlineAt > 0
+    val upcoming = schedules.filter { it.enabled && it.triggerAt > now }.take(2)
+
     fun submitAsk() {
         val q = askText.trim()
         if (q.isEmpty()) return
@@ -143,12 +160,14 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp)
-            .padding(top = 16.dp, bottom = 28.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 14.dp, bottom = 34.dp),
     ) {
-        // ---------------------------------------------------------------- greeting
+        // ---------------------------------------------------------------- header
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
+                Overline("${settings.eventName.ifBlank { "HackNite 2026" }} \u00b7 $stageLabel", color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Hey, ${settings.name.ifBlank { "hacker" }}",
                     style = MaterialTheme.typography.headlineLarge,
@@ -158,40 +177,69 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = settings.eventName.ifBlank { "Your hackathon" },
-                    style = MaterialTheme.typography.titleSmall,
+                    text = when {
+                        panic -> "Submission closes in ${CoachLogic.fmtSpan(HackNiteEvent.remainingMs(now, settings.deadlineAt))}. Stop building."
+                        afterDeadline -> "The clock has stopped. Nice work showing up."
+                        beforeStart -> "Next up: Kickoff \u00b7 ${TimeFmt.relative(settings.startAt, now)}"
+                        else -> "Focus on one task. Buddy handles the clock."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            BuddyOrb(
-                size = 54.dp,
-                mode = OrbMode.IDLE,
-                modifier = Modifier.clip(CircleShape).clickable(onClick = onCallMeNow),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                BuddyOrb(
+                    size = 48.dp,
+                    mode = OrbMode.IDLE,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onCallMeNow)
+                        .semantics { contentDescription = "Call Buddy" },
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Call Buddy",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.2.sp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onCallMeNow)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // ---------------------------------------------------------------- ask Buddy bar
-        // Type any question right from Home (handbook or general) — it jumps to Chat and answers.
-        SurfaceCard(padding = PaddingValues(8.dp), shape = RoundedCornerShape(24.dp)) {
+        // ---------------------------------------------------------------- ask bar
+        SurfaceCard(
+            padding = PaddingValues(6.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        ) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Box(Modifier.padding(start = 8.dp)) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(19.dp))
+                }
                 BuddyTextField(
                     value = askText,
                     onValueChange = { askText = it.take(240) },
                     modifier = Modifier.weight(1f),
-                    placeholder = "Ask Buddy anything \u2014 e.g. what is HTML?",
-                    shape = RoundedCornerShape(18.dp),
+                    placeholder = "Ask Buddy anything\u2026",
+                    shape = RoundedCornerShape(17.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submitAsk() }),
+                    textStyle = MaterialTheme.typography.bodyMedium,
                 )
                 Box(
                     Modifier
-                        .size(46.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(if (askText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(enabled = askText.isNotBlank()) { submitAsk() },
@@ -201,7 +249,7 @@ fun HomeScreen(
                         Icons.Rounded.ArrowUpward,
                         contentDescription = "Ask Buddy",
                         tint = if (askText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
@@ -209,46 +257,28 @@ fun HomeScreen(
 
         Spacer(Modifier.height(14.dp))
 
-        // ---------------------------------------------------------------- submission panic mode
-        // In the last two hours the clock and schedule step back; missing checks and the next
-        // 15 minutes step forward.
-        if (panic) {
-            HomePanicCard(
-                settings = settings,
-                report = submitReport,
-                now = now,
-                onOpenPanic = { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PANIC) },
-                onOpenSubmission = onOpenSubmission,
-            )
-            Spacer(Modifier.height(14.dp))
-        }
-
-        // ---------------------------------------------------------------- slim reliability banner
-        val ctx = LocalContext.current
-        if (settings.workerUrl.isNotBlank()) {
+        // ---------------------------------------------------------------- slim reliability nudge
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        if (settings.workerUrl.isNotBlank() && !panic) {
             val missing = buildList {
                 if (!PermissionChecks.canPostNotifications(ctx)) add("notifications")
                 if (!PermissionChecks.canUseFullScreenIntent(ctx)) add("full-screen calls")
                 if (!PermissionChecks.canScheduleExact(ctx)) add("exact alarms")
-                if (!PermissionChecks.isIgnoringBatteryOptimizations(ctx)) add("unrestricted battery")
+                if (!PermissionChecks.isIgnoringBatteryOptimizations(ctx)) add("battery")
                 if (!settings.backgroundLink) add("stay reachable")
             }
             if (missing.isNotEmpty()) {
                 SurfaceCard(
                     onClick = onOpenPlan,
-                    padding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                    padding = PaddingValues(horizontal = 13.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(17.dp))
+                        Text("Finish alert setup", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = "Finish alert setup",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = missing.joinToString(" \u00b7 "),
+                            missing.joinToString(" \u00b7 "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -262,185 +292,122 @@ fun HomeScreen(
             }
         }
 
-        // ---------------------------------------------------------------- countdown hero
-        CountdownHero(settings = settings, now = now, onOpenPlan = onOpenPlan)
+        // ---------------------------------------------------------------- focus card / panic
+        if (panic) {
+            HomePanicCard(
+                settings = settings,
+                report = submitReport,
+                now = now,
+                onOpenPanic = { onOpenHqRoute(HqRoutes.PANIC) },
+                onOpenSubmission = onOpenSubmission,
+            )
+        } else {
+            HomeFocusCard(
+                settings = settings,
+                now = now,
+                submitReport = submitReport,
+                beforeStart = beforeStart,
+                afterDeadline = afterDeadline,
+                onOpenHqRoute = onOpenHqRoute,
+                onOpenHq = onOpenHq,
+                onOpenSubmission = onOpenSubmission,
+            )
+        }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // ---------------------------------------------------------------- quick actions
+        // ---------------------------------------------------------------- action tiles (2 x 2)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickAction(
+            HomeActionTile(
                 icon = Icons.Rounded.Forum,
-                label = "Ask Buddy",
+                title = "Ask Buddy",
+                caption = if (activeDoc != null) "Handbook + AI" else "General AI chat",
                 tint = MaterialTheme.colorScheme.secondary,
                 onClick = onOpenChat,
                 modifier = Modifier.weight(1f),
             )
-            QuickAction(
-                icon = Icons.Rounded.PhoneInTalk,
-                label = "Call me now",
-                tint = MaterialTheme.colorScheme.primary,
-                onClick = onCallMeNow,
+            HomeActionTile(
+                icon = Icons.Rounded.ErrorOutline,
+                title = "I'm stuck",
+                caption = "Triage & fix",
+                tint = MaterialTheme.colorScheme.secondary,
+                onClick = { onOpenHqRoute(HqRoutes.STUCK) },
                 modifier = Modifier.weight(1f),
             )
-            QuickAction(
-                icon = Icons.Rounded.Alarm,
-                label = "Ring in 10s",
-                tint = MaterialTheme.colorScheme.tertiary,
-                onClick = onRingSoon,
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeActionTile(
+                icon = Icons.Rounded.Psychology,
+                title = "Pitch coach",
+                caption = "AI judge Q&A",
+                tint = MaterialTheme.colorScheme.secondary,
+                onClick = { onOpenHqRoute(HqRoutes.PITCH) },
+                modifier = Modifier.weight(1f),
+            )
+            HomeActionTile(
+                icon = Icons.Rounded.Assignment,
+                title = "Submission",
+                caption = if (submitReport.allReady) "Ready \u2713" else "${submitReport.ready}/${submitReport.total} ready",
+                tint = if (submitReport.allReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                onClick = onOpenSubmission,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        // ---------------------------------------------------------------- up next
+        if (!panic && upcoming.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            SectionHeader(title = "Up next", actionLabel = "Full plan", onAction = onOpenPlan)
+            Spacer(Modifier.height(9.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                upcoming.forEach { call -> UpcomingRow(call = call, now = now) }
+            }
+        }
 
-        // ---------------------------------------------------------------- progress mirror
-        ProgressMirrorCard(
-            mirror = mirror,
-            panic = panic,
-            hoursLeft = CoachLogic.hoursLeft(settings.deadlineAt, now),
-            onOpen = { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PROGRESS) },
-        )
-
-        Spacer(Modifier.height(22.dp))
-
-        // ---------------------------------------------------------------- up next (hidden in panic mode)
-        val upcoming = schedules.filter { it.enabled && it.triggerAt > now }.take(3)
+        // ---------------------------------------------------------------- progress strip
         if (!panic) {
-            SectionHeader(
-                title = "Up next",
-                actionLabel = if (schedules.isNotEmpty()) "Plan" else null,
-                onAction = onOpenPlan,
-            )
-            Spacer(Modifier.height(10.dp))
-            if (upcoming.isEmpty()) {
-                SurfaceCard(onClick = onOpenPlan, padding = PaddingValues(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(20.dp))
+            SurfaceCard(
+                onClick = { onOpenHqRoute(HqRoutes.PROGRESS) },
+                padding = PaddingValues(14.dp),
+                borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ProgressRing(
+                        percent = mirror.percentile,
+                        size = 60.dp,
+                        stroke = 6.dp,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("Progress mirror", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            "No calls armed \u2014 add a reminder or update your event times in Plan.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            mirror.nextAction.removePrefix("Next: ").ifBlank { mirror.nudge },
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    upcoming.forEach { call -> UpcomingRow(call = call, now = now) }
-                }
-            }
-            Spacer(Modifier.height(22.dp))
-        }
-
-        // ---------------------------------------------------------------- Hackathon HQ
-        SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Hackathon HQ", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text(
-                        if (submitReport.allReady) "Submission checks all ready \u00b7 pitch coach, progress mirror, Team Finder and more."
-                        else "Submission ${submitReport.ready}/${submitReport.total} \u00b7 MVP planner, pitch coach, stuck triage, progress mirror, panic mode & more.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(
-                text = if (panic) "Open panic mode" else if (submitReport.allReady) "Open Hackathon HQ \u00b7 ready \u2713" else "Open Hackathon HQ \u00b7 ${submitReport.ready}/${submitReport.total} ready",
-                onClick = if (panic) { { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PANIC) } } else onOpenHq,
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.CheckCircle,
-                container = if (panic) MaterialTheme.colorScheme.error else if (submitReport.allReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                contentColor = if (panic) MaterialTheme.colorScheme.onError else if (submitReport.allReady) Color(0xFF04231B) else MaterialTheme.colorScheme.onPrimary,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(
-                    text = "I'm stuck",
-                    onClick = { onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.STUCK) },
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.PhoneInTalk,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-                GhostButton(
-                    text = if (panic) "All tools" else "Pitch coach",
-                    onClick = { if (panic) onOpenHq() else onOpenHqRoute(com.letscode.buddy.ui.HqRoutes.PITCH) },
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.AutoAwesome,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
             }
         }
 
+        // ---------------------------------------------------------------- handbook
         Spacer(Modifier.height(22.dp))
-
-        // ---------------------------------------------------------------- Buddy Agent / autopilot
-        val planned = schedules.filter { it.key.startsWith("plan_") && it.enabled && it.triggerAt > now }
-        val nextPlanned = planned.minByOrNull { it.triggerAt }
-        if (!panic) {
-            SurfaceCard(padding = PaddingValues(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Buddy Agent", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Pill(
-                        text = if (autoPlan) "AUTOPILOT ON" else "READY",
-                        tint = if (autoPlan) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary,
-                        container = if (autoPlan) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    when {
-                        autoPlan && planned.isNotEmpty() ->
-                            "${planned.size} calls planned. Next: ${nextPlanned?.title?.take(32)} ${nextPlanned?.let { TimeFmt.relative(it.triggerAt, now) }.orEmpty()}."
-                        autoPlan -> "Autopilot is on. Nothing left to plan in this event window."
-                        else -> "Reminders, breaks, focus sessions and a full hackathon autopilot."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                PrimaryButton(
-                    text = if (autoPlan) "Rebuild hackathon plan" else "Turn on hackathon autopilot",
-                    onClick = onAutoPlan,
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.AutoAwesome,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(
-                        text = "Focus 50 min",
-                        onClick = { onAgentCommand("Start a 50-minute focus session") },
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Rounded.Schedule,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                    GhostButton(
-                        text = "Break in 30m",
-                        onClick = { onAgentCommand("Break in 30 minutes") },
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Rounded.Alarm,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-            Spacer(Modifier.height(22.dp))
-        }
-
-        // ---------------------------------------------------------------- active handbook / empty state
-        val doc = activeDoc
-        if (doc != null) {
-            SectionHeader(title = "Active handbook", actionLabel = "Library", onAction = onOpenDocs)
-            Spacer(Modifier.height(10.dp))
-            SurfaceCard(onClick = onOpenChat, padding = PaddingValues(16.dp)) {
+        if (activeDoc != null) {
+            SectionHeader(title = "Handbook", actionLabel = "Library", onAction = onOpenDocs)
+            Spacer(Modifier.height(9.dp))
+            SurfaceCard(onClick = onOpenChat, padding = PaddingValues(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    IconTile(Icons.Rounded.MenuBook, tint = MaterialTheme.colorScheme.primary, size = 40.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(doc.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                         Text(
-                            "${doc.kind} \u00b7 ${doc.pageCount} pages \u00b7 tap to ask \u2014 answers cite the page",
+                            "${activeDoc.pageCount} pages \u00b7 tap to ask \u2014 answers cite the page",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -456,204 +423,278 @@ fun HomeScreen(
                 }
             }
         } else {
-            SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)) {
+            SurfaceCard(padding = PaddingValues(15.dp), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    IconTile(Icons.Rounded.MenuBook, tint = MaterialTheme.colorScheme.primary, size = 40.dp)
                     Column(Modifier.weight(1f)) {
-                        Text("Add a handbook (optional)", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Add the HACKNITE handbook", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Buddy already answers general questions like \u201cwhat is HTML?\u201d in Chat and on calls. Load the sample handbook or import a PDF / TXT for page-cited answers too.",
+                            "Optional. Buddy already answers general questions; load the handbook for page-cited event answers.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PrimaryButton("Load sample", onLoadSample, Modifier.weight(1.1f))
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton("Load sample", onLoadSample, Modifier.weight(1f))
                     GhostButton("Import file", onOpenDocs, Modifier.weight(1f))
                 }
             }
         }
 
+        // ---------------------------------------------------------------- action plan preview
         Spacer(Modifier.height(22.dp))
-
-        // ---------------------------------------------------------------- connected services (compact rows)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SlimRow(
-                icon = Icons.Rounded.Api,
-                title = "AI Bridge for your app",
-                status = when {
-                    bridgeRunning && bridgeSignedIn -> "Live \u00b7 Kilo account"
-                    bridgeRunning -> "Live \u00b7 Guest"
-                    else -> "Set up"
-                },
-                statusTint = if (bridgeRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = onOpenBridge,
-            )
-            val modelSpec = BuddyModels.byId(settings.modelId)
-            SlimRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = "Offline model",
-                status = when (modelState) {
-                    is ModelState.Ready -> "${modelSpec.shortName} installed"
-                    is ModelState.Downloading -> "Downloading ${((modelState as ModelState.Downloading).fraction * 100).toInt()}%"
-                    is ModelState.Error -> if (modelState.downloaded > 0) "Paused \u00b7 tap to resume" else "Tap to set up"
-                    else -> if (settings.workerUrl.isNotBlank()) "Optional \u00b7 not installed" else "Not installed \u00b7 tap to download"
-                },
-                statusTint = if (modelState is ModelState.Ready) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = if (modelState is ModelState.NotInstalled || modelState is ModelState.Error) onDownloadModel else onOpenSettings,
-            )
-            SlimRow(
-                icon = Icons.Rounded.CloudDone,
-                title = "Organizer alerts",
-                status = if (settings.workerUrl.isNotBlank()) {
-                    if (settings.backgroundLink) "On \u00b7 instant alerts" else "Off \u00b7 tap to turn on"
-                } else "Not connected",
-                statusTint = if (settings.workerUrl.isNotBlank() && settings.backgroundLink) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = onOpenSettings,
-            )
-        }
-
-        Spacer(Modifier.height(22.dp))
-
-        // ---------------------------------------------------------------- checklist preview
-        val open = tasks.filter { !it.done }
+        val openTasks = tasks.filter { !it.done }
         val doneCount = tasks.count { it.done }
-        SectionHeader(
-            title = "Action plan",
-            actionLabel = "Open",
-            onAction = onOpenPlan,
-        )
-        Spacer(Modifier.height(10.dp))
-        SurfaceCard(padding = PaddingValues(16.dp)) {
+        SectionHeader(title = "Action plan", actionLabel = "Open", onAction = onOpenPlan)
+        Spacer(Modifier.height(9.dp))
+        SurfaceCard(padding = PaddingValues(15.dp)) {
             if (tasks.isEmpty()) {
                 Text(
-                    if (activeDoc == null) "Load a handbook and Buddy turns it into a time-ordered checklist \u2014 or ask Buddy anything in Chat."
-                    else "Let Buddy scan \u201c${activeDoc.title.take(32)}\u201d and turn it into a time-ordered checklist.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "No checklist yet. Open Plan to add tasks or scan your handbook.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
-                GhostButton(
-                    text = "Build my checklist",
-                    onClick = onOpenPlan,
-                    icon = Icons.Rounded.AutoAwesome,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Spacer(Modifier.height(10.dp))
+                GhostButton("Open Plan", onOpenPlan, Modifier.fillMaxWidth(), icon = Icons.Rounded.Schedule)
             } else {
-                LinearProgressIndicator(
-                    progress = { doneCount.toFloat() / tasks.size.coerceAtLeast(1) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                if (open.isEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LinearProgressIndicator(
+                        progress = { doneCount.toFloat() / tasks.size.coerceAtLeast(1) },
+                        modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    Text("$doneCount / ${tasks.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(11.dp))
+                if (openTasks.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                        Text("Everything on your list is done. Go celebrate!", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Everything on your list is done. Nice.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                 } else {
-                    open.take(3).forEachIndexed { i, task ->
-                        if (i > 0) Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(task.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (task.detail.isNotBlank()) {
-                                    Text(task.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+                    openTasks.take(2).forEachIndexed { i, task ->
+                        if (i > 0) Spacer(Modifier.height(9.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                            Text(task.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    if (open.size > 3) {
-                        Spacer(Modifier.height(10.dp))
-                        Text("+${open.size - 3} more in Plan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (openTasks.size > 2) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("+${openTasks.size - 2} more open in Plan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
+
+        // ---------------------------------------------------------------- collapsed connections
+        Spacer(Modifier.height(22.dp))
+        val modelSpec = BuddyModels.byId(settings.modelId)
+        val alertsOn = settings.workerUrl.isNotBlank() && settings.backgroundLink
+        val modelStatus = when (modelState) {
+            is ModelState.Ready -> "${modelSpec.shortName} installed"
+            is ModelState.Downloading -> "downloading"
+            else -> "optional"
+        }
+        SurfaceCard(
+            onClick = { showConnections = !showConnections },
+            padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                IconTile(Icons.Rounded.Api, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 36.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Connections", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Alerts ${if (alertsOn) "on" else "off"} \u00b7 AI Bridge ${if (bridgeRunning) "live" else "off"} \u00b7 Offline model $modelStatus",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(if (showConnections) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
+            }
+            if (showConnections) {
+                Spacer(Modifier.height(6.dp))
+                ConnectionRow(
+                    icon = Icons.Rounded.Api,
+                    title = "AI Bridge for your app",
+                    status = when {
+                        bridgeRunning && bridgeSignedIn -> "Live \u00b7 Kilo account"
+                        bridgeRunning -> "Live \u00b7 Guest"
+                        else -> "Set up"
+                    },
+                    tint = if (bridgeRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onOpenBridge,
+                )
+                ConnectionRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "Offline model",
+                    status = when (modelState) {
+                        is ModelState.Ready -> "${modelSpec.shortName} installed"
+                        is ModelState.Downloading -> "Downloading ${((modelState as ModelState.Downloading).fraction * 100).toInt()}%"
+                        is ModelState.Error -> if (modelState.downloaded > 0) "Paused \u00b7 tap to resume" else "Tap to set up"
+                        else -> if (settings.workerUrl.isNotBlank()) "Optional \u00b7 not installed" else "Not installed"
+                    },
+                    tint = if (modelState is ModelState.Ready) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = if (modelState is ModelState.NotInstalled || modelState is ModelState.Error) onDownloadModel else onOpenSettings,
+                )
+                ConnectionRow(
+                    icon = Icons.Rounded.CloudDone,
+                    title = "Organizer alerts",
+                    status = if (settings.workerUrl.isNotBlank()) {
+                        if (settings.backgroundLink) "On \u00b7 instant alerts" else "Off \u00b7 tap to turn on"
+                    } else "Not connected",
+                    tint = if (alertsOn) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onOpenSettings,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "HACKNITE 2026 \u00b7 19 Dec 20:00 UTC \u2192 20 Dec 20:00 UTC \u00b7 times shown in ${TimeZones.label(zone, now)}" +
+                if (zoneAware) "" else " \u00b7 set your event window in Settings",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
+// ------------------------------------------------------------------ Focus card
+
 @Composable
-private fun CountdownHero(settings: AppSettings, now: Long, onOpenPlan: () -> Unit) {
-    val zone = TimeZones.zoneFor(settings.timezoneId)
-    val zoneLabel = TimeZones.label(zone, now)
+private fun HomeFocusCard(
+    settings: AppSettings,
+    now: Long,
+    submitReport: com.letscode.buddy.core.SubmissionReport,
+    beforeStart: Boolean,
+    afterDeadline: Boolean,
+    onOpenHqRoute: (String) -> Unit,
+    onOpenHq: () -> Unit,
+    onOpenSubmission: () -> Unit,
+) {
     val startAt = settings.startAt
     val deadlineAt = settings.deadlineAt
-    val (label, target, sub, finished) = when {
-        startAt > now -> HeroMoment(
-            label = "Kickoff in",
-            target = startAt,
-            sub = TimeFmt.formatDateTime(startAt, zone),
-            finished = false,
-        )
-        deadlineAt > now -> HeroMoment(
-            label = "Submission closes in",
-            target = deadlineAt,
-            sub = TimeFmt.formatDateTime(deadlineAt, zone),
-            finished = false,
-        )
-        else -> HeroMoment(
-            label = "Hackathon wrapped",
-            target = 0L,
-            sub = if (deadlineAt > 0) "Deadline was ${TimeFmt.formatDateTime(deadlineAt, zone)}. Hope you shipped!" else "Set your event times in Plan to arm countdowns.",
-            finished = true,
-        )
-    }
-    val bigCountdown = if (finished) {
-        "All done"
-    } else {
-        val cd = TimeFmt.countdown(target, now)
-        when {
-            cd.days > 0 -> "${cd.days}d ${cd.hours}h ${cd.minutes}m"
-            cd.hours > 0 -> "${cd.hours}h ${cd.minutes}m ${cd.seconds}s"
-            else -> "${cd.minutes}m ${cd.seconds}s"
+    val next = HackNiteEvent.nextMilestone(now)
+    val elapsed = if (startAt in 1..now && deadlineAt > startAt) {
+        ((now - startAt).coerceAtLeast(0L)).toDouble() / ((deadlineAt - startAt).coerceAtLeast(1L)).toDouble()
+    } else 0.0
+    val title: String
+    val body: String
+    val badge: String
+    val primaryLabel: String
+    val primaryRoute: (() -> Unit)?
+    val ghostA: Pair<String, () -> Unit>
+    val ghostB: Pair<String, () -> Unit>
+
+    when {
+        afterDeadline || deadlineAt in 1..now -> {
+            title = "Event wrapped"
+            body = "The submission window has closed. Your handbook, notes and Submission Pack stay available."
+            badge = "WRAPPED"
+            primaryLabel = "See your progress mirror"
+            primaryRoute = { onOpenHqRoute(HqRoutes.PROGRESS) }
+            ghostA = "Submission Pack" to onOpenSubmission
+            ghostB = "All tools" to onOpenHq
+        }
+        beforeStart || startAt > now -> {
+            title = "Scope your idea before kickoff"
+            body = "Use the 24-hour build window to pick one testable task and a cut-this-if-behind list before the clock starts."
+            badge = "KICKOFF IN ${CoachLogic.fmtSpan(startAt - now).uppercase()}"
+            primaryLabel = "Scope my idea \u2192"
+            primaryRoute = { onOpenHqRoute(HqRoutes.MVP) }
+            ghostA = "First 30 min" to { onOpenHqRoute(HqRoutes.FIRST30) }
+            ghostB = "All tools" to onOpenHq
+        }
+        else -> {
+            val focusTitle = next?.title ?: "Keep shipping"
+            title = when {
+                focusTitle.contains("Checkpoint 1") -> "Checkpoint 1: one full task"
+                focusTitle.contains("Checkpoint 2") -> "Checkpoint 2: freeze features"
+                focusTitle.contains("Halfway") -> "Halfway mark: support pass"
+                focusTitle.contains("Final hour") -> "Final hour: build note + demo"
+                else -> focusTitle
+            }
+            body = when {
+                elapsed < 0.18 -> "Make your agent finish one full task by itself. One reliable end-to-end path beats five half-features."
+                elapsed < 0.42 -> "Stop adding features. Make the demo path reliable, then write the build note while it is fresh."
+                elapsed < 0.72 -> "Post blockers, cut what cannot ship, and look at your progress mirror for the next tiny step."
+                else -> "Rehearse the pitch, finish the build note, check every link and submit early. Submissions close hard at 20:00 UTC."
+            }
+            badge = if (next != null) "NEXT IN ${CoachLogic.fmtSpan(next.at - now).uppercase()}" else "FINAL STRETCH"
+            val (label, route) = when {
+                submitReport.nextStep != null && deadlineAt > now && (deadlineAt - now) <= 6 * 3_600_000L ->
+                    "Finish Submission Pack" to HqRoutes.SUBMISSION
+                elapsed < 0.18 -> "Plan my MVP" to HqRoutes.MVP
+                elapsed < 0.42 -> "Check progress mirror" to HqRoutes.PROGRESS
+                elapsed < 0.72 -> "I'm stuck \u2014 help me" to HqRoutes.STUCK
+                else -> "Open pitch coach" to HqRoutes.PITCH
+            }
+            primaryLabel = label
+            primaryRoute = { onOpenHqRoute(route) }
+            ghostA = (if (submitReport.allReady) "Submission \u00b7 ready \u2713" else "Submission \u00b7 ${submitReport.ready}/${submitReport.total}") to onOpenSubmission
+            ghostB = "All tools" to onOpenHq
         }
     }
 
     SurfaceCard(
-        onClick = onOpenPlan,
-        padding = PaddingValues(20.dp),
-        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+        padding = PaddingValues(18.dp),
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Overline(if (afterDeadline) "WRAP-UP" else "DO THIS NEXT", color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.weight(1f))
+            Pill(text = badge, tint = MaterialTheme.colorScheme.primary, container = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
+        }
+        Spacer(Modifier.height(9.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = bigCountdown,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontFamily = SpaceGrotesk,
-                fontWeight = FontWeight.Bold,
-                fontSize = 38.sp,
-                letterSpacing = (-0.5).sp,
-            ),
+            title,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(6.dp))
-        Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(2.dp))
-        Text(
-            "$zoneLabel" + if (settings.timezoneId.isBlank()) " \u00b7 follows your phone" else " \u00b7 pinned in Settings",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (beforeStart && startAt > 0) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
+                Text(
+                    "Kickoff ${TimeFmt.formatDateTime(startAt, TimeZones.zoneFor(settings.timezoneId))} \u00b7 24h clock",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        PrimaryButton(
+            text = primaryLabel,
+            onClick = primaryRoute ?: onOpenHq,
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.AutoAwesome,
         )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(ghostA.first, ghostA.second, Modifier.weight(1f), tint = MaterialTheme.colorScheme.onSurface)
+            GhostButton(ghostB.first, ghostB.second, Modifier.weight(1f), tint = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
-private data class HeroMoment(val label: String, val target: Long, val sub: String, val finished: Boolean)
+// ------------------------------------------------------------------ action tile
 
 @Composable
-private fun QuickAction(
+private fun HomeActionTile(
     icon: ImageVector,
-    label: String,
+    title: String,
+    caption: String,
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -661,60 +702,32 @@ private fun QuickAction(
     SurfaceCard(
         modifier = modifier,
         onClick = onClick,
-        padding = PaddingValues(horizontal = 8.dp, vertical = 13.dp),
+        padding = PaddingValues(horizontal = 13.dp, vertical = 13.dp),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
     ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
-            Spacer(Modifier.height(6.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconTile(icon, tint = tint, size = 34.dp)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
-@Composable
-private fun SlimRow(
-    icon: ImageVector,
-    title: String,
-    status: String,
-    statusTint: Color,
-    onClick: () -> Unit,
-) {
-    SurfaceCard(
-        onClick = onClick,
-        padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                status,
-                style = MaterialTheme.typography.labelSmall,
-                color = statusTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        }
-    }
-}
+// ------------------------------------------------------------------ panic card
 
 @Composable
 private fun HomePanicCard(
@@ -726,7 +739,11 @@ private fun HomePanicCard(
 ) {
     val left = HackNiteEvent.remainingMs(now, settings.deadlineAt)
     val steps = CoachLogic.panicNext15(settings, report, now)
-    SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.65f)) {
+    SurfaceCard(
+        padding = PaddingValues(18.dp),
+        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.65f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "SUBMISSION PANIC MODE",
@@ -734,35 +751,42 @@ private fun HomePanicCard(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.weight(1f),
             )
-            Pill(
-                text = "${CoachLogic.fmtSpan(left)} left",
-                tint = MaterialTheme.colorScheme.error,
-                container = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-            )
+            Pill(text = "${CoachLogic.fmtSpan(left)} left", tint = MaterialTheme.colorScheme.error, container = MaterialTheme.colorScheme.error.copy(alpha = 0.14f))
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             if (report.allReady) "All checks ready \u2014 submit now." else "${report.missing.size} of ${report.total} checks still missing",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
         if (report.missing.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                report.missing.joinToString(" \u00b7 ") { it.label },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                report.missing.take(4).forEach { c ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+                        Text(c.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (report.missing.size > 4) {
+                    Text("+${report.missing.size - 4} more", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         if (steps.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "First ${steps.first().minutes} min: ${steps.first().text}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Spacer(Modifier.height(12.dp))
+            SurfaceCard(
+                padding = PaddingValues(12.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.error.copy(alpha = 0.08f),
+                borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.25f),
+            ) {
+                Text("FIRST ${steps.first().minutes} MIN", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(3.dp))
+                Text(steps.first().text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         PrimaryButton(
             text = "Open panic mode \u00b7 next 15 minutes",
             onClick = onOpenPanic,
@@ -770,9 +794,9 @@ private fun HomePanicCard(
             container = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         GhostButton(
-            text = "Missing checks (${report.ready}/${report.total} ready)",
+            text = "Submission checks (${report.ready}/${report.total} ready)",
             onClick = onOpenSubmission,
             modifier = Modifier.fillMaxWidth(),
             tint = MaterialTheme.colorScheme.onSurface,
@@ -780,51 +804,29 @@ private fun HomePanicCard(
     }
 }
 
+// ------------------------------------------------------------------ rows
+
 @Composable
-private fun ProgressMirrorCard(
-    mirror: com.letscode.buddy.core.CoachLogic.ProgressSummary,
-    panic: Boolean,
-    hoursLeft: Double,
-    onOpen: () -> Unit,
+private fun ConnectionRow(
+    icon: ImageVector,
+    title: String,
+    status: String,
+    tint: Color,
+    onClick: () -> Unit,
 ) {
-    SurfaceCard(onClick = onOpen, padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "PROGRESS MIRROR",
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.weight(1f),
-            )
-            Pill(
-                text = "${mirror.percentile}% judge-ready",
-                tint = MaterialTheme.colorScheme.secondary,
-                container = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (panic) "Submit what you have. Do not add features." else "You're further than you think.",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            mirror.nudge,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            mirror.nextAction,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            mirror.rubric.joinToString("  \u00b7  ") { (if (it.ready) "\u2713 " else "\u25cb ") + it.label },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(status, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -833,8 +835,7 @@ fun UpcomingRow(call: ScheduledCallEntity, now: Long, modifier: Modifier = Modif
     val reason = CallReason.fromKey(call.reason)
     val tint = when (reason) {
         CallReason.EVENT_START -> MaterialTheme.colorScheme.primary
-        CallReason.DEADLINE_6H, CallReason.DEADLINE_2H -> MaterialTheme.colorScheme.secondary
-        CallReason.DEADLINE_30M -> MaterialTheme.colorScheme.error
+        CallReason.DEADLINE_6H, CallReason.DEADLINE_2H, CallReason.DEADLINE_30M -> MaterialTheme.colorScheme.error
         CallReason.DAILY_BRIEF -> MaterialTheme.colorScheme.tertiary
         CallReason.CUSTOM, CallReason.AGENT, CallReason.MILESTONE -> MaterialTheme.colorScheme.secondary
         CallReason.BREAK, CallReason.MEAL -> MaterialTheme.colorScheme.tertiary
@@ -845,15 +846,15 @@ fun UpcomingRow(call: ScheduledCallEntity, now: Long, modifier: Modifier = Modif
         CallReason.CUSTOM, CallReason.AGENT -> Icons.Rounded.Alarm
         CallReason.BREAK, CallReason.MEAL -> Icons.Rounded.Schedule
         CallReason.FOCUS, CallReason.MILESTONE -> Icons.Rounded.AutoAwesome
-        else -> if (call.repeatDaily) Icons.Rounded.Schedule else Icons.Rounded.PhoneInTalk
+        else -> if (call.repeatDaily) Icons.Rounded.Schedule else Icons.Rounded.Alarm
     }
-    SurfaceCard(modifier = modifier, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), shape = RoundedCornerShape(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    SurfaceCard(modifier = modifier, padding = PaddingValues(horizontal = 13.dp, vertical = 11.dp), shape = RoundedCornerShape(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             IconTile(icon, tint = tint, size = 36.dp)
             Column(Modifier.weight(1f)) {
-                Text(call.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(call.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    TimeFmt.formatDateTime(call.triggerAt) + if (call.repeatDaily) " \u00b7 daily" else "",
+                    TimeFmt.formatDateTime(call.triggerAt, TimeZones.zoneFor(com.letscode.buddy.core.RuntimePrefs.zone().id)) + if (call.repeatDaily) " \u00b7 daily" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -862,7 +863,7 @@ fun UpcomingRow(call: ScheduledCallEntity, now: Long, modifier: Modifier = Modif
             }
             Text(
                 text = TimeFmt.relative(call.triggerAt, now),
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono),
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold),
                 color = tint,
             )
         }

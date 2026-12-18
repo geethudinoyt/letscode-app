@@ -324,7 +324,7 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
 
                                     HqRoutes.SUBMISSION -> SubmissionScreen(
                                         settings = settings,
-                                        onBack = { hqScreen = "" },
+                                        onBack = { hqScreen = HqRoutes.HQ },
                                         onSave = { t, p, r, v, b, rd, j, prob, bn ->
                                             appVm.updateSubmission(t, p, r, v, b, rd, j, problem = prob, buildNote = bn)
                                         },
@@ -332,14 +332,14 @@ fun AppRoot(appVm: AppViewModel, chatVm: ChatViewModel, callVm: CallViewModel) {
                                         onOpenPanic = { hqScreen = HqRoutes.PANIC },
                                     )
 
-                                    HqRoutes.TEAM -> TeamScreen(appVm = appVm, onBack = { hqScreen = "" })
+                                    HqRoutes.TEAM -> TeamScreen(appVm = appVm, onBack = { hqScreen = HqRoutes.HQ })
 
-                                    HqRoutes.HELP -> HelpScreen(appVm = appVm, onBack = { hqScreen = "" })
+                                    HqRoutes.HELP -> HelpScreen(appVm = appVm, onBack = { hqScreen = HqRoutes.HQ })
 
                                     else -> CoachScreen(
                                         route = hqScreen,
                                         appVm = appVm,
-                                        onBack = { hqScreen = "" },
+                                        onBack = { hqScreen = HqRoutes.HQ },
                                         onNavigate = { hqScreen = it },
                                         onOpenPlan = {
                                             hqScreen = ""
