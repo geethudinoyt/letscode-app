@@ -208,6 +208,7 @@ class UpdateManagerTest {
     fun formatsSizesForUi() {
         assertEquals("18.0 MB", formatUpdateBytes(18_869_928))
         assertEquals("512 KB", formatUpdateBytes(524_288))
-        assertEquals("unknown size", formatUpdateBytes(-1))
+        assertEquals("0 KB", formatUpdateBytes(-1))
+        assertEquals("0 KB", formatUpdateBytes(0))
     }
 }

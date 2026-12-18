@@ -37,10 +37,10 @@ Version 4.4.0 adds **in-app auto update**. The app checks the official release f
 | | |
 | --- | --- |
 | File | `LetsCode-v4.4.0.apk` (attached to the GitHub Release) |
-| Size | 18.0 MB (18,890,012 bytes) |
+| Size | 18.0 MB (18,889,812 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
 | Version | 4.4.0, build 20 (versionCode 20) |
-| SHA-256 | `d2b4af06df8291d6cd3901ccedd4cc41d660197f4b5e88bf9e60dd7e8071a487` |
+| SHA-256 | `8660beb25f05c2656d54958b7022b64da719a76a8a72eae2d88b9660819c37bf` |
 
 Install directly on an Android phone from the download page, or:
 

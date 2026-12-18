@@ -264,7 +264,7 @@ private fun openHttps(url: String, accept: String, connectTimeoutMs: Int, readTi
 }
 
 internal fun formatUpdateBytes(bytes: Long): String = when {
-    bytes <= 0L -> "unknown size"
+    bytes <= 0L -> "0 KB"
     bytes >= 1_048_576L -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
     else -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
 }

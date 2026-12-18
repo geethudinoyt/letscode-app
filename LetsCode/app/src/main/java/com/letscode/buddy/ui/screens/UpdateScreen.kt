@@ -214,17 +214,15 @@ fun UpdateScreen(
                         Spacer(Modifier.height(7.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "${(state.progress.coerceIn(0f, 1f) * 100).toInt()}% \u00b7 ${formatUpdateBytes(state.downloadedBytes)} of ${formatUpdateBytes(state.totalBytes)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "${(state.progress.coerceIn(0f, 1f) * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
-                                if (latest != null) latest.fileName else "Downloading",
+                                "${formatUpdateBytes(state.downloadedBytes)} of ${formatUpdateBytes(state.totalBytes)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
