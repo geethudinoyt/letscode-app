@@ -1,9 +1,10 @@
 # Let's Code — HackNite 2026
 
-The official Android companion app and shared backend for **HackNite 2026** participants.
+The official Android companion app and shared backend for **HackNite 2026** participants. Landing page also mirrored on GitHub Pages at `https://geethudinoyt.github.io/letscode-app/` (served from `docs/`) as a fallback for Cloudflare Workers free-plan limits.
 **MIT licensed** — free to reuse, remix and redistribute as an event template (see [`LICENSE`](LICENSE)).
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
+> **Always-on mirror (GitHub Pages):** https://geethudinoyt.github.io/letscode-app/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
 > **Current release:** [v4.4.0 - in-app auto update: automatic checks, verified download, one-tap installer](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/

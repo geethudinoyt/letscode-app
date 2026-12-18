@@ -188,7 +188,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.4.0.apk` — v4.4.0 build 20 — 18.0 MB core APK)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` · **GitHub Pages mirror:** `https://geethudinoyt.github.io/letscode-app/` (GitHub Release asset `LetsCode-v4.4.0.apk` — v4.4.0 build 20 — 18.0 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`

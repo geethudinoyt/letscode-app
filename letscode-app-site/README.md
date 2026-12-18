@@ -2,7 +2,8 @@
 
 The handcrafted dark download page and release feed for the Let's Code Android app, hosted on Cloudflare Workers (worker `letscode-app`). The APK is attached as an asset on the GitHub Release `v4.4.0` ([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)); the Worker redirects `/download/LetsCode.apk` to that asset so the branded link stays stable and the 18.0 MB binary never has to pass through Worker CPU limits. The page is self-contained for sharing by email — it does not link to any organizer dashboard or control panel.
 
-**Live:** https://letscode-app.djalokyt27.workers.dev
+**Live:** https://letscode-app.djalokyt27.workers.dev  
+**Always-on mirror (GitHub Pages, served from `/docs`):** https://geethudinoyt.github.io/letscode-app/
 
 ## Endpoints
 
