@@ -179,10 +179,10 @@ fun PlanScreen(
                         Text(nextCall.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            TimeFmt.formatDateTime(nextCall.triggerAt) + (if (nextCall.subtitle.isNotBlank()) " \u00b7 ${nextCall.subtitle.take(72)}" else ""),
+                            TimeFmt.formatDateTime(nextCall.triggerAt) + (if (nextCall.subtitle.isNotBlank()) " \u00b7 ${nextCall.subtitle}" else ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

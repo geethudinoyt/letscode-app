@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v4.2.0 - app-store style download page + in-app Help & how-to](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.2.0)  
+> **Current release:** [v4.3.0 - AI Bridge front and center + back to the dark original vibe](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.3.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -28,20 +28,22 @@ Version 4.1.0 is the **UI 2.0 redesign** of the HACKNITE 2026 companion: a calm 
 
 Version 4.2.0 adds an **official app-store style download page** — a calm light store listing with breadcrumb, app lockup, highlight chips, facts strip, screenshot carousel with working arrows, About feature cards, What's new, Data safety, a HACKNITE 2026 spotlight, a 3-step install guide, a green download panel with SHA-256 copy button, FAQ and footer — and brings **Help & how-to** into the app: a new Settings category with a 30-second guide covering Ask Buddy, Call Buddy, Hackathon HQ, submission, handbook vs general AI, calls and quiet hours, and privacy/permissions. The first-run permission screen also uses friendlier wording that explains how to skip and change permissions later in Plan → Reliability.
 
-## Download v4.2.0 core APK
+Version 4.3.0 brings the **dark original vibe back to the download page** — midnight ink, acid lime, aurora glows, dot grid, a glass hero with three floating chips (including **AI Bridge · LIVE**), 14 screenshots (Home and AI Bridge refreshed in dark theme), 10 feature cards and a full-width How it works band — while keeping every official-store fact and the one-tap APK download. In the app, **AI Bridge is promoted to a highlighted APP CONNECTOR / AI Bridge card right below Do this next** on Home, with a redesigned connector screen (pinned header, live hero, copyable Base URL/key/model, test request result box, 2×2 snippet tabs, Kilo account card). Home's Ask Buddy bar becomes one calm pill, Plan's next-call description wraps in full, and Settings detail screens lose their skipped-item gap while the overview lists categories only.
+
+## Download v4.3.0 core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v4.2.0.apk` (attached to the GitHub Release) |
-| Size | 18.0 MB (18,866,016 bytes) |
+| File | `LetsCode-v4.3.0.apk` (attached to the GitHub Release) |
+| Size | 18.0 MB (18,869,928 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 4.2.0, build 18 (versionCode 18) |
-| SHA-256 | `2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e` |
+| Version | 4.3.0, build 19 (versionCode 19) |
+| SHA-256 | `f0ebee23699ed1c6282a25283395fa65546737acd741cf3f9ff3ef4f1c26323d` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v4.2.0.apk
+adb install -r LetsCode-v4.3.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -60,6 +62,8 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **AI Bridge front and center (v4.3.0)** — highlighted APP CONNECTOR / AI Bridge card directly below Do this next on Home with live/guest/setup status, endpoint chip and one-tap open; redesigned connector screen with pinned header, live hero, copyable Base URL/key/model, test-request result box, 3-step guide, 2×2 snippet tabs, Kilo account card and notes. Verified end to end on the emulator (GET /v1/models, POST /v1/chat/completions → “bridge ok”, in-app HTTP 200).
+- **Dark original-vibe site + UI polish (v4.3.0)** — midnight-ink/acid-lime download page with aurora glows, dot grid, glass hero, three floating chips, 14-screenshot carousel and bright-lime download panel; Home Ask Buddy single pill; Plan next-call description wraps in full; Settings overview shows only categories and detail screens lose skipped-item spacing; pinned Back arrows stay put.
 - **Help & how-to + friendlier permissions + app-store style site (v4.2.0)** — Settings → Help & how-to opens a 30-second guide and plain-language cards for Ask Buddy, Call Buddy, Hackathon HQ, submission, handbook vs general AI, calls/quiet hours, where everything lives, and privacy/offline use/permissions; the first-run permission screen now says "Almost done — Let Buddy reach you" and explains skipping for now; the download site is a calm, light official-store layout with facts strip, screenshot carousel, feature cards, What's new, Data safety, HACKNITE spotlight, install steps, checksum panel and FAQ.
 - **Pinned Back arrows (v4.2.0)** — Settings keeps its header pinned in overview and every focused detail screen (Profile & event, Alerts & cloud AI, Offline brain, Voice & calls, Appearance, Help & how-to, About Let's Code); CoachScaffold keeps the title and Back arrow pinned on Hackathon HQ, all coaches, Submission Pack, Team Finder, Event guide and Crash courses while only the content scrolls. The Help guide smoke test scrolls to its privacy card and returns through the pinned Back arrow.
 - **App-store style webpage (v4.2.0)** — breadcrumb, app icon lockup, developer line, highlight chips, 4-cell facts strip, primary Download APK button, screenshot rail with working prev/next arrows, About feature cards + "How it works", What's new in 4.2.0, Data safety, HACKNITE 2026 spotlight, 3-step install guide + ADB note, download panel with SHA-256 copy, FAQ and footer; responsive down to 390px with no page overflow.

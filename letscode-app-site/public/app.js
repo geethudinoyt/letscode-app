@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const RELEASE_FILE = "LetsCode-v4.2.0.apk";
+  const RELEASE_FILE = "LetsCode-v4.3.0.apk";
 
   // Sticky header gets a subtle border and shadow once the page scrolls.
   const header = document.querySelector(".store-header");
@@ -71,10 +71,10 @@
         maxWidth: "calc(100vw - 32px)",
         padding: "11px 17px",
         borderRadius: "999px",
-        background: "#102016",
-        color: "#f3f5ef",
+        background: "#c9f73a",
+        color: "#101600",
         font: "600 13px/1.4 'Space Grotesk', system-ui, sans-serif",
-        boxShadow: "0 14px 38px rgba(16,32,22,.35)",
+        boxShadow: "0 16px 42px rgba(0,0,0,.5)",
         opacity: "0",
         pointerEvents: "none",
         transition: "opacity .2s ease, transform .2s ease",

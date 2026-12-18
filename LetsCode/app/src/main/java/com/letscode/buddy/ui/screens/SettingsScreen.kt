@@ -197,7 +197,8 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            // Spacing is added inside active detail items only, so skipped items do not create gaps.
+            verticalArrangement = Arrangement.Top,
         ) {
         if (section.isEmpty()) {
             item(key = "settings-nav") {
@@ -280,7 +281,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ profile
         item(key = "profile") {
-            if (section.isNotEmpty() && section != "profile") return@item
+            if (section != "profile") return@item
+            Spacer(Modifier.height(14.dp))
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(Icons.Rounded.Person, "Your profile", "Used to greet you on calls and brief you.")
                 Spacer(Modifier.height(12.dp))
@@ -337,7 +339,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ time zone
         item(key = "timezone") {
-            if (section.isNotEmpty() && section != "profile") return@item
+            if (section != "profile") return@item
+            Spacer(Modifier.height(14.dp))
             val effectiveZone = remember(settings.timezoneId) { TimeZones.zoneFor(settings.timezoneId) }
             val pinned = settings.timezoneId.isNotBlank()
             SurfaceCard(padding = PaddingValues(16.dp)) {
@@ -378,7 +381,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ organizer alerts (participant)
         item(key = "cloud") {
-            if (section.isNotEmpty() && section != "cloud") return@item
+            if (section != "cloud") return@item
+            Spacer(Modifier.height(14.dp))
             SurfaceCard(
                 padding = PaddingValues(16.dp),
                 borderColor = if (settings.workerUrl.isNotBlank()) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
@@ -513,7 +517,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ on-device models
         item(key = "model") {
-            if (section.isNotEmpty() && section != "model") return@item
+            if (section != "model") return@item
+            Spacer(Modifier.height(14.dp))
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(
                     Icons.Rounded.AutoAwesome,
@@ -555,7 +560,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ voice & calls
         item(key = "voice") {
-            if (section.isNotEmpty() && section != "voice") return@item
+            if (section != "voice") return@item
+            Spacer(Modifier.height(14.dp))
             var rate by rememberSaveable(settings.speechRate) { mutableFloatStateOf(settings.speechRate) }
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(
@@ -618,7 +624,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ appearance
         item(key = "appearance") {
-            if (section.isNotEmpty() && section != "appearance") return@item
+            if (section != "appearance") return@item
+            Spacer(Modifier.height(14.dp))
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 CardTitle(Icons.Rounded.Palette, "Appearance", "Ink, acid lime and a little violet.", tint = MaterialTheme.colorScheme.secondary)
                 Spacer(Modifier.height(14.dp))
@@ -669,7 +676,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ help & how-to (static, always available)
         item(key = "guide") {
-            if (section.isNotEmpty() && section != "guide") return@item
+            if (section != "guide") return@item
+            Spacer(Modifier.height(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)) {
                     Text("Let's Code in 30 seconds", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -720,7 +728,8 @@ fun SettingsScreen(
 
         // ------------------------------------------------------------ about
         item(key = "about") {
-            if (section.isNotEmpty() && section != "about") return@item
+            if (section != "about") return@item
+            Spacer(Modifier.height(14.dp))
             SurfaceCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BuddyOrb(size = 52.dp, mode = OrbMode.IDLE)

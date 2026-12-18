@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -93,7 +96,9 @@ import kotlinx.coroutines.delay
 /**
  * Home (UI 2.0): a compact "Today" dashboard. One contextual Focus card answers "what should I
  * do next?", four action tiles cover the common jobs, then only the essentials follow: Up next,
- * a slim progress strip, the handbook, the action plan and a collapsed Connections section.
+ * a slim progress strip, the handbook and the action plan. Right below the Focus card sits the
+ * highlighted AI Bridge connector card, so the OpenAI-compatible endpoint for the app being built
+ * is always one tap away.
  */
 @Composable
 fun HomeScreen(
@@ -132,7 +137,6 @@ fun HomeScreen(
     }
     val keyboard = LocalSoftwareKeyboardController.current
     var askText by rememberSaveable { mutableStateOf("") }
-    var showConnections by rememberSaveable { mutableStateOf(false) }
     val panic = HackNiteEvent.inPanicWindow(now, settings.deadlineAt)
     val submitReport = SubmissionPack.evaluate(settings)
     val mirror = CoachLogic.progressMirror(settings, tasks, now)
@@ -213,35 +217,48 @@ fun HomeScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // ---------------------------------------------------------------- ask bar
+        // ---------------------------------------------------------------- ask bar (single calm pill, no nested border)
         SurfaceCard(
-            padding = PaddingValues(6.dp),
-            shape = RoundedCornerShape(22.dp),
+            padding = PaddingValues(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+            borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(Modifier.padding(start = 8.dp)) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(19.dp))
-                }
-                BuddyTextField(
+                Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                BasicTextField(
                     value = askText,
                     onValueChange = { askText = it.take(240) },
                     modifier = Modifier.weight(1f),
-                    placeholder = "Ask Buddy anything\u2026",
-                    shape = RoundedCornerShape(17.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submitAsk() }),
-                    textStyle = MaterialTheme.typography.bodyMedium,
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(vertical = 11.dp)) {
+                            if (askText.isEmpty()) {
+                                Text(
+                                    "Ask Buddy anything\u2026",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                )
+                            }
+                            inner()
+                        }
+                    },
                 )
+                Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (askText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .background(if (askText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
                         .clickable(enabled = askText.isNotBlank()) { submitAsk() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -313,6 +330,14 @@ fun HomeScreen(
                 onOpenSubmission = onOpenSubmission,
             )
         }
+
+        // ---------------------------------------------------------------- AI Bridge connector (core feature, always easy to find)
+        Spacer(Modifier.height(14.dp))
+        HomeConnectorCard(
+            bridgeRunning = bridgeRunning,
+            bridgeSignedIn = bridgeSignedIn,
+            onOpenBridge = onOpenBridge,
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -491,71 +516,7 @@ fun HomeScreen(
             }
         }
 
-        // ---------------------------------------------------------------- collapsed connections
         Spacer(Modifier.height(22.dp))
-        val modelSpec = BuddyModels.byId(settings.modelId)
-        val alertsOn = settings.workerUrl.isNotBlank() && settings.backgroundLink
-        val modelStatus = when (modelState) {
-            is ModelState.Ready -> "${modelSpec.shortName} installed"
-            is ModelState.Downloading -> "downloading"
-            else -> "optional"
-        }
-        SurfaceCard(
-            onClick = { showConnections = !showConnections },
-            padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                IconTile(Icons.Rounded.Api, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 36.dp)
-                Column(Modifier.weight(1f)) {
-                    Text("Connections", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Alerts ${if (alertsOn) "on" else "off"} \u00b7 AI Bridge ${if (bridgeRunning) "live" else "off"} \u00b7 Offline model $modelStatus",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(if (showConnections) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
-            }
-            if (showConnections) {
-                Spacer(Modifier.height(6.dp))
-                ConnectionRow(
-                    icon = Icons.Rounded.Api,
-                    title = "AI Bridge for your app",
-                    status = when {
-                        bridgeRunning && bridgeSignedIn -> "Live \u00b7 Kilo account"
-                        bridgeRunning -> "Live \u00b7 Guest"
-                        else -> "Set up"
-                    },
-                    tint = if (bridgeRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = onOpenBridge,
-                )
-                ConnectionRow(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = "Offline model",
-                    status = when (modelState) {
-                        is ModelState.Ready -> "${modelSpec.shortName} installed"
-                        is ModelState.Downloading -> "Downloading ${((modelState as ModelState.Downloading).fraction * 100).toInt()}%"
-                        is ModelState.Error -> if (modelState.downloaded > 0) "Paused \u00b7 tap to resume" else "Tap to set up"
-                        else -> if (settings.workerUrl.isNotBlank()) "Optional \u00b7 not installed" else "Not installed"
-                    },
-                    tint = if (modelState is ModelState.Ready) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = if (modelState is ModelState.NotInstalled || modelState is ModelState.Error) onDownloadModel else onOpenSettings,
-                )
-                ConnectionRow(
-                    icon = Icons.Rounded.CloudDone,
-                    title = "Organizer alerts",
-                    status = if (settings.workerUrl.isNotBlank()) {
-                        if (settings.backgroundLink) "On \u00b7 instant alerts" else "Off \u00b7 tap to turn on"
-                    } else "Not connected",
-                    tint = if (alertsOn) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = onOpenSettings,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
         Text(
             "HACKNITE 2026 \u00b7 19 Dec 20:00 UTC \u2192 20 Dec 20:00 UTC \u00b7 times shown in ${TimeZones.label(zone, now)}" +
                 if (zoneAware) "" else " \u00b7 set your event window in Settings",
@@ -804,31 +765,92 @@ private fun HomePanicCard(
     }
 }
 
-// ------------------------------------------------------------------ rows
+// ------------------------------------------------------------------ AI Bridge connector card
 
 @Composable
-private fun ConnectionRow(
-    icon: ImageVector,
-    title: String,
-    status: String,
-    tint: Color,
-    onClick: () -> Unit,
+private fun HomeConnectorCard(
+    bridgeRunning: Boolean,
+    bridgeSignedIn: Boolean,
+    onOpenBridge: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val accent = MaterialTheme.colorScheme.secondary
+    val liveTint = MaterialTheme.colorScheme.tertiary
+    val border = if (bridgeRunning) liveTint.copy(alpha = 0.55f) else accent.copy(alpha = 0.45f)
+    val wash = Brush.linearGradient(
+        colors = listOf(
+            accent.copy(alpha = 0.22f),
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0f),
+            liveTint.copy(alpha = if (bridgeRunning) 0.16f else 0.07f),
+        ),
+    )
+    SurfaceCard(
+        onClick = onOpenBridge,
+        padding = PaddingValues(0.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        borderColor = border,
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(status, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Column(Modifier.fillMaxWidth().background(wash).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Api, null, tint = accent, modifier = Modifier.size(24.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Overline("APP CONNECTOR", color = accent)
+                    Spacer(Modifier.height(2.dp))
+                    Text("AI Bridge", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                }
+                Pill(
+                    text = when {
+                        bridgeRunning && bridgeSignedIn -> "LIVE \u00b7 KILO"
+                        bridgeRunning -> "LIVE \u00b7 GUEST"
+                        else -> "SET UP"
+                    },
+                    tint = if (bridgeRunning) liveTint else accent,
+                    container = (if (bridgeRunning) liveTint else accent).copy(alpha = 0.14f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Use Buddy's local OpenAI-compatible endpoint in the app you're building \u2014 streaming, models and requests, already wired.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (bridgeRunning) liveTint else accent.copy(alpha = 0.7f)))
+                    Text(
+                        if (bridgeRunning) "127.0.0.1:8787/v1" else "OpenAI-compatible \u00b7 local",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (bridgeRunning) "Open bridge" else "Open AI Bridge",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = accent,
+                    maxLines = 1,
+                )
+                Icon(Icons.Rounded.ChevronRight, null, tint = accent, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
+
+// ------------------------------------------------------------------ rows
 
 @Composable
 fun UpcomingRow(call: ScheduledCallEntity, now: Long, modifier: Modifier = Modifier) {

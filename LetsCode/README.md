@@ -2,7 +2,19 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v4.2.0 — an official app-store style download page and an easier in-app Help & how-to guide.**
+**New in v4.3.0 — the dark original vibe is back on the web, and AI Bridge is elevated as a first-class connector in the app.**
+
+- **AI Bridge connector, elevated on Home.** The low-emphasis collapsed `Connections` section is gone. Right below the Focus card sits a highlighted **APP CONNECTOR / AI Bridge** card with a violet-to-mint wash, a status pill (`LIVE · KILO`, `LIVE · GUEST` or `SET UP`), the local endpoint `127.0.0.1:8787/v1` when running and an `Open AI Bridge` / `Open bridge` action. Offline model and organizer alerts remain in Settings.
+- **Redesigned AI Bridge screen.** Pinned Back arrow and title, a live status hero with Start bridge / Stop bridge, copyable Base URL, API key and model, **Send test request** with an inline green/coral result box, a three-step "How the connector works" card when off, all four snippet tabs visible in a 2×2 grid (Agent prompt, cURL, JavaScript, Android / ADB), a Kilo account card and plain-language notes.
+- **Connector verified end to end.** Android 15 emulator: bridge running on `127.0.0.1:8787`, `GET /v1/models` returned `kilo-auto/free`, `POST /v1/chat/completions` returned `bridge ok`, and the in-app Send test request showed `HTTP 200 · nvidia/nemotron-3.5-super-vl:free · mode=guest — 4`.
+- **UI oddities fixed.** Ask Buddy is a single calm pill (removed the nested OutlinedTextField border); Plan's Next call description wraps in full instead of cutting mid-word at 72 characters; Settings detail screens now show only their active form (overview stays categories only, detail guards use `section != key`) and skipped LazyColumn items no longer add unused spacing above the content.
+- **Website back to the midnight-ink + acid-lime original vibe.** Complete dark redesign: aurora radial glows, subtle dot grid, glass product card, gradient hero title, three floating chips (Do this next, **AI Bridge · LIVE**, AI pitch judge), 4-cell facts strip, 14-screenshot carousel with working arrows, 10 feature cards (AI Bridge first), a full-width How it works band, What's new in 4.3.0, Data safety, HACKNITE spotlight, 3-step install + ADB note, lime download panel with SHA-256 copy, nine-question FAQ (including "What is AI Bridge and how do I use it?") and footer.
+- **Tests:** 98 unit + Robolectric tests, 0 failures. `UiSmokeTest` now verifies the Home AI Bridge card opens the redesigned connector (tabs, Kilo account, back), confirms the Settings overview hides detail forms until a category is opened, and still scrolls Help & how-to to its privacy card and returns via the pinned Back arrow.
+- **Live verified (v4.3.0, Android 15 emulator, dark theme):** Home with the AI Bridge card, live connector, test request HTTP 200, 2×2 snippet tabs, Settings overview, Help & how-to with pinned Back arrow, and Plan with full next-call description. The endpoint was also called from the host over `adb forward tcp:8787 tcp:8787`.
+
+**APK:** `LetsCode-v4.3.0.apk` — 18,869,928 bytes (18.0 MB) · SHA-256 `f0ebee23699ed1c6282a25283395fa65546737acd741cf3f9ff3ef4f1c26323d` · version 4.3.0 / versionCode 19 · Android 8.0+ · arm64-v8a.
+
+**v4.2.0 — an official app-store style download page and an easier in-app Help & how-to guide.**
 
 - **Official app-store style webpage.** The download site moved from a dark "hacker" landing page to a calm, light store listing: breadcrumb (Apps / Productivity / Let's Code), app icon lockup with title, developer line and highlight chips (NO ADS, NO ACCOUNT, ANDROID 8.0+, WORKS OFFLINE*), a 4-cell facts strip (version, size, compatibility, price and license), primary **Download APK** action, screenshot carousel with working prev/next arrows, About with feature cards and a "How it works" band, **What's new in version 4.2.0**, **Data safety**, a HACKNITE 2026 spotlight band, a 3-step install guide with a green download panel + SHA-256 copy button, FAQ and full footer. The mobile layout stacks cleanly with a 2×2 chip grid and no horizontal page overflow.
 - **Help & how-to built into Settings.** A new **Help & how-to** category sits between Appearance and About Let's Code. It opens a focused "Let's Code in 30 seconds" guide with four numbered steps (Ask anything, Let Buddy call you, Open Hackathon HQ, Submit before the deadline) and four plain-language cards: Handbook answers vs general AI, Calls, reminders & quiet hours, Where things live, and Privacy, offline use & permissions. The guide is static, always available, and never depends on the clock, cloud AI or a handbook.
@@ -12,9 +24,7 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 - **Tests:** 98 unit + Robolectric tests, 0 failures after the 4.2.0 changes. `UiSmokeTest` now also opens Settings → Help & how-to, checks all four 30-second steps, scrolls to the privacy card and returns via the pinned Back arrow; the new Help & how-to detail, pinned headers and permission copy were exercised live on the Android 15 emulator.
 - **Live verified (v4.2.0, debug build on Android 15 emulator):** Help & how-to walkthrough in Settings, Settings overview and focused detail, Today Home, tabbed Plan, Hackathon HQ, Submission Pack, Chat, Docs and calls. The emulator runs the same versionName/versionCode (4.2.0 / 18) as the release APK.
 
-**APK:** `LetsCode-v4.2.0.apk` — 18,866,016 bytes (18.0 MB) · SHA-256 `2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e` · version 4.2.0 / versionCode 18 · Android 8.0+ · arm64-v8a.
-
-**v4.1.0 — UI 2.0: a calmer Today Home, tabbed Plan, master-detail Settings, Overview/Edit Submission Pack, a contextual HQ grid and a refreshed landing page.**
+**APK (v4.2.0):** `LetsCode-v4.2.0.apk` — 18,866,016 bytes (18.0 MB) · SHA-256 `2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e` · version 4.2.0 / versionCode 18 · Android 8.0+ · arm64-v8a.**v4.1.0 — UI 2.0: a calmer Today Home, tabbed Plan, master-detail Settings, Overview/Edit Submission Pack, a contextual HQ grid and a refreshed landing page.**
 
 - **Home is now a Today dashboard.** The top answers "what should I do next?" with a single contextual Focus card computed from the clock (before kickoff — scope your idea; during the build — checkpoint / progress / pitch; final 2h — panic mode). The overflowing sections were consolidated: compact Ask Buddy bar (short, non-truncating placeholder), header with the Buddy call orb, four action tiles (Ask Buddy, I'm stuck, Pitch coach, Submission ready count), two Up-next calls, a progress-ring strip, the handbook row, a compact Action plan preview and one collapsed **Connections** card (AI Bridge, offline model, organizer alerts). Autopilot and the test tools (Ring in 10s / Preview call) moved off Home.
 - **Plan is organized into four tabs:** `Schedule` (next-call hero, grouped scheduled calls, daily brief time, call history collapsed), `Checklist` (progress ring, compact AI action plan, tasks + add field), `Automate` (compact Autopilot card, compact expandable Quiet hours card, .ics export, Test tools) and `Reliability` (permissions/reliability card).
@@ -168,7 +178,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.2.0.apk` — v4.2.0 build 18 — 18.0 MB core APK)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.3.0.apk` — v4.3.0 build 19 — 18.0 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
@@ -711,7 +721,7 @@ npx wrangler deploy          # uses the signed-in account → https://letscode-b
 
 ## Tests & verification status
 
-`assembleDebug` ✅ · `testDebugUnitTest` ✅ **98/98 passing** (v4.2.0 — Help & how-to + app-store style download page) · `assembleRelease` ✅ (R8, arm64-v8a, 18,866,016 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **98/98 passing** (v4.3.0 — AI Bridge elevated, dark site) · `assembleRelease` ✅ (R8, arm64-v8a, 18,869,928 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
 
 | Suite | Tests | What it proves |
 | --- | --- | --- |
