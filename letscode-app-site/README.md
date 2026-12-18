@@ -1,6 +1,6 @@
 # Let's Code — app download page
 
-A dark, midnight-ink download page for the Let's Code Android app, hosted on Cloudflare Workers
+The handcrafted dark download page for the Let's Code Android app, hosted on Cloudflare Workers
 (worker `letscode-app`). The APK is attached as an asset on the GitHub Release `v4.3.0`
 ([`geethudinoyt/letscode-app`](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.3.0));
 the Worker redirects `/download/LetsCode.apk` to that asset so the branded link stays stable and
@@ -13,7 +13,7 @@ sharing by email — it does not link to any organizer dashboard or control pane
 
 | Path | Behaviour |
 | --- | --- |
-| `/` | Download page (`public/index.html`) with dark hero, facts strip, 14-screenshot rail, About, What's new, Data safety, install guide, download panel and FAQ |
+| `/` | Download page (`public/index.html`) — editorial dark hero, annotated screenshot rail, AI Bridge story, bento features, install + checksum card, release notes and FAQ |
 | `/download/LetsCode.apk` | `302` → GitHub Release APK (`LetsCode-v4.3.0.apk`, 18,869,928 bytes, SHA-256 in `src/index.js`) |
 | `/release.json` | Release metadata: version, build, size, SHA-256, URLs |
 | `/healthz` | `{ ok: true, service, version }` |
@@ -43,25 +43,26 @@ curl.exe -sS -L -r 0-99 -D - -o NUL https://letscode-app.djalokyt27.workers.dev/
 The final response should be `206 Partial Content` (or `200`) with
 `content-disposition: attachment; filename=LetsCode-v4.3.0.apk`.
 
-## Design (v4.3.0 — dark original vibe, elevated)
+## Design (v4.3.0 — old handcrafted vibe restored + elevated)
 
-- **Midnight ink + acid lime** carried back from the original site and matched to the app: page `#07090d`, glassy card surfaces, lime `#c9f73a`, violet `#8e7cff`, mint `#3ee0b0`, coral `#ff6b5e`, amber and sky accents; Space Grotesk + JetBrains Mono; local fonts only, no external CDNs.
-- **Atmosphere:** fixed radial aurora glows (violet, lime, mint, sky), a subtle dot grid masked behind the top of the page, lime-glow brand mark, glowing buttons, glass borders and inner highlights.
-- **Sticky header:** brand mark + lockup, section nav, lime Download APK pill; gains a darker glass background, border and shadow on scroll.
-- **Hero:** breadcrumb, glass product card with icon lockup, kicker, two-line title with a lime-to-mint gradient on “AI Hackathon Buddy”, developer line, highlight chips, tagline featuring AI Bridge, lime Download APK button + glass View screenshots, install note, and a glowing phone stage with three floating cards — Do this next, **AI Bridge · LIVE** (OpenAI-compatible endpoint on your phone) and AI pitch judge. A 4-cell facts strip sits underneath (version 4.3.0 build 19, size 18.0 MB, compatibility, price/license).
-- **Screenshot carousel:** 14 real captures in dark theme — Home, **AI Bridge connector** (live + HTTP 200 test result), Hackathon HQ, Plan, Settings, Help & how-to, Submission Pack, Pitch coach, Idea → MVP, Team Finder, Panic mode, General AI, Calls, Permissions. Working prev/next arrows with disabled states, touch scroll and snap on phones.
-- **About:** prose card covering the event, clock, Ask Buddy and **AI Bridge**, 10 feature cards with colored icon tiles (AI Bridge is first), and a full-width “How it works” 3-step band (moved outside the two-column grid so the steps stay wide and readable) plus a sticky App information card with version, date, size, requirements, architecture, package, license, price, SHA-256 box with Copy, and source links.
-- **What's new in 4.3.0 + Data safety:** dark glass cards; release list covers the AI Bridge promotion/redesign, UI fixes, Help & how-to and the dark site; Data safety adds “AI Bridge is local by default”.
-- **HACKNITE 2026 spotlight:** deep gradient band with the six event facts, including “Connect your app” for AI Bridge.
-- **Install:** three numbered steps, ADB developer note and a dark-green/lime download panel (file, size, requirements, Download button, SHA-256 copy, byte count).
-- **FAQ:** nine accordion items including “What is AI Bridge and how do I use it?” and checksum verification for `LetsCode-v4.3.0.apk`; full dark footer.
-- **Responsive down to 390px** with no horizontal page overflow; focus-visible lime outlines, reduced-motion support, semantic landmarks, email-shareable OG/meta tags, CSP and security headers on HTML responses.
-- Page JS (`public/app.js`) handles sticky header shadow, reveal-on-scroll with no-IO fallback, screenshot rail arrows, clipboard copy with fallback, lime toast feedback and download feedback.
+The first v4.3 dark rewrite felt like a plain boxed store page, so the old v4.1 editorial layout was restored as the base and extended with the v4.3 content and AI Bridge.
+
+- **Ambient backdrop:** fixed midnight-ink canvas with lime, violet, coral/mint radial glows, a fixed subtle dot grid and a third deep-teal glow lower on the page.
+- **Editorial hero:** app head + icon, mono meta line, huge two-line headline `Your HACKNITE,` with a lime → pale-lime → violet gradient phrase, long lead mentioning AI Bridge, lime Download APK button with size/Android subline, ghost See screenshots button, trust row and version line.
+- **Hero showcase:** a large phone stage (`home.png`, dark theme with the AI Bridge card) surrounded by **four floating explanation cards** — DO THIS NEXT (lime), **AI BRIDGE · LIVE · 127.0.0.1:8787/v1** (mint, terminal-style address), AI JUDGE (violet), PANIC MODE (coral) — with gentle float animation, glow orbs and glass blur. Mobile keeps the two key cards (Do this next + AI Bridge).
+- **Pro strip + How it works:** four glass highlight cards (Knows the clock, Connects your app, Coaches the scary parts, Calls & submits with you) followed by the 3-step How it works grid.
+- **Annotated screenshot rail:** 14 real screens including the refreshed dark Home, **AI Bridge live with HTTP 200 result**, settings, dark Help & how-to, submission, pitch, MVP, panic and calls. Every card has a colored mono kicker (`01 · TODAY HOME`, `02 · CORE CONNECTOR`, …), a bold title and a short explanation of what the screen does. Working prev/next arrows with disabled states, a desktop hint (`14 SCREENS · SWIPE OR USE THE ARROWS`) and a mobile hint (`SWIPE TO BROWSE →`).
+- **AI Bridge split story (`#bridge`):** split copy with check-list (standard OpenAI-compatible API shape, copy-ready values, test-before-you-build proof, private-by-default) beside a terminal-style code card with a real cURL snippet, a Copy cURL button and an `HTTP 200 · nvidia/nemotron-3.5-super-vl:free · mode=guest — 4` footer, with the AI Bridge phone screenshot overlapping the card.
+- **Bento feature grid:** 2 wide cards (AI Bridge first with a CORE FEATURE tag, Pitch coach + AI judge), 6 regular cards (realistic build, stuck triage, progress mirror, panic mode, HACKNITE 2026, Team Finder) and a full-width banner for calls, quiet hours, Help & the full kit.
+- **Install + download card:** three numbered steps + ADB snippet (`LetsCode-v4.3.0.apk`); gradient green-to-violet download card with badge, description, fact chips, 2×2 file facts, lime Download button, SHA-256 row with Copy and a GitHub release mirror line.
+- **Release notes + 10 FAQs:** collapsible “What's new in 4.3.0” and FAQ details including AI Bridge, HACKNITE facts, offline/handbook, calls and quiet hours, privacy, submission, judging/prize, Team Finder and checksum verification; dark multi-column footer.
+- **Responsive** down to 390px with no horizontal page overflow, readable mobile hero/cards/screenshots; focus-visible outlines, reduced-motion support, semantic landmarks, OG/meta tags, CSP and security headers.
+- Page JS (`public/app.js`) handles the sticky `.site-header` shadow, reveal-on-scroll, screenshot rail arrows with disabled states, clipboard copy with fallback, lime toast feedback and download feedback.
 
 ## Files
 
 - `src/index.js` — Worker: release metadata, download redirect, release.json, healthz, asset fetch + security headers.
 - `public/index.html`, `public/styles.css`, `public/app.js` — the page.
-- `public/shots/` — emulator screenshots (Home + AI Bridge + Help & how-to refreshed for v4.3.0).
+- `public/shots/` — emulator screenshots (Home, AI Bridge, Help & how-to and Settings refreshed in dark theme for v4.3.0).
 - `public/fonts/` — Space Grotesk and JetBrains Mono TTFs.
 - `public/favicon.svg`, `robots.txt`, `sitemap.xml`.

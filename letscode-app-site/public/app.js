@@ -4,7 +4,7 @@
   const RELEASE_FILE = "LetsCode-v4.3.0.apk";
 
   // Sticky header gets a subtle border and shadow once the page scrolls.
-  const header = document.querySelector(".store-header");
+  const header = document.querySelector(".site-header, .store-header");
   const onScroll = () => {
     if (header) header.classList.toggle("scrolled", window.scrollY > 12);
   };
