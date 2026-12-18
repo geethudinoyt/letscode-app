@@ -185,7 +185,7 @@ fun PermissionSetupScreen(onContinue: () -> Unit) {
             .padding(horizontal = 22.dp)
             .padding(top = 18.dp, bottom = 22.dp),
     ) {
-        Overline("One last step", color = MaterialTheme.colorScheme.primary)
+        Overline("Almost done", color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
         Text(
             "Let Buddy reach you",
@@ -194,7 +194,7 @@ fun PermissionSetupScreen(onContinue: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "These permissions let Buddy ring like a phone call, hear your voice on calls and show what you say as live captions. Tap Allow all, or pick only what you want \u2014 you can change them later in Settings.",
+            "These five permissions let Buddy ring you at checkpoints, hear you on calls and caption what you say. Tap Allow all permissions, or skip for now \u2014 you can change them any time in Plan \u2192 Reliability.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

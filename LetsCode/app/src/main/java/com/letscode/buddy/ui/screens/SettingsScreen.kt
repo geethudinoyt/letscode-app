@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
@@ -153,12 +154,9 @@ fun SettingsScreen(
     var cloudVoiceDraft by rememberSaveable(settings.cloudVoice) { mutableStateOf(settings.cloudVoice) }
     val cloudDirty = cloudAiDraft != settings.cloudAi || cloudVoiceDraft != settings.cloudVoice
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item(key = "header") {
+    Column(Modifier.fillMaxSize()) {
+        // The Settings header (and, in a detail screen, its Back arrow) stays pinned while content scrolls.
+        Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp)) {
             if (section.isEmpty()) {
                 Column {
                     Overline("Settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -184,6 +182,7 @@ fun SettingsScreen(
                                 "model" -> "Offline brain"
                                 "voice" -> "Voice & calls"
                                 "appearance" -> "Appearance"
+                                "guide" -> "Help & how-to"
                                 "about" -> "About Let's Code"
                                 else -> "Settings"
                             },
@@ -195,6 +194,11 @@ fun SettingsScreen(
             }
         }
 
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         if (section.isEmpty()) {
             item(key = "settings-nav") {
                 val modelSpec = BuddyModels.byId(settings.modelId)
@@ -253,6 +257,14 @@ fun SettingsScreen(
                         value = themeSummary,
                         tint = MaterialTheme.colorScheme.primary,
                         onClick = { section = "appearance" },
+                    )
+                    SettingsCategoryCard(
+                        icon = Icons.Rounded.HelpOutline,
+                        title = "Help & how-to",
+                        subtitle = "How Buddy works, calls, HQ and privacy",
+                        value = "30-second guide",
+                        tint = MaterialTheme.colorScheme.secondary,
+                        onClick = { section = "guide" },
                     )
                     SettingsCategoryCard(
                         icon = Icons.Rounded.Info,
@@ -655,6 +667,57 @@ fun SettingsScreen(
             }
         }
 
+        // ------------------------------------------------------------ help & how-to (static, always available)
+        item(key = "guide") {
+            if (section.isNotEmpty() && section != "guide") return@item
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SurfaceCard(padding = PaddingValues(16.dp), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)) {
+                    Text("Let's Code in 30 seconds", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(8.dp))
+                    HowToRow("1", "Ask anything", "Type in the Ask Buddy bar on Home or in Chat. Handbook questions get page citations; everything else gets a general AI answer.")
+                    HowToRow("2", "Let Buddy call you", "Tap Call Buddy on Home (or the phone icon in Chat). Allow microphone + notifications for the full experience. On calls, read captions of what you say and what Buddy answers.")
+                    HowToRow("3", "Open Hackathon HQ", "On Home tap All tools. There you'll find Idea → MVP, I'm stuck, Pitch coach, Progress mirror, Panic mode, Team Finder and more.")
+                    HowToRow("4", "Submit before the deadline", "Tap the Submission tile on Home. It shows what is missing and what to fix next; in the final two hours Home switches to panic mode automatically.")
+                }
+                GuideHelpCard(
+                    "Handbook answers vs general AI",
+                    listOf(
+                        "With a handbook active, Buddy answers from it and cites the page. Tap a page chip to read the source.",
+                        "Questions the handbook doesn't cover are answered with AI. Those answers are clearly marked as general AI and not from your handbook.",
+                        "No handbook yet? Tap Load sample on Home or import a PDF/TXT in Docs. Until then, general questions and every HQ tool still work.",
+                    ),
+                )
+                GuideHelpCard(
+                    "Calls, reminders & quiet hours",
+                    listOf(
+                        "Buddy rings at kickoff, official checkpoints and deadline warnings, plus any reminders or breaks you ask for.",
+                        "Calls appear full-screen over the lock screen. If they don't, open Plan → Reliability and allow the five checks.",
+                        "Quiet hours (Plan → Automate) pause breaks and non-urgent reminders overnight. Kickoff, deadlines, checkpoints and organizer calls always ring.",
+                        "You can also set reminders by typing in Chat: “Remind me in 20 minutes to stretch”.",
+                    ),
+                )
+                GuideHelpCard(
+                    "Where things live",
+                    listOf(
+                        "Home: what to do next, Ask Buddy, quick actions and your progress.",
+                        "Plan: Schedule, Checklist, Automate and Reliability tabs.",
+                        "Docs: your handbook library and handbook health.",
+                        "Hackathon HQ (All tools on Home): every coach and team tool.",
+                        "Settings → this guide: change profile, AI, voice, look or replay setup.",
+                    ),
+                )
+                GuideHelpCard(
+                    "Privacy, offline use & permissions",
+                    listOf(
+                        "No account, no ads and no analytics. Your documents, chats and call transcripts stay in the app's private storage.",
+                        "The app asks only for notifications, microphone, exact alarms, full-screen calls and unrestricted battery — all for reliable calls.",
+                        "When Cloud AI is on, your question (or the relevant handbook excerpts) is sent to the event's AI service. Turn it off in Settings → Alerts & cloud AI.",
+                        "The optional Gemma 4 E2B offline brain (~2.5 GB, Wi-Fi only by default) lets general answers work without a connection.",
+                    ),
+                )
+            }
+        }
+
         // ------------------------------------------------------------ about
         item(key = "about") {
             if (section.isNotEmpty() && section != "about") return@item
@@ -708,6 +771,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.Share,
                 )
             }
+        }
         }
     }
 
@@ -947,6 +1011,38 @@ private fun ExtraSmallAction(text: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     )
+}
+
+@Composable
+private fun HowToRow(number: String, title: String, body: String) {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+        Box(
+            Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(number, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(2.dp))
+            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun GuideHelpCard(title: String, bullets: List<String>) {
+    SurfaceCard(padding = PaddingValues(15.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(7.dp))
+        bullets.forEachIndexed { index, line ->
+            if (index > 0) Spacer(Modifier.height(5.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.padding(top = 7.dp).size(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 @Composable

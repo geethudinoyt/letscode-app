@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Let's Code — Your HACKNITE 2026 companion for Android</title>
-  <meta name="description" content="Let's Code is a free, open-source Android companion for HACKNITE 2026 — the 24-hour online buildathon for Gen AI agents. Scope your idea to the clock, triage stuck moments, practise your pitch against an AI judge, use panic mode in the final two hours, and get called at every official checkpoint. 18.0 MB APK for Android 8+.">
-  <meta name="theme-color" content="#08090c">
+  <title>Let's Code: HACKNITE 2026 Companion — Free Android App</title>
+  <meta name="description" content="Let's Code is a free, open-source Android companion for HACKNITE 2026. Scope your idea to the clock, get unstuck, rehearse your pitch against an AI judge, ask the official handbook with page citations, and submit with panic mode. 18.0 MB APK for Android 8.0+.">
+  <meta name="theme-color" content="#0e6b4f">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Let's Code — Your HACKNITE 2026 companion">
-  <meta property="og:description" content="Scope your idea → build → pitch → submit. Free Android app with deadline-aware coaching, official handbook answers, calls at checkpoints and panic mode for the final two hours.">
+  <meta property="og:title" content="Let's Code: HACKNITE 2026 Companion — Free Android App">
+  <meta property="og:description" content="The all-in-one HACKNITE 2026 companion: time-aware MVP planner, stuck triage, pitch coach + AI judge, official handbook Q&A, calls at checkpoints and panic mode. Free · MIT · No account.">
   <meta property="og:url" content="https://letscode-app.djalokyt27.workers.dev/">
   <meta property="og:image" content="https://letscode-app.djalokyt27.workers.dev/shots/home.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -18,13 +18,8 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="ambient" aria-hidden="true">
-    <div class="ambient-glow glow-a"></div>
-    <div class="ambient-glow glow-b"></div>
-    <div class="ambient-grid"></div>
-  </div>
 
-  <header class="site-header" id="top">
+  <header class="store-header" id="top">
     <div class="wrap header-inner">
       <a class="brand" href="#top" aria-label="Let's Code home">
         <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
@@ -33,378 +28,483 @@
           <small>HACKNITE 2026 companion</small>
         </span>
       </a>
-      <nav class="desktop-nav" aria-label="Primary">
-        <a href="#features">Features</a>
+      <nav class="store-nav" aria-label="Sections">
+        <a href="#about">About</a>
         <a href="#screenshots">Screenshots</a>
+        <a href="#whats-new">What's new</a>
         <a href="#install">Install</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-small" href="/download/LetsCode.apk" data-download>Download APK</a>
+        <a class="btn btn-primary btn-small" href="/download/LetsCode.apk" data-download>Download APK</a>
       </div>
     </div>
   </header>
 
   <main id="main">
-    <!-- HERO -->
-    <section class="hero pro-hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy reveal">
-          <div class="app-head">
-            <span class="app-icon-lg" aria-hidden="true">&lt;/&gt;</span>
+    <!-- ============================================================ PRODUCT HEADER -->
+    <section class="product-hero wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Apps</span><span>/</span><span>Productivity</span><span>/</span><b>Let's Code</b>
+      </nav>
+
+      <div class="product-card">
+        <div class="product-copy">
+          <div class="app-lockup">
+            <div class="app-icon-store" aria-hidden="true"><span>&lt;/&gt;</span></div>
             <div>
-              <strong>Let's Code</strong>
-              <small>Your HACKNITE 2026 companion</small>
+              <div class="app-kicker">HACKNITE 2026 companion</div>
+              <h1>Let's Code: AI Hackathon Buddy</h1>
+              <div class="developer">
+                <span class="dev-link">Let's Code</span>
+                <span class="dot"></span>
+                <span>Open source · MIT License</span>
+              </div>
+              <div class="meta-chips" aria-label="App highlights">
+                <span>NO ADS</span><span>NO ACCOUNT</span><span>ANDROID 8.0+</span><span>WORKS OFFLINE*</span>
+              </div>
             </div>
           </div>
-          <p class="app-meta"><b>FREE</b> <span>·</span> OPEN SOURCE (MIT) <span>·</span> ANDROID 8.0+ <span>·</span> 18.0 MB</p>
-          <h1>Your HACKNITE,<br><span class="grad-text">handled — from first idea to final submission.</span></h1>
-          <p class="lead">
-            HACKNITE 2026 is a 24-hour online buildathon for Gen AI agents: 19 Dec 20:00 UTC → 20 Dec 20:00 UTC.
-            Let's Code is the companion that keeps a first-timer calm and on time. It scopes your idea to the clock,
-            turns “I'm stuck” into a next step, lets you rehearse your pitch against an AI judge, shows a grounded
-            progress mirror, and switches into submission panic mode in the final two hours. It also calls you at the
-            official checkpoints and answers the official handbook with page citations.
+
+          <p class="product-tagline">
+            Your whole HACKNITE in one calm app. <strong>Scope your idea to the clock, get unstuck, rehearse your pitch against an AI judge, answer from the official handbook</strong> and submit with a panic-mode safety net — plus calls at checkpoints so the deadline never surprises you.
           </p>
-          <div class="hero-cta">
-            <a class="btn btn-primary btn-large" href="/download/LetsCode.apk" data-download>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 19h16"/></svg>
-              <span>Download APK <small>18.0 MB · Android 8+</small></span>
+
+          <div class="product-actions">
+            <a class="btn btn-primary btn-install" href="/download/LetsCode.apk" data-download>
+              <b>Download APK</b>
+              <span>FREE · 18.0 MB · ANDROID 8.0+</span>
             </a>
-            <a class="btn btn-ghost btn-large" href="#screenshots">
-              See screenshots <span aria-hidden="true">↓</span>
-            </a>
+            <a class="btn btn-secondary" href="#screenshots">View screenshots</a>
           </div>
-          <ul class="trust-row" aria-label="Highlights">
-            <li>Free · MIT licensed</li>
-            <li>No account inside the app</li>
-            <li>UI 2.0 redesign</li>
-            <li>Built for Solo &amp; teams up to 4</li>
-            <li>Works with or without a handbook</li>
-          </ul>
-          <p class="version-line">Version 4.1.0 · Build 17 · HACKNITE 2026 edition · <a href="#install">Install guide</a> · <a href="#release-notes">Release notes</a></p>
+          <p class="install-note">Direct APK download — not on the Play Store. Built for HACKNITE 2026 participants (19 Dec 2026 20:00 UTC → 20 Dec 2026 20:00 UTC).</p>
         </div>
 
-        <div class="hero-showcase reveal" aria-label="Let's Code app preview">
-          <div class="orb orb-left" aria-hidden="true"></div>
-          <div class="orb orb-right" aria-hidden="true"></div>
-          <figure class="show-phone">
-            <img src="/shots/home.png" width="540" height="1170" alt="Let's Code Home: Ask Buddy bar, contextual Do this next card and action tiles for HACKNITE 2026" fetchpriority="high">
+        <div class="product-visual" aria-label="Let's Code app preview">
+          <div class="stage-chip chip-1"><b><span class="chip-dot"></span>Do this next</b><span>One clear action at every hour</span></div>
+          <figure class="store-phone">
+            <img src="/shots/home.png" width="540" height="1170" alt="Let's Code Home screen with Ask Buddy bar, a Do this next card and action tiles for HACKNITE 2026" fetchpriority="high">
           </figure>
-          <div class="show-card sc-a">
-            <span class="sc-tag">DO THIS NEXT</span>
-            <strong>Scope your idea before kickoff</strong>
-            <small>24h plan · cut list · pitch coach</small>
-          </div>
-          <div class="show-card sc-b">
-            <span class="sc-tag violet">AI JUDGE</span>
-            <strong>“What does your agent finish by itself?”</strong>
-            <small>One-line feedback + next question</small>
-          </div>
-          <div class="show-card sc-c">
-            <span class="sc-tag coral">PANIC MODE</span>
-            <strong>1h 7m left · next 15 minutes</strong>
-            <small>Missing checks, then submit</small>
-          </div>
+          <div class="stage-chip chip-2"><b>AI pitch judge</b><span>Feedback + next question in seconds</span></div>
         </div>
       </div>
 
-      <div class="wrap">
-        <div class="pro-strip reveal">
-          <div class="pro-item">
-            <span class="pro-ico lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
-            <div><strong>Knows the clock</strong><span>Plans, nudges and calls built around the real 24-hour HACKNITE window and checkpoints.</span></div>
-          </div>
-          <div class="pro-item">
-            <span class="pro-ico violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
-            <div><strong>Coaches the scary parts</strong><span>Idea → MVP, stuck triage, pitch coach with AI judge, and confidence from real evidence.</span></div>
-          </div>
-          <div class="pro-item">
-            <span class="pro-ico amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>
-            <div><strong>Calls that reach you</strong><span>Kickoff, checkpoints, deadline warnings, quiet hours and live captions on every call.</span></div>
-          </div>
-          <div class="pro-item">
-            <span class="pro-ico mint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="m9 12 2 2 4-4"/></svg></span>
-            <div><strong>Submits with confidence</strong><span>Submission Pack checks, README drafter and panic mode with the exact next 15 minutes.</span></div>
-          </div>
-        </div>
-
-        <div class="how-grid reveal" aria-label="How Let's Code works">
-          <div class="how-head">
-            <span class="overline">HOW IT WORKS</span>
-            <h2>Three moments. One calm companion.</h2>
-          </div>
-          <div class="how-step">
-            <span class="how-num">01</span>
-            <div class="icon-tile violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7l8 4 8-4z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></svg></div>
-            <h3>Scope before you start</h3>
-            <p>Idea → MVP, realistic build options and a first-30-minutes checklist that fits the real time left.</p>
-            <span class="how-tags">Idea → MVP · First 30 min · Event guide</span>
-          </div>
-          <div class="how-step">
-            <span class="how-num">02</span>
-            <div class="icon-tile lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></div>
-            <h3>Build without losing the plot</h3>
-            <p>Calls at official checkpoints, stuck triage, error explainer, crash courses and a grounded progress mirror.</p>
-            <span class="how-tags">Calls · I'm stuck · Progress mirror</span>
-          </div>
-          <div class="how-step">
-            <span class="how-num">03</span>
-            <div class="icon-tile amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
-            <h3>Pitch and submit with proof</h3>
-            <p>Rehearse against an AI judge, draft your README, and switch to panic mode for the exact next 15 minutes.</p>
-            <span class="how-tags">Pitch coach · README drafter · Panic mode</span>
-          </div>
-        </div>
+      <div class="store-facts" role="list" aria-label="App facts">
+        <div class="fact" role="listitem"><span>Version</span><b>4.2.0 · build 18</b><small>Updated 18 Dec 2026</small></div>
+        <div class="fact" role="listitem"><span>Download size</span><b>18.0 MB</b><small>ARM64 · lightweight core</small></div>
+        <div class="fact" role="listitem"><span>Compatibility</span><b>Android 8.0+</b><small>64-bit arm64-v8a phones</small></div>
+        <div class="fact" role="listitem"><span>Price &amp; license</span><b>Free · MIT</b><small>No ads · no account</small></div>
       </div>
     </section>
 
-    <!-- SCREENSHOTS -->
-    <section class="section section-alt" id="screenshots">
+    <!-- ============================================================ SCREENSHOTS -->
+    <section class="section" id="screenshots">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="overline">SCREENSHOTS</span>
-          <h2>A quick look inside</h2>
-          <p>Real screens captured from the Android app running the HACKNITE 2026 companion.</p>
+          <div>
+            <span class="overline">Screenshots</span>
+            <h2>Take a look inside</h2>
+            <p>Real screens from the Android app — swipe or use the arrows to browse.</p>
+          </div>
+          <div class="rail-actions" aria-label="Scroll screenshots">
+            <button class="rail-btn" type="button" data-rail="prev" aria-label="Previous screenshots">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button class="rail-btn" type="button" data-rail="next" aria-label="Next screenshots">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
         </div>
-        <p class="rail-hint reveal">SWIPE TO BROWSE →</p>
+
         <div class="rail-wrap reveal">
-          <div class="shot-rail" role="list" aria-label="App screenshots">
+          <div class="shot-rail" id="shotRail" role="list" aria-label="App screenshots">
             <figure class="shot-card" role="listitem">
-              <img src="/shots/home.png" width="540" height="1170" alt="One contextual Do this next card, four action tiles, Up next and a slim progress ring." loading="lazy">
-              <figcaption><b>Home at a glance</b>One contextual Do this next card, four action tiles, Up next and a slim progress ring.</figcaption>
+              <img src="/shots/home.png" width="540" height="1170" alt="Home dashboard with Do this next card and Ask Buddy bar" loading="lazy">
+              <figcaption><b>Home · Today dashboard</b>One contextual Do this next card, Ask Buddy and four quick actions.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/hq.png" width="540" height="1170" alt="A smart Right now card, then compact 2-column tiles for every survival tool." loading="lazy">
-              <figcaption><b>Hackathon HQ</b>A smart Right now card, then compact 2-column tiles for every survival tool.</figcaption>
+              <img src="/shots/hq.png" width="540" height="1170" alt="Hackathon HQ with a contextual hero and two-column tool tiles" loading="lazy">
+              <figcaption><b>Hackathon HQ</b>Every survival tool in one tidy two-column grid.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/plan.png" width="540" height="1170" alt="Schedule, Checklist, Automate and Reliability tabs — no more endless scrolling." loading="lazy">
-              <figcaption><b>Plan, organized</b>Schedule, Checklist, Automate and Reliability tabs — no more endless scrolling.</figcaption>
+              <img src="/shots/plan.png" width="540" height="1170" alt="Plan screen with Schedule, Checklist, Automate and Reliability tabs" loading="lazy">
+              <figcaption><b>Plan, organized</b>Schedule, Checklist, Automate and Reliability tabs.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/settings.png" width="540" height="1170" alt="Six grouped categories open into focused detail screens with automatic save." loading="lazy">
-              <figcaption><b>Settings that make sense</b>Six grouped categories open into focused detail screens with automatic save.</figcaption>
+              <img src="/shots/settings.png" width="540" height="1170" alt="Settings overview with grouped categories" loading="lazy">
+              <figcaption><b>Settings that make sense</b>Seven clear groups open focused detail screens.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/submission.png" width="540" height="1170" alt="Progress ring, only missing checks expanded, and a focused Edit pack tab with a 3-minute timer." loading="lazy">
-              <figcaption><b>Submission Pack</b>Progress ring, only missing checks expanded, and a focused Edit pack tab with a 3-minute timer.</figcaption>
+              <img src="/shots/help.png" width="540" height="1170" alt="Help &amp; how-to guide in Settings explaining Ask Buddy, calls, Hackathon HQ and submission" loading="lazy">
+              <figcaption><b>Help &amp; how-to</b>A 30-second guide to Ask Buddy, calls, HQ, submission and privacy.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/pitch.png" width="540" height="1170" alt="Generate a script and 3-slide outline, then switch to Practice for judge feedback." loading="lazy">
-              <figcaption><b>Pitch coach + AI judge</b>Generate a script and 3-slide outline, then switch to Practice for judge feedback.</figcaption>
+              <img src="/shots/submission.png" width="540" height="1170" alt="Submission Pack overview with a progress ring and missing checks" loading="lazy">
+              <figcaption><b>Submission Pack</b>Progress ring, missing checks and a focused Edit pack tab.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/mvp.png" width="540" height="1170" alt="One-line pitch, a timed build plan that fits the clock, and a cut-this-if-behind list." loading="lazy">
-              <figcaption><b>Idea → scoped MVP</b>One-line pitch, a timed build plan that fits the clock, and a cut-this-if-behind list.</figcaption>
+              <img src="/shots/pitch.png" width="540" height="1170" alt="AI-generated 60-second demo script in Pitch coach" loading="lazy">
+              <figcaption><b>Pitch coach + AI judge</b>A 60-second script, slide outline and judge Q&amp;A practice.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/finder.png" width="540" height="1170" alt="Matched on skills and time zone, with an icebreaker and a one-tap hello." loading="lazy">
-              <figcaption><b>Team Finder</b>Matched on skills and time zone, with an icebreaker and a one-tap hello.</figcaption>
+              <img src="/shots/mvp.png" width="540" height="1170" alt="Idea to scoped MVP plan with timed build blocks and cut list" loading="lazy">
+              <figcaption><b>Idea → scoped MVP</b>A timed build plan that fits the clock, with a cut list.</figcaption>
             </figure>
             <figure class="shot-card" role="listitem">
-              <img src="/shots/panic.png" width="540" height="1170" alt="Final two hours: the schedule steps back; missing checks and the next 15 minutes step forward." loading="lazy">
-              <figcaption><b>Submission panic mode</b>Final two hours: the schedule steps back; missing checks and the next 15 minutes step forward.</figcaption>
+              <img src="/shots/finder.png" width="540" height="1170" alt="Team Finder match with icebreaker and suggested role" loading="lazy">
+              <figcaption><b>Team Finder</b>Matched on skills and time zone, with a ready-made hello.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/panic.png" width="540" height="1170" alt="Home in submission panic mode with missing checks and next step" loading="lazy">
+              <figcaption><b>Panic mode</b>Final two hours show only what's missing and what to do next.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/general-ai.png" width="540" height="1170" alt="Chat answering what is HTML as a general AI answer" loading="lazy">
+              <figcaption><b>General AI answers</b>Clearly labelled as general AI, never dressed up as handbook rules.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/call-answer.png" width="540" height="1170" alt="Buddy voice call with live captions of the question and answer" loading="lazy">
+              <figcaption><b>Calls with live captions</b>Hear the answer and read what Buddy heard and said.</figcaption>
+            </figure>
+            <figure class="shot-card" role="listitem">
+              <img src="/shots/permission-setup.png" width="540" height="1170" alt="Permission walkthrough explaining notifications, microphone, alarms, calls and battery" loading="lazy">
+              <figcaption><b>Five permissions, explained</b>Everything Buddy needs, in plain language, in one place.</figcaption>
             </figure>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- FEATURES -->
-    <section class="section" id="features">
+    <!-- ============================================================ ABOUT -->
+    <section class="section section-alt" id="about">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="overline">FEATURES</span>
-          <h2>Built for the moments a first-timer actually struggles.</h2>
-          <p>Not more AI for its own sake — timing, personal context and removing fear at starting, pitching and submitting.</p>
+          <div>
+            <span class="overline">About this app</span>
+            <h2>Built for the messy middle of a 24-hour buildathon.</h2>
+            <p>Not another chatbot. Timing, personal context and removing fear — at the three moments first-timers struggle: starting, building and submitting.</p>
+          </div>
         </div>
-        <div class="feature-grid">
-          <article class="feature-card simple reveal wide">
-            <div class="icon-tile lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7l8 4 8-4z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></svg></div>
-            <h3>Idea → scoped MVP</h3>
-            <p>Type your idea and get a one-line pitch, an hour-by-hour build plan built from the time actually left, and a “cut this if you're behind” list. The plan matches your skill level (beginner plans stay on a template and one API) and always reserves time for the build note, demo and submission.</p>
-          </article>
-          <article class="feature-card simple reveal wide">
-            <div class="icon-tile amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></div>
-            <h3>Pitch coach + AI judge Q&amp;A</h3>
-            <p>Turn your notes into a 60-second demo script, a 3-slide outline and answers to the awkward judge questions. Then start a mock pitch: an AI judge gives one line of feedback on each answer and asks the next question on problem clarity, agent behaviour, technical execution, originality or proof.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/><path d="m20.5 19.5 2 2"/></svg></div>
-            <h3>What can I realistically build?</h3>
-            <p>At hour 8 everything feels possible. Enter the hours you really have, your stack and experience, and get three scoped-down versions of your project — a safe one-task agent, a balanced agent with a tiny interface, and a stretch option only if you're ahead — each with the demo and what to skip.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile coral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4"/></svg></div>
-            <h3>“I'm stuck” triage</h3>
-            <p>One button, three routes. A technical blocker opens a plain-language error explainer: paste a stack trace, get the likely cause and step-by-step fixes. A scope issue gets a cut plan for the time left. A motivation dip gets an honest reality check built from your real checklist — not empty flattery.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile mint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 6-7 3 3"/><path d="M3 21h18"/></svg></div>
-            <h3>Progress mirror &amp; confidence</h3>
-            <p>A grounded mirror of what a judge will actually love: your checklist wins, what you say works, and which of HACKNITE's four judging criteria already have evidence. At the mid-build low point it tells you the truth — you're further than you think — and names one tiny next step.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile coral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7v5c0 5 3.8 8.5 9 10 5.2-1.5 9-5 9-10V7z"/><path d="M12 8v4m0 3h.01"/></svg></div>
-            <h3>Submission panic mode</h3>
-            <p>In the final two hours the schedule steps back and the missing items step forward. Home switches automatically: what's still missing from your Submission Pack, the exact next 15 minutes in order, and a 2-minute README drafter. All checks can pass; when they do, it tells you to stop and submit.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 7h8M8 11h6"/></svg></div>
-            <h3>Knows HACKNITE 2026</h3>
-            <p>The official handbook is built in: 24-hour online buildathon for Gen AI agents, kickoff Sat 19 Dec 20:00 UTC, checkpoints at 23:00, 02:00, 08:00 and 19:00 UTC, submission Sun 20 Dec 20:00 UTC, Solo or teams up to 4, freewill problem statement, $10 CommandCode prize, judging and contacts. Ask questions and tap a citation to read the page.</p>
-          </article>
-          <article class="feature-card simple reveal">
-            <div class="icon-tile violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 19a4.6 4.6 0 0 1 5-4.4"/></svg></div>
-            <h3>Team Finder &amp; Team Rooms</h3>
-            <p>Building solo or remote? Put up an opt-in profile (no email shared), get matched on complementary skills and time zone, copy a ready-made icebreaker and send a hello that lands as a notification. Team Rooms give up to 4 people one shared checklist, status dots and nudges — matching the HACKNITE team limit.</p>
-          </article>
-          <article class="feature-card simple reveal wide banner">
-            <div class="icon-tile sky" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 19h16"/></svg></div>
-            <h3>Calls, quiet hours &amp; the full kit</h3>
-            <p>Full-screen calls at kickoff, official checkpoints and deadline warnings, with live “YOU'RE SAYING” captions and a custom ringtone. Quiet hours skip non-urgent breaks and reminders while deadlines still ring. Also: first-30-minutes checklist, plain-English event guide, 10-minute crash courses, .ics calendar export, AI Bridge for your own app, and an optional offline model.</p>
-          </article>
+
+        <div class="about-grid">
+          <div class="about-copy reveal">
+            <div class="prose-card">
+              <h3>Your HACKNITE, handled from first idea to final submission</h3>
+              <p>HACKNITE is a 24-hour online buildathon for Gen AI agents: kickoff <strong>Saturday 19 December 2026 at 20:00 UTC</strong>, submissions close <strong>Sunday 20 December 2026 at 20:00 UTC</strong>. You build an agent that solves a problem you choose yourself. Let's Code keeps that whole sprint in one calm place.</p>
+              <p>On Home, a single <strong>Do this next</strong> card reads the clock and tells you the most useful thing to do right now. Before kickoff it helps you scope; during the build it points to the next official checkpoint, your progress mirror or your pitch; in the final two hours it switches to <strong>panic mode</strong> and shows only the missing submission checks and the next 15 minutes.</p>
+              <p>Ask anything in the Ask Buddy bar. With the official handbook loaded, answers cite the page — tap a citation to read the exact passage. Everything else is answered by AI and clearly labelled <strong>“Not from your handbook — this is a general AI answer.”</strong> The app also works with no handbook at all.</p>
+            </div>
+
+            <div class="feature-list">
+              <div class="feature-item">
+                <span class="ico ico-lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7l8 4 8-4z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></svg></span>
+                <div><b>Idea → scoped MVP</b><span>One-line pitch, hour-by-hour plan sized to the time left, and a cut-this-if-behind list.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/></svg></span>
+                <div><b>“I'm stuck” triage</b><span>Technical blocker → plain-language error explainer. Scope panic → cut plan. Motivation dip → grounded reality check.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 0-4 12.7V19h8v-3.3A7 7 0 0 0 12 3z"/><path d="M9 22h6"/></svg></span>
+                <div><b>Pitch coach + AI judge</b><span>A 60-second demo script, 3-slide outline and a live mock Q&amp;A with feedback on every answer.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-mint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 6-7 3 3"/><path d="M3 21h18"/></svg></span>
+                <div><b>Progress mirror &amp; panic mode</b><span>See the evidence a judge will love. In the final two hours, Home shows missing checks and the next 15 minutes.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-coral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>
+                <div><b>Calls that reach you</b><span>Full-screen calls at kickoff, official checkpoints and deadline warnings, with live “YOU'RE SAYING” captions and quiet hours.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-sky" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 7h8M8 11h6"/></svg></span>
+                <div><b>Official HACKNITE handbook Q&amp;A</b><span>The real 24-hour rules, schedule, judging, prize and contacts — with tappable page citations.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 19a4.6 4.6 0 0 1 5-4.4"/></svg></span>
+                <div><b>Team Finder &amp; Team Rooms</b><span>Opt-in matching by skills and time zone, icebreakers, role splits, a shared checklist and nudges for teams up to 4.</span></div>
+              </div>
+              <div class="feature-item">
+                <span class="ico ico-lime" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+                <div><b>README drafter &amp; Submission Pack</b><span>Draft a 100-word description and README from your notes; track the real submission needs in one tab.</span></div>
+              </div>
+            </div>
+
+            <div class="how-band reveal">
+              <div>
+                <span class="overline">How it works</span>
+                <h2>Three moments. One calm companion.</h2>
+                <p>Open the app once and it follows the official 24-hour clock with you.</p>
+              </div>
+              <div class="how-steps">
+                <div class="how-step">
+                  <span class="how-num">STEP 01</span>
+                  <h3>Scope before you start</h3>
+                  <p>Idea → MVP, realistic build options and a first-30-minutes checklist that fits the real time left.</p>
+                  <span class="how-tags">Idea → MVP · Realistic build · First 30 min</span>
+                </div>
+                <div class="how-step">
+                  <span class="how-num">STEP 02</span>
+                  <h3>Build without losing the plot</h3>
+                  <p>Calls at official checkpoints, stuck triage, error explainer, crash courses and a grounded progress mirror.</p>
+                  <span class="how-tags">Calls · I'm stuck · Progress mirror</span>
+                </div>
+                <div class="how-step">
+                  <span class="how-num">STEP 03</span>
+                  <h3>Pitch and submit with proof</h3>
+                  <p>Rehearse against an AI judge, draft your README, and let panic mode list the exact next 15 minutes.</p>
+                  <span class="how-tags">Pitch coach · README drafter · Panic mode</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="info-card reveal" aria-label="App information">
+            <h3>App information</h3>
+            <dl class="info-list">
+              <div class="info-row"><dt>Version</dt><dd>4.2.0 · build 18</dd></div>
+              <div class="info-row"><dt>Updated</dt><dd>18 December 2026</dd></div>
+              <div class="info-row"><dt>Size</dt><dd>18.0 MB</dd></div>
+              <div class="info-row"><dt>Requires</dt><dd>Android 8.0 or newer</dd></div>
+              <div class="info-row"><dt>Architecture</dt><dd>arm64-v8a</dd></div>
+              <div class="info-row"><dt>Category</dt><dd>Productivity / Education</dd></div>
+              <div class="info-row"><dt>Package</dt><dd><code>com.letscode.buddy</code></dd></div>
+              <div class="info-row"><dt>License</dt><dd>MIT (free &amp; open source)</dd></div>
+              <div class="info-row"><dt>Price</dt><dd>Free · no ads · no account</dd></div>
+            </dl>
+            <p class="checksum-label">SHA-256 checksum</p>
+            <div class="checksum-box">
+              <code>2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e</code>
+              <button class="copy-btn" type="button" data-copy-text="2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e">Copy</button>
+            </div>
+            <div class="info-links">
+              <a href="https://github.com/geethudinoyt/letscode-app" rel="noopener">Source code on GitHub</a>
+              <a href="https://github.com/geethudinoyt/letscode-app/releases" rel="noopener">All releases &amp; changelog</a>
+              <a href="https://github.com/geethudinoyt/letscode-app/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener">Third-party notices</a>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
 
-    <!-- INSTALL -->
+    <!-- ============================================================ WHAT'S NEW + DATA SAFETY -->
+    <section class="section" id="whats-new">
+      <div class="wrap">
+        <div class="duo-grid">
+          <div class="store-card reveal">
+            <h3>What's new in version 4.2.0</h3>
+            <p class="card-sub">Released 18 December 2026 · build 18</p>
+            <ul class="release-list">
+              <li><strong>Help &amp; how-to built in:</strong> Settings now has a 30-second guide covering Ask Buddy, calls, Hackathon HQ, submission, privacy and where everything lives — and Settings/Coach back arrows now stay pinned at the top while content scrolls.</li>
+              <li><strong>Clearer first-run permission screen:</strong> friendlier wording explains all five permissions and makes it obvious you can continue and change them later in Plan → Reliability.</li>
+              <li><strong>New official app-store style download page</strong> — the page you're reading — with app information, screenshots, data safety, install guide and checksum in one place.</li>
+              <li><strong>UI 2.0 from 4.1.0:</strong> Today Home with a single Do this next card, four-tab Plan, master-detail Settings, Overview/Edit Submission Pack, two-column Hackathon HQ, tabbed Pitch coach, cleaner Chat citations and an expandable Docs health card.</li>
+              <li><strong>All HACKNITE 2026 features:</strong> official handbook + real 24-hour UTC clock, Idea → MVP, realistic build options, stuck triage, pitch coach + AI judge, progress mirror, panic mode, README drafter, Team Finder, first 30 minutes, event guide, crash courses, .ics export, quiet hours and calls with live captions.</li>
+            </ul>
+          </div>
+
+          <div class="store-card reveal">
+            <h3>Data safety</h3>
+            <p class="card-sub">How Let's Code handles your information</p>
+            <div class="safety-grid">
+              <div class="safety-row">
+                <span class="safety-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                <div><b>No account, no ads, no analytics</b><span>There is nothing to sign up for inside the app, and no tracking or advertising SDKs.</span></div>
+              </div>
+              <div class="safety-row">
+                <span class="safety-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+                <div><b>Your data stays on your phone</b><span>Handbooks, chats, checklist items and call transcripts are stored in the app's private storage.</span></div>
+              </div>
+              <div class="safety-row">
+                <span class="safety-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 0 1-.7-9.95A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1-.5 8.5z"/></svg></span>
+                <div><b>Cloud AI is optional and clear</b><span>When enabled, your question — or the relevant handbook excerpts — is sent to the event's AI service for an answer. Turn Cloud AI off any time in Settings.</span></div>
+              </div>
+              <div class="safety-row">
+                <span class="safety-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4"/></svg></span>
+                <div><b>Only five optional permissions</b><span>Notifications, microphone, exact alarms, full-screen calls and unrestricted battery — all used for reliable calls and captions. No contacts, location, SMS or files access.</span></div>
+              </div>
+              <div class="safety-row">
+                <span class="safety-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg></span>
+                <div><b>Optional offline model over Wi-Fi</b><span>Gemma 4 E2B (~2.5 GB) is not bundled in the APK and only downloads when you ask, over Wi-Fi by default.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ HACKNITE SPOTLIGHT -->
+    <section class="section" style="padding-top:8px">
+      <div class="wrap">
+        <div class="hacknite-band reveal">
+          <div class="hacknite-head">
+            <div>
+              <span class="overline">HACKNITE 2026</span>
+              <h2>An event companion that actually knows the event.</h2>
+              <p class="band-sub">The official 24-hour facts live in the app — so every countdown, coaching hint and submission check agrees with the real clock. Always confirm final details on the official HACKNITE site.</p>
+            </div>
+            <a class="event-pill" href="https://hacknite-three.vercel.app" rel="noopener">KICKOFF 19 DEC · 20:00 UTC</a>
+          </div>
+          <div class="band-grid">
+            <div class="band-item"><b>Real 24-hour clock</b><span>Kickoff Sat 19 Dec 20:00 UTC → submissions close Sun 20 Dec 20:00 UTC. Checkpoints, meals and pace calls built around it.</span></div>
+            <div class="band-item"><b>Official handbook built in</b><span>Format, rules, tracks, judging criteria, $10 CommandCode prize, disqualification and contacts — with page citations.</span></div>
+            <div class="band-item"><b>Coaching when it counts</b><span>Scope your MVP in seconds, triage being stuck, rehearse your pitch and switch to panic mode in the last two hours.</span></div>
+            <div class="band-item"><b>Find your people</b><span>Opt-in Team Finder matches remote and solo builders by skills, interests and time zone. Team Rooms hold up to 4 people.</span></div>
+            <div class="band-item"><b>Calls that reach you</b><span>Full-screen calls over the lock screen, custom ringtone, live captions and quiet hours that never silence deadlines.</span></div>
+            <div class="band-item"><b>Private by design</b><span>No account, no ads, no analytics. Optional offline model and a local AI Bridge for the app you're building.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ INSTALL -->
     <section class="section section-alt" id="install">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="overline">DOWNLOAD &amp; INSTALL</span>
-          <h2>Up and running in under a minute.</h2>
-          <p>A direct 18.0 MB APK for Android 8.0+ (64-bit arm64 phones). Not on the Play Store — that's intentional, so it ships HACKNITE features fast.</p>
+          <div>
+            <span class="overline">Download &amp; install</span>
+            <h2>Up and running in about a minute.</h2>
+            <p>A direct 18.0 MB APK for Android 8.0+ arm64 phones. No Play Store account needed. Your phone may ask you to allow installs from Chrome or Files — that's normal for apps distributed outside the store.</p>
+          </div>
         </div>
+
         <div class="install-grid">
           <div class="steps reveal">
-            <div class="step">
+            <div class="step-card">
               <span class="step-num">1</span>
-              <div><h3>Download the APK</h3><p>Tap download on this page. If Chrome warns that the file can't be scanned, choose <strong>Download anyway</strong> — the SHA-256 checksum is listed beside the download card.</p></div>
+              <div>
+                <h3>Download the APK</h3>
+                <p>Tap <strong>Download APK</strong>. If Chrome warns that the file can't be scanned, choose <strong>Download anyway</strong> — the exact file name, size and SHA-256 checksum are listed beside this guide.</p>
+              </div>
             </div>
-            <div class="step">
+            <div class="step-card">
               <span class="step-num">2</span>
-              <div><h3>Open it and install</h3><p>If Android asks, allow <strong>Chrome</strong> or <strong>Files</strong> to install unknown apps, then tap <strong>Install</strong>. Play Protect may ask you to confirm; choose <strong>Install anyway</strong>.</p></div>
+              <div>
+                <h3>Open the file and install</h3>
+                <p>If Android asks, allow <strong>Chrome</strong> or <strong>Files</strong> to install unknown apps, then tap <strong>Install</strong>. Play Protect may ask you to confirm — choose <strong>Install anyway</strong>.</p>
+              </div>
             </div>
-            <div class="step">
+            <div class="step-card">
               <span class="step-num">3</span>
-              <div><h3>Pick Solo or Team, then meet your first 30 minutes</h3><p>Onboarding asks your name, track, team size and experience, and applies the official HACKNITE 2026 window. After the one-screen permission walkthrough, your first-30-minutes checklist is already in Plan and <strong>Hackathon HQ</strong> is one tap away on Home.</p></div>
+              <div>
+                <h3>Finish the 30-second setup</h3>
+                <p>Pick your name, track (Solo or Team), team size and experience. On the permission screen tap <strong>Allow all permissions</strong> for reliable calls, or <strong>Continue to app</strong> to decide later. Then follow the <strong>Do this next</strong> card on Home.</p>
+              </div>
             </div>
             <div class="dev-note">
-              <span class="tag lime">FOR DEVELOPERS</span>
-              <p>Install over ADB or build from source:</p>
-              <code>adb install -r LetsCode-v4.1.0.apk</code>
+              <span class="tag">FOR DEVELOPERS</span>
+              <p>Install over ADB or sideload the same signed APK:</p>
+              <code>adb install -r LetsCode-v4.2.0.apk</code>
             </div>
           </div>
 
-          <aside class="download-card reveal" id="download">
-            <div class="download-badge">FREE · ANDROID 8.0+ · ARM64 · 18.0 MB</div>
-            <h3>Let's Code <span>v4.1.0</span></h3>
-            <p class="download-desc">HACKNITE 2026 companion: time-aware MVP planner, realistic build options, stuck triage with error explainer, pitch coach with AI judge roleplay, progress mirror, submission panic mode, README drafter, Team Finder, official handbook Q&amp;A with citations, calls at official checkpoints with live captions, quiet hours, calendar export, Team Rooms and AI Bridge. The 2.5 GB offline Gemma model is an optional Wi-Fi-only download.</p>
-            <div class="download-facts" aria-label="App facts">
-              <span>HACKNITE 2026 edition</span><span>MIT licensed</span><span>No account</span>
+          <aside class="download-panel reveal" id="download">
+            <div class="dl-head">
+              <div class="app-icon-store" aria-hidden="true"><span>&lt;/&gt;</span></div>
+              <div>
+                <h3>Let's Code</h3>
+                <span>VERSION 4.2.0 · BUILD 18</span>
+              </div>
             </div>
-            <dl class="file-facts">
-              <div><dt>Version</dt><dd>4.1.0 · build 17</dd></div>
-              <div><dt>File</dt><dd>LetsCode-v4.1.0.apk</dd></div>
-              <div><dt>Size</dt><dd>18.0 MB</dd></div>
-              <div><dt>Requires</dt><dd>Android 8.0+ · arm64</dd></div>
-            </dl>
-            <a class="btn btn-primary btn-download" href="/download/LetsCode.apk" data-download>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 19h16"/></svg>
+            <div class="dl-facts">
+              <div><span>File</span><b>LetsCode-v4.2.0.apk</b></div>
+              <div><span>Size</span><b>18.0 MB</b></div>
+              <div><span>Requires</span><b>Android 8.0+</b></div>
+            </div>
+            <a class="btn btn-lime btn-large dl-panel-btn" href="/download/LetsCode.apk" data-download>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 19h16"/></svg>
               Download Let's Code APK
             </a>
-            <p class="checksum-label">SHA-256 checksum</p>
-            <div class="checksum-row">
-              <code>238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb</code>
-              <button class="copy-btn light" type="button" data-copy-text="238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb">Copy</button>
+            <div class="dl-checksum">
+              <p class="checksum-label">SHA-256 checksum</p>
+              <div class="checksum-box">
+                <code>2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e</code>
+                <button class="copy-btn" type="button" data-copy-text="2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e">Copy</button>
+              </div>
             </div>
-            <p class="mirror-line">Version 4.1.0 · Build 17 · Android 8.0+ · 18,863,224 bytes</p>
+            <p class="dl-foot">18,866,016 bytes · arm64-v8a · MIT licensed · No account required. Verify the checksum after downloading if you want to be extra sure.</p>
           </aside>
         </div>
+      </div>
+    </section>
 
-        <details class="faq reveal release-notes" id="release-notes">
-          <summary>What's new in version 4.1.0 — UI 2.0</summary>
-          <ul>
-            <li><strong>Home is now a calm “Today” dashboard:</strong> one contextual <em>Do this next</em> card that knows the clock, the short Ask Buddy bar, four action tiles (Ask, I’m stuck, Pitch coach, Submission), two Up next calls, a progress ring, the handbook and the action plan. Autopilot and test tools moved to Plan → Automate.</li>
-            <li><strong>Plan is organized into four tabs:</strong> Schedule (next call hero + grouped list), Checklist (progress ring, AI plan, tasks), Automate (autopilot, quiet hours, calendar export, test tools) and Reliability. No more single endless scroll.</li>
-            <li><strong>Settings is master-detail:</strong> six clear categories — Profile &amp; event, Alerts &amp; cloud AI, Offline brain, Voice &amp; calls, Appearance, About — each opening a focused screen with a back arrow. Profile only shows Save when something changed.</li>
-            <li><strong>Submission Pack split into Overview and Edit pack:</strong> a progress ring, only missing checks expanded, passed checks tucked away, a 3-minute demo timer, and a focused editor with all links, build note and README toggles.</li>
-            <li><strong>Hackathon HQ, Pitch coach, Progress mirror and Panic mode redesigned:</strong> contextual hero plus compact 2-column tool tiles; Pitch pack / Practice tabs; auto-reveal result cards with Built-in or AI badge and Copy; 2×2 evidence tiles; panic CTA moved above the next-15-minutes steps.</li>
-            <li><strong>Chat, Docs and Event guide:</strong> cleaner Chat header, one Sources row, readable engine footer; Docs gets a compact expandable health card, “pages” instead of “sections” and tucked-away gaps; Event guide uses topic tabs with a schedule timeline.</li>
-            <li><strong>Onboarding and navigation polish:</strong> visual Solo/Team and experience cards; one consistent back-arrow header on every overlay, returning to Hackathon HQ first; new darker surface tiers, calmer borders and readable type scale.</li>
-            <li><strong>Refreshed landing page:</strong> single hero phone showcase with floating feature cards, a bento feature grid, a new “How it works” 3-step band and updated UI 2.0 screenshots.</li>
-            <li><strong>All HACKNITE 2026 features kept:</strong> official handbook + clock, Idea → MVP, realistic build, stuck triage, pitch coach + AI judge, progress mirror, panic mode, README drafter, Team Finder, first 30 minutes, event guide, crash courses, ICS export, quiet hours, calls with live captions, Team Rooms, Get unstuck, AI Bridge and the optional offline brain.</li>
-          </ul>
-        </details>
+    <!-- ============================================================ FAQ -->
+    <section class="section" id="faq">
+      <div class="wrap faq-wrap">
+        <div class="section-head reveal">
+          <div>
+            <span class="overline">FAQ</span>
+            <h2>Questions, answered</h2>
+          </div>
+        </div>
 
-        <div id="faq"></div>
-        <details class="faq reveal">
-          <summary>What exactly is HACKNITE 2026?</summary>
-          <p>HACKNITE is a free 24-hour online hackathon (a “buildathon”) for Gen AI agents. You build an AI agent that solves a problem you choose yourself — there is no given problem statement. Kickoff is <strong>Saturday 19 December 2026 at 20:00 UTC</strong>; submission closes <strong>Sunday 20 December 2026 at 20:00 UTC</strong>. The clock runs 24 hours and does not pause. Tracks: Solo, or Team of up to 4. Submit a repository link, a demo link and a short build note through the official site (hacknite-three.vercel.app).</p>
-        </details>
         <details class="faq reveal">
           <summary>Is Let's Code really free?</summary>
-          <p>Yes. It is free to download and use, and the source code is open under the <strong>MIT License</strong> — you can reuse, rebrand and self-host it. There is no account, no ads and no analytics. The HACKNITE event itself is also free, no card needed. See <code>LICENSE</code> and <code>THIRD_PARTY_NOTICES.md</code> in the repository.</p>
+          <div class="faq-body"><p>Yes. The app is free to download and use, with no ads and no account. The source code is open under the <strong>MIT License</strong> — you can reuse, rebrand and self-host it. HACKNITE 2026 itself is also free; no card is needed to enter.</p></div>
         </details>
         <details class="faq reveal">
-          <summary>Does it work without a handbook?</summary>
-          <p>Yes. Ask anything — “what is HTML?”, “explain APIs simply” — and Buddy answers with AI: the optional on-device Gemma model first when installed, cloud AI otherwise. General answers end with “Not from your handbook — this is a general AI answer.” The official HACKNITE handbook is available in Docs (or loads automatically from the event service) when you want page-cited answers. Coaching tools also have built-in offline plans, so they work even without AI.</p>
+          <summary>Why is it a direct APK and not on the Play Store?</summary>
+          <div class="faq-body"><p>Let's Code is a focused hackathon companion built for HACKNITE 2026 participants. A direct APK keeps it lightweight (18.0 MB instead of a bundled 2.5 GB AI model) and lets it ship event-specific updates immediately. Android may show a standard “install unknown apps” or Play Protect prompt — every release links to its public source and SHA-256 checksum above.</p></div>
         </details>
         <details class="faq reveal">
-          <summary>How do the calls and quiet hours work?</summary>
-          <p>Buddy rings at kickoff, official checkpoints (Checkpoint 1 at 23:00 UTC, Checkpoint 2 at 02:00 UTC, halfway at 08:00 UTC, final hour at 19:00 UTC) and deadline warnings, plus optional breaks and reminders. Calls appear full-screen over the lock screen, use Buddy's bundled musical ringtone and show live “YOU'RE SAYING” captions while you speak. <strong>Quiet hours</strong> (default 11:00 PM – 7:00 AM) suppress stretches, meals, focus reminders, custom reminders and organizer messages, while kickoff, deadline warnings, official checkpoints, organizer calls and test calls always ring.</p>
+          <summary>What phones does it support?</summary>
+          <div class="faq-body"><p>Android 8.0 (API 26) or newer on a 64-bit <code>arm64-v8a</code> phone. The release APK is 18 MB because no model weights are bundled. A universal debug build for emulators and developers is in the GitHub repository.</p></div>
         </details>
         <details class="faq reveal">
-          <summary>What does the app need and is my data private?</summary>
-          <p>Android 8.0+ on a 64-bit <code>arm64-v8a</code> phone. One permission screen asks for notifications, microphone, exact alarms, full-screen calls and unrestricted battery; no contacts, location, files or SMS access. Documents, chats and call transcripts stay in the app's private storage. When Cloud AI is on, only your question (or retrieved handbook excerpts) goes to the event's AI service. The 2.5 GB offline Gemma model is optional and downloads over Wi-Fi only by default.</p>
+          <summary>Does it work without a handbook or without internet?</summary>
+          <div class="faq-body"><p>Yes. Load the bundled official HACKNITE 2026 handbook (or import a PDF/TXT) for page-cited answers. Without one, Ask Buddy answers general questions with AI and clearly labels them “Not from your handbook — this is a general AI answer.” All coaching tools (Idea → MVP, realistic build, stuck triage, panic mode, event guide, crash courses) have built-in offline fallbacks. For fully offline AI answers, you can optionally download the 2.5 GB Gemma 4 E2B model over Wi-Fi.</p></div>
         </details>
         <details class="faq reveal">
-          <summary>How do I submit my HACKNITE project?</summary>
-          <p>The official form asks for your <strong>repository link</strong>, <strong>demo link</strong> and a <strong>short build note</strong>. Submission Pack checks all of that plus your specific problem statement, a 100-word description, run instructions, README and judge-open links. In the final two hours, panic mode lists what's missing and the next 15 minutes. Submit before Sunday 20 December 2026, 20:00 UTC — the form timestamp is the official record and late entries are not reviewed. A broken or private demo is replaced by your build note, so test your links.</p>
+          <summary>Is my data private?</summary>
+          <div class="faq-body"><p>Documents, chats and call transcripts stay in the app's private storage. There is no account, no analytics and no advertising. When Cloud AI is enabled, only your question (or the relevant handbook excerpts for a handbook question) is sent to the event's AI service for an answer. You can turn Cloud AI and cloud voice off in Settings → Alerts &amp; cloud AI. The app never asks for contacts, location, SMS or files access.</p></div>
         </details>
         <details class="faq reveal">
-          <summary>How does judging and the prize work?</summary>
-          <p>Round 1 is AI screening of every valid entry on four points: problem clarity, agent behaviour, technical execution and originality. Round 2 is management review of the shortlist (build note and demo). Every valid submission gets written feedback, even if it doesn't pass Round 1. The one prize is a <strong>CommandCode subscription worth $10</strong>: a solo winner gets one; every member of a winning team gets one of their own. No cash prize. Template/boilerplate use is allowed if disclosed in the build note; undisclosed pre-existing work or faked proof can lead to disqualification.</p>
+          <summary>How do calls and quiet hours work?</summary>
+          <div class="faq-body"><p>Buddy can ring you at kickoff, official checkpoints (Checkpoint 1 · 23:00 UTC, Checkpoint 2 · 02:00 UTC, halfway · 08:00 UTC, final hour · 19:00 UTC) and deadline warnings — plus reminders, breaks and focus sessions you request. Calls appear full-screen over the lock screen, use Buddy's custom ringtone and show a live <strong>“YOU'RE SAYING”</strong> strip while you speak. <strong>Quiet hours</strong> (default 11:00 PM – 7:00 AM) pause breaks, meals and other non-urgent calls, while kickoff, deadline warnings, official checkpoints, organizer calls and test calls always ring.</p></div>
         </details>
         <details class="faq reveal">
-          <summary>What is Team Finder, and can I switch from Solo to Team?</summary>
-          <p>Your HACKNITE track is chosen at registration and is final; teams can have up to 4 members and every member must be named at registration (no adding or replacing after kickoff). Team Finder helps remote and solo participants meet: an opt-in profile with skills, interests, time zone and what you're looking for, matched profiles with reasons, ready-made icebreakers, role-split suggestions and a one-tap hello delivered as a notification. No emails are shared. You can use it for mock-pitch partners even on the Solo track.</p>
+          <summary>What exactly is HACKNITE 2026?</summary>
+          <div class="faq-body"><p>HACKNITE is a free 24-hour online hackathon (a “buildathon”) for Gen AI agents. You build an AI agent that solves a problem you choose yourself — there is no given problem statement. Kickoff is <strong>Saturday 19 December 2026 at 20:00 UTC</strong>; submissions close <strong>Sunday 20 December 2026 at 20:00 UTC</strong>. Pick Solo or Team (up to 4) at registration; submit a repository link, demo link and a short build note via the official site, <a href="https://hacknite-three.vercel.app" rel="noopener" style="color:var(--brand);font-weight:600">hacknite-three.vercel.app</a>. Always confirm rules and times on the official site.</p></div>
+        </details>
+        <details class="faq reveal">
+          <summary>How do I verify the APK checksum?</summary>
+          <div class="faq-body"><p>Compare the SHA-256 shown on this page with the file on your computer. On Windows PowerShell run <code>Get-FileHash .\LetsCode-v4.2.0.apk -Algorithm SHA256</code>; on macOS/Linux run <code>shasum -a 256 LetsCode-v4.2.0.apk</code>. The hashes must match exactly.</p></div>
         </details>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="wrap footer-grid">
-      <div>
-        <a class="brand" href="#top" aria-label="Let's Code home">
-          <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
-          <span class="brand-text"><strong>Let's Code</strong><small>HACKNITE 2026 COMPANION</small></span>
-        </a>
-        <p class="footer-note">Your HACKNITE 2026 companion. Built for participants, by participants. Open source under the MIT License.</p>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="#top" aria-label="Let's Code home">
+            <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+            <span class="brand-text"><strong>Let's Code</strong><small>HACKNITE 2026 companion</small></span>
+          </a>
+          <p class="footer-note">The free, open-source Android companion for HACKNITE 2026. Built for participants, by participants. Available as a direct APK under the MIT License.</p>
+        </div>
+        <div class="footer-links">
+          <h4>Get the app</h4>
+          <a href="/download/LetsCode.apk" data-download>Download APK</a>
+          <a href="#install">Install guide</a>
+          <a href="#whats-new">What's new</a>
+          <a href="https://github.com/geethudinoyt/letscode-app/releases" rel="noopener">GitHub releases</a>
+        </div>
+        <div class="footer-links">
+          <h4>Explore</h4>
+          <a href="#about">About the app</a>
+          <a href="#screenshots">Screenshots</a>
+          <a href="#faq">FAQ</a>
+          <a href="https://hacknite-three.vercel.app" rel="noopener">HACKNITE 2026 site</a>
+          <a href="https://github.com/geethudinoyt/letscode-app/blob/main/LICENSE" rel="noopener">MIT License</a>
+          <a href="https://github.com/geethudinoyt/letscode-app/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener">Third-party notices</a>
+        </div>
       </div>
-      <div class="footer-links">
-        <h4>Get the app</h4>
-        <a href="/download/LetsCode.apk" data-download>Download APK</a>
-        <a href="#install">Install guide</a>
-        <a href="#release-notes">Release notes</a>
-        <a href="https://github.com/geethudinoyt/letscode-app/releases/latest">GitHub releases</a>
+      <div class="footer-bottom">
+        <p>© 2026 Let's Code · HACKNITE 2026 companion. Not affiliated with or endorsed by the HACKNITE organizers. Official event details: hacknite-three.vercel.app.</p>
+        <p class="legal">HACKNITE facts in the app come from the event overview; always confirm on the official site before registering or submitting. AI Bridge connects to the Kilo AI Gateway under your own account — free routes may log prompts, so never send confidential data.</p>
       </div>
-      <div class="footer-links">
-        <h4>Explore</h4>
-        <a href="#features">Features</a>
-        <a href="#screenshots">Screenshots</a>
-        <a href="#faq">FAQ</a>
-        <a href="https://hacknite-three.vercel.app" rel="noopener">HACKNITE 2026 site</a>
-        <a href="https://github.com/geethudinoyt/letscode-app/blob/main/LICENSE">MIT License</a>
-        <a href="https://github.com/geethudinoyt/letscode-app/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
-      </div>
-    </div>
-    <div class="wrap footer-bottom">
-      <p>© 2026 Let's Code · HACKNITE 2026 companion. Not affiliated with HACKNITE organizers. Official event details: hacknite-three.vercel.app.</p>
-      <p class="legal">HACKNITE facts in the app come from the event overview; always confirm on the official site before registering or submitting. Connects to the Kilo AI Gateway for AI Bridge. Not affiliated with or endorsed by Kilo Code / Anaconda. Free model routes may log prompts — do not send confidential data.</p>
     </div>
   </footer>
 

@@ -5,7 +5,7 @@ The official Android companion app and shared backend for **HackNite 2026** part
 
 > **Download page:** https://letscode-app.djalokyt27.workers.dev/  
 > **Direct APK:** https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk  
-> **Current release:** [v4.1.0 - UI 2.0: Today Home, tabbed Plan, master-detail Settings, Overview/Edit Submission Pack, refreshed HQ & landing page](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.1.0)  
+> **Current release:** [v4.2.0 - app-store style download page + in-app Help & how-to](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.2.0)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
 Let's Code is a native Android app (Kotlin + Jetpack Compose, Material 3) plus two Cloudflare
@@ -26,20 +26,22 @@ Version 4.0.0 rebuilds Let's Code as a **HACKNITE 2026 companion**: the bundled 
 
 Version 4.1.0 is the **UI 2.0 redesign** of the HACKNITE 2026 companion: a calm Today Home with one contextual "Do this next" card, Plan split into Schedule / Checklist / Automate / Reliability tabs, master-detail Settings, a two-mode Submission Pack (Overview + Edit), a contextual 2-column Hackathon HQ grid, tabbed Pitch coach, Topic-based Event guide, circular rings and 2×2 evidence tiles in the Progress mirror, cleaner Chat citations and an expandable Docs health card. Every overlay now uses one back-arrow header and hierarchical back (tool → HQ → Home). The landing page gets a single-phone hero showcase, a bento feature grid and a "How it works" band.
 
-## Download v4.1.0 — UI 2.0 core APK
+Version 4.2.0 adds an **official app-store style download page** — a calm light store listing with breadcrumb, app lockup, highlight chips, facts strip, screenshot carousel with working arrows, About feature cards, What's new, Data safety, a HACKNITE 2026 spotlight, a 3-step install guide, a green download panel with SHA-256 copy button, FAQ and footer — and brings **Help & how-to** into the app: a new Settings category with a 30-second guide covering Ask Buddy, Call Buddy, Hackathon HQ, submission, handbook vs general AI, calls and quiet hours, and privacy/permissions. The first-run permission screen also uses friendlier wording that explains how to skip and change permissions later in Plan → Reliability.
+
+## Download v4.2.0 core APK
 
 | | |
 | --- | --- |
-| File | `LetsCode-v4.1.0.apk` (attached to the GitHub Release) |
-| Size | 18.0 MB (18,863,224 bytes) |
+| File | `LetsCode-v4.2.0.apk` (attached to the GitHub Release) |
+| Size | 18.0 MB (18,866,016 bytes) |
 | Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 4.1.0, build 17 (versionCode 17) |
-| SHA-256 | `238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb` |
+| Version | 4.2.0, build 18 (versionCode 18) |
+| SHA-256 | `2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e` |
 
 Install directly on an Android phone from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v4.1.0.apk
+adb install -r LetsCode-v4.2.0.apk
 ```
 
 ### Why is the core APK so much smaller?
@@ -58,6 +60,9 @@ The debug/emulator build (all ABIs) is still available for development and tests
 
 ## Features
 
+- **Help & how-to + friendlier permissions + app-store style site (v4.2.0)** — Settings → Help & how-to opens a 30-second guide and plain-language cards for Ask Buddy, Call Buddy, Hackathon HQ, submission, handbook vs general AI, calls/quiet hours, where everything lives, and privacy/offline use/permissions; the first-run permission screen now says "Almost done — Let Buddy reach you" and explains skipping for now; the download site is a calm, light official-store layout with facts strip, screenshot carousel, feature cards, What's new, Data safety, HACKNITE spotlight, install steps, checksum panel and FAQ.
+- **Pinned Back arrows (v4.2.0)** — Settings keeps its header pinned in overview and every focused detail screen (Profile & event, Alerts & cloud AI, Offline brain, Voice & calls, Appearance, Help & how-to, About Let's Code); CoachScaffold keeps the title and Back arrow pinned on Hackathon HQ, all coaches, Submission Pack, Team Finder, Event guide and Crash courses while only the content scrolls. The Help guide smoke test scrolls to its privacy card and returns through the pinned Back arrow.
+- **App-store style webpage (v4.2.0)** — breadcrumb, app icon lockup, developer line, highlight chips, 4-cell facts strip, primary Download APK button, screenshot rail with working prev/next arrows, About feature cards + "How it works", What's new in 4.2.0, Data safety, HACKNITE 2026 spotlight, 3-step install guide + ADB note, download panel with SHA-256 copy, FAQ and footer; responsive down to 390px with no page overflow.
 - **UI 2.0 — Today Home (v4.1.0)** — one contextual Focus card computed from the clock, short Ask Buddy bar, four action tiles, two Up-next calls, a progress-ring strip, handbook row, compact Action plan preview and a collapsed Connections card. Autopilot + test tools moved to Plan → Automate.
 - **UI 2.0 — tabbed Plan, master-detail Settings & two-mode Submission Pack (v4.1.0)** — Plan tabs Schedule / Checklist / Automate / Reliability; Settings overview (Profile & event, Alerts & cloud AI, Offline brain, Voice & calls, Appearance, About) opening focused detail screens; Submission Pack Overview (ring, missing checks only, passed checks tucked away, demo timer) + Edit pack; README drafter shortcut.
 - **UI 2.0 — HQ grid, coach polish & landing refresh (v4.1.0)** — 2-column HQ tool tiles; auto-revealing result cards with Built-in / AI badge + Copy; Pitch pack / Practice tabs; Progress ring + 2×2 evidence tiles; Panic CTA above next-15 steps; Event guide topic chips + timeline; cleaner Chat header and single Sources row; expandable Docs health card; onboarding Solo/Team + experience cards; single-phone hero showcase, bento features and How-it-works band on the landing page.

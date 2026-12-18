@@ -2,7 +2,19 @@
 
 A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's Code" hackathon.
 
-**New in v4.1.0 — UI 2.0: a calmer Today Home, tabbed Plan, master-detail Settings, Overview/Edit Submission Pack, a contextual HQ grid and a refreshed landing page.**
+**New in v4.2.0 — an official app-store style download page and an easier in-app Help & how-to guide.**
+
+- **Official app-store style webpage.** The download site moved from a dark "hacker" landing page to a calm, light store listing: breadcrumb (Apps / Productivity / Let's Code), app icon lockup with title, developer line and highlight chips (NO ADS, NO ACCOUNT, ANDROID 8.0+, WORKS OFFLINE*), a 4-cell facts strip (version, size, compatibility, price and license), primary **Download APK** action, screenshot carousel with working prev/next arrows, About with feature cards and a "How it works" band, **What's new in version 4.2.0**, **Data safety**, a HACKNITE 2026 spotlight band, a 3-step install guide with a green download panel + SHA-256 copy button, FAQ and full footer. The mobile layout stacks cleanly with a 2×2 chip grid and no horizontal page overflow.
+- **Help & how-to built into Settings.** A new **Help & how-to** category sits between Appearance and About Let's Code. It opens a focused "Let's Code in 30 seconds" guide with four numbered steps (Ask anything, Let Buddy call you, Open Hackathon HQ, Submit before the deadline) and four plain-language cards: Handbook answers vs general AI, Calls, reminders & quiet hours, Where things live, and Privacy, offline use & permissions. The guide is static, always available, and never depends on the clock, cloud AI or a handbook.
+- **Back arrows no longer scroll away.** The Settings header (overview and every detail screen, including Help & how-to) and every `CoachScaffold` screen (Hackathon HQ, Idea → MVP, Realistic build, I'm stuck, Pitch coach, Progress mirror, Panic mode, Submission Pack, Team Finder, First 30 minutes, Event guide, Crash courses, Explain my project) now keep the title and Back arrow pinned at the top while only the content below scrolls. Before this, scrolling down removed the Back control from the composition.
+- **Help guide test coverage.** `UiSmokeTest` still walks the entire app (98 tests, 0 failures) and now opens Settings → Help & how-to, checks all four 30-second steps, scrolls to the privacy card and returns through the pinned **Back to settings** arrow; Profile, About and tabbed Plan checks were updated for the pinned header.
+- **Friendlier first-run permission screen.** The screen after onboarding now reads "Almost done — Let Buddy reach you" and explains that the five permissions let Buddy ring at checkpoints, hear you on calls and caption what you say; you can tap **Allow all permissions** or skip for now and change them later in **Plan → Reliability**.
+- **Tests:** 98 unit + Robolectric tests, 0 failures after the 4.2.0 changes. `UiSmokeTest` now also opens Settings → Help & how-to, checks all four 30-second steps, scrolls to the privacy card and returns via the pinned Back arrow; the new Help & how-to detail, pinned headers and permission copy were exercised live on the Android 15 emulator.
+- **Live verified (v4.2.0, debug build on Android 15 emulator):** Help & how-to walkthrough in Settings, Settings overview and focused detail, Today Home, tabbed Plan, Hackathon HQ, Submission Pack, Chat, Docs and calls. The emulator runs the same versionName/versionCode (4.2.0 / 18) as the release APK.
+
+**APK:** `LetsCode-v4.2.0.apk` — 18,866,016 bytes (18.0 MB) · SHA-256 `2218beb7a1763ae74d9473ec443a600df15c57b65b37349195dd188c3e92e67e` · version 4.2.0 / versionCode 18 · Android 8.0+ · arm64-v8a.
+
+**v4.1.0 — UI 2.0: a calmer Today Home, tabbed Plan, master-detail Settings, Overview/Edit Submission Pack, a contextual HQ grid and a refreshed landing page.**
 
 - **Home is now a Today dashboard.** The top answers "what should I do next?" with a single contextual Focus card computed from the clock (before kickoff — scope your idea; during the build — checkpoint / progress / pitch; final 2h — panic mode). The overflowing sections were consolidated: compact Ask Buddy bar (short, non-truncating placeholder), header with the Buddy call orb, four action tiles (Ask Buddy, I'm stuck, Pitch coach, Submission ready count), two Up-next calls, a progress-ring strip, the handbook row, a compact Action plan preview and one collapsed **Connections** card (AI Bridge, offline model, organizer alerts). Autopilot and the test tools (Ring in 10s / Preview call) moved off Home.
 - **Plan is organized into four tabs:** `Schedule` (next-call hero, grouped scheduled calls, daily brief time, call history collapsed), `Checklist` (progress ring, compact AI action plan, tasks + add field), `Automate` (compact Autopilot card, compact expandable Quiet hours card, .ics export, Test tools) and `Reliability` (permissions/reliability card).
@@ -15,9 +27,7 @@ A native Android app (Kotlin + Jetpack Compose, Material 3) built for the "Let's
 - **Tests:** 98 unit + Robolectric tests, 0 failures. `UiSmokeTest` now walks the UI 2.0 flow (Today Home, tabbed Plan, master-detail Settings, Docs expandable health, Chat header, active call summary). All `CoachLogicTest` (16), `SubmissionPackTest`, `HackathonPlanTest` and `AppIntegrationTest` suites remain green.
 - **Live verified (v4.1.0, Android 15 emulator):** Home Today dashboard, HQ 2-column grid, Pitch coach tabs + AI pitch pack with auto-reveal, Plan tabs (Schedule/Checklist/Automate/Reliability), Settings overview and detail navigation, Submission Pack Overview. Emulator runs 4.1.0 (versionCode 17) with the official handbook active and the real HACKNITE window.
 
-**APK:** `LetsCode-v4.1.0.apk` — 18,863,224 bytes (18.0 MB) · SHA-256 `238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb` · version 4.1.0 / versionCode 17 · Android 8.0+ · arm64-v8a.
-
-**v4.0.0 — HACKNITE 2026 companion: official 24-hour handbook + clock, first-timer survival coach, Team Finder, panic mode and quiet hours.**
+**APK (v4.1.0):** `LetsCode-v4.1.0.apk` — 18,863,224 bytes (18.0 MB) · SHA-256 `238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb` · version 4.1.0 / versionCode 17 · Android 8.0+ · arm64-v8a.**v4.0.0 — HACKNITE 2026 companion: official 24-hour handbook + clock, first-timer survival coach, Team Finder, panic mode and quiet hours.**
 
 - **Official HACKNITE 2026 handbook and clock.** `app/src/main/assets/sample_handbook.txt` was rewritten from the current event facts: a 24-hour online buildathon for Gen AI agents, kickoff Saturday 19 December 2026 at 20:00 UTC, submission closes Sunday 20 December 2026 at 20:00 UTC; Solo or Team up to 4; final tracks, every member named at registration, one testable freewill problem statement; open-source libraries, model APIs, hosted services and public data allowed, templates disclosed in the build note; checkpoints at 23:00, 02:00, 08:00 and 19:00 UTC; submission = repository link + demo link + short build note via the official form (timestamp is official, late/incomplete not reviewed); judging Round 1 AI screening on problem clarity, agent behaviour, technical execution and originality, Round 2 management review; one prize — a $10 CommandCode subscription (each winning team member gets one); proof checks and disqualification; referral, official contacts and FAQ. The same text is published to the Worker (version 2) and exported as `HackNite-2026-Handbook.txt`. `HackNiteEvent` + `SettingsStore` migrate existing HackNite installs once to the real UTC window; onboarding defaults use it; custom times set by the participant are never overwritten.
 - **Autopilot aligned to the real schedule.** `HackathonPlan` now schedules the official checkpoints: Checkpoint 1 at start +3h (one full task by itself), Checkpoint 2 at start +6h (freeze features), halfway mark at start +12h (support pass), final hour at deadline — 1h. Milestones are placed first and meals/breaks yield on collision; no stretch break is placed on top of kickoff or the final crunch.
@@ -158,7 +168,7 @@ on-device Gemma model automatically. Documents, chats and call transcripts stay 
 storage; only the retrieved handbook excerpts (for a question) are sent to *your own* Worker when cloud
 AI is enabled. No account inside the app, no analytics, no third-party inference.
 
-**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.1.0.apk` — v4.1.0 build 17 — 18.0 MB core APK)
+**Landing page & download:** `https://letscode-app.djalokyt27.workers.dev/` (GitHub Release asset `LetsCode-v4.2.0.apk` — v4.2.0 build 18 — 18.0 MB core APK)
 **Debug APK:** [`../LetsCode-debug.apk`](../LetsCode-debug.apk) (also `app/build/outputs/apk/debug/app-debug.apk`)
 **Screenshots from the Android 15 emulator:** [`../screenshots/`](../screenshots)
 **Control Room Worker:** [`../letscode-worker`](../letscode-worker) · **Control Room website:** `https://letscode-buddy.djalokyt27.workers.dev`
@@ -701,7 +711,7 @@ npx wrangler deploy          # uses the signed-in account → https://letscode-b
 
 ## Tests & verification status
 
-`assembleDebug` ✅ · `testDebugUnitTest` ✅ **98/98 passing** (v4.1.0 UI 2.0) · `assembleRelease` ✅ (R8, arm64-v8a) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
+`assembleDebug` ✅ · `testDebugUnitTest` ✅ **98/98 passing** (v4.2.0 — Help & how-to + app-store style download page) · `assembleRelease` ✅ (R8, arm64-v8a, 18,866,016 bytes) · installed & exercised on the Android 15 emulator ✅ · Worker + landing page live on Cloudflare ✅.
 
 | Suite | Tests | What it proves |
 | --- | --- | --- |

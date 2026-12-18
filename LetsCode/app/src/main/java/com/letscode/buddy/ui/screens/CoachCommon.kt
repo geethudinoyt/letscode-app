@@ -68,12 +68,15 @@ internal fun CoachScaffold(
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 10.dp, bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(top = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Keep the Back arrow and title pinned; only the coach content below scrolls.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        ) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, size = 44.dp)
             Column(Modifier.weight(1f)) {
                 Overline(overline, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -86,7 +89,15 @@ internal fun CoachScaffold(
                 )
             }
         }
-        content()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
     }
 }
 

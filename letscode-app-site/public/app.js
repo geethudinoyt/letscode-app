@@ -1,8 +1,10 @@
 (function () {
   "use strict";
 
-  // Sticky header gets a subtle border once the page scrolls.
-  const header = document.querySelector(".site-header");
+  const RELEASE_FILE = "LetsCode-v4.2.0.apk";
+
+  // Sticky header gets a subtle border and shadow once the page scrolls.
+  const header = document.querySelector(".store-header");
   const onScroll = () => {
     if (header) header.classList.toggle("scrolled", window.scrollY > 12);
   };
@@ -28,6 +30,30 @@
     revealItems.forEach((el) => observer.observe(el));
   }
 
+  // Screenshot rail arrows: scroll one card at a time and reflect disabled state.
+  const rail = document.getElementById("shotRail");
+  const railButtons = Array.from(document.querySelectorAll("[data-rail]"));
+  if (rail && railButtons.length) {
+    const updateRailButtons = () => {
+      const max = rail.scrollWidth - rail.clientWidth - 2;
+      railButtons.forEach((button) => {
+        const dir = button.getAttribute("data-rail") === "next" ? 1 : -1;
+        button.disabled = dir > 0 ? rail.scrollLeft >= max : rail.scrollLeft <= 2;
+      });
+    };
+    railButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const dir = button.getAttribute("data-rail") === "next" ? 1 : -1;
+        const card = rail.querySelector(".shot-card");
+        const step = card ? card.getBoundingClientRect().width + 18 : 240;
+        rail.scrollBy({ left: dir * step, behavior: "smooth" });
+      });
+    });
+    rail.addEventListener("scroll", updateRailButtons, { passive: true });
+    window.addEventListener("resize", updateRailButtons);
+    updateRailButtons();
+  }
+
   // Small, non-blocking toast for copy/download feedback.
   let toastTimer = null;
   function showToast(message) {
@@ -45,10 +71,10 @@
         maxWidth: "calc(100vw - 32px)",
         padding: "11px 17px",
         borderRadius: "999px",
-        background: "#c9f73a",
-        color: "#101600",
+        background: "#102016",
+        color: "#f3f5ef",
         font: "600 13px/1.4 'Space Grotesk', system-ui, sans-serif",
-        boxShadow: "0 14px 38px rgba(0,0,0,.45)",
+        boxShadow: "0 14px 38px rgba(16,32,22,.35)",
         opacity: "0",
         pointerEvents: "none",
         transition: "opacity .2s ease, transform .2s ease",
@@ -69,7 +95,7 @@
     }, 2600);
   }
 
-  // Copy buttons (the checksum and code sample).
+  // Copy buttons (the checksum and code samples).
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
@@ -94,10 +120,10 @@
       try {
         await copyText(text);
         button.textContent = "Copied";
-        showToast("Copied to clipboard");
+        showToast("Checksum copied to clipboard");
       } catch (_) {
         button.textContent = "Select & copy";
-        showToast("Could not access the clipboard — select the text instead");
+        showToast("Could not access the clipboard - select the text instead");
       }
       window.setTimeout(() => {
         button.textContent = original;
@@ -105,10 +131,10 @@
     });
   });
 
-  // Download feedback. The anchor itself is never prevented — the browser starts the download.
+  // Download feedback. The anchor itself is never prevented so the browser always starts the download.
   document.querySelectorAll("[data-download]").forEach((link) => {
     link.addEventListener("click", () => {
-      showToast("Starting download · LetsCode-v4.1.0.apk");
+      showToast("Starting download \u00b7 " + RELEASE_FILE);
     });
   });
 })();
