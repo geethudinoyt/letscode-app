@@ -1,0 +1,19 @@
+{
+  "name": "Let's Code",
+  "version": "4.4.0",
+  "build": 20,
+  "fileName": "LetsCode-v4.4.0.apk",
+  "sizeBytes": 18889812,
+  "minAndroid": "8.0",
+  "sha256": "8660beb25f05c2656d54958b7022b64da719a76a8a72eae2d88b9660819c37bf",
+  "downloadUrl": "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.0/LetsCode-v4.4.0.apk",
+  "releaseNotes": [
+    "In-app auto update: Let's Code checks the official release feed automatically when it opens and when you come back after 30+ minutes.",
+    "New App update screen: see installed vs latest build, download with live progress, verify SHA-256, then open Android's installer in one tap.",
+    "A Home update banner appears as soon as a newer version is found, and Settings has a new App update category with automatic checks on by default.",
+    "Smooth install permission hand-off: allow installs from Let's Code once, come back, and the installer opens automatically. Your data stays after updating.",
+    "Kept from 4.3.0: AI Bridge elevated as a core connector, smoother Home and Plan, and the handcrafted dark download page."
+  ],
+  "downloadEndpoint": "https://letscode-app.djalokyt27.workers.dev/download/LetsCode.apk",
+  "generatedAt": "2026-12-18T16:50:00.000Z"
+}
