@@ -19,6 +19,15 @@ import java.security.MessageDigest
 import java.util.Locale
 
 @Serializable
+data class UpdateVariant(
+    val fileName: String = "",
+    val sizeBytes: Long = 0L,
+    val sha256: String = "",
+    val downloadUrl: String = "",
+    val minAndroid: String = "",
+)
+
+@Serializable
 data class UpdateRelease(
     val version: String = "",
     val build: Int = 0,
@@ -28,6 +37,7 @@ data class UpdateRelease(
     val sha256: String = "",
     val downloadUrl: String = "",
     val downloadEndpoint: String = "",
+    val variants: Map<String, UpdateVariant> = emptyMap(),
     val releaseNotes: List<String> = emptyList(),
     val generatedAt: String = "",
 )
@@ -71,6 +81,24 @@ internal object UpdateLogic {
     fun downloadUrl(release: UpdateRelease): String =
         release.downloadUrl.trim().ifBlank { release.downloadEndpoint.trim() }
 
+    /**
+     * Selects the APK variant that matches this build's architecture. Feeds without `variants`
+     * keep the legacy single-APK behaviour (top-level fields); feeds with variants must contain
+     * an entry for [abi] so a phone never downloads an APK built for another CPU.
+     */
+    fun resolveForAbi(release: UpdateRelease, abi: String): UpdateRelease {
+        if (release.variants.isEmpty()) return release
+        val variant = release.variants[abi]
+            ?: throw IOException("This update does not include a package for $abi devices yet.")
+        return release.copy(
+            fileName = variant.fileName.ifBlank { release.fileName },
+            sizeBytes = if (variant.sizeBytes > 0L) variant.sizeBytes else release.sizeBytes,
+            sha256 = variant.sha256.ifBlank { release.sha256 },
+            downloadUrl = variant.downloadUrl.ifBlank { release.downloadUrl },
+            minAndroid = variant.minAndroid.ifBlank { release.minAndroid },
+        )
+    }
+
     fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
@@ -102,7 +130,7 @@ class UpdateManager(private val context: Context) {
                 if (release.build <= 0 || release.version.isBlank()) {
                     throw IOException("The update feed is missing version information.")
                 }
-                return@withContext release
+                return@withContext UpdateLogic.resolveForAbi(release, BuildConfig.APK_ABI)
             } catch (e: Exception) {
                 lastError = e
             }

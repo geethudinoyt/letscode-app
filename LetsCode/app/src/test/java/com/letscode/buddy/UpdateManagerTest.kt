@@ -2,6 +2,7 @@ package com.letscode.buddy
 
 import com.letscode.buddy.update.UpdateLogic
 import com.letscode.buddy.update.UpdateRelease
+import com.letscode.buddy.update.UpdateVariant
 import com.letscode.buddy.update.downloadVerifiedApk
 import com.letscode.buddy.update.formatUpdateBytes
 import org.junit.After
@@ -114,6 +115,85 @@ class UpdateManagerTest {
         assertTrue(safe.endsWith(".apk"))
         assertEquals("LetsCode-v4.4.0.apk", UpdateLogic.safeFileName(UpdateRelease(version = "4.4.0")))
         assertEquals("My_Update.apk", UpdateLogic.safeFileName(UpdateRelease(version = "1", fileName = "My Update.apk")))
+    }
+
+    @Test
+    fun resolveForAbiPicksMatchingArchitectureVariant() {
+        val release = UpdateRelease(
+            version = "4.4.1",
+            build = 21,
+            fileName = "LetsCode-v4.4.1.apk",
+            sizeBytes = 18_000_000,
+            sha256 = "a".repeat(64),
+            downloadUrl = "https://github.com/example/LetsCode-v4.4.1.apk",
+            variants = mapOf(
+                "arm64-v8a" to UpdateVariant(
+                    fileName = "LetsCode-v4.4.1.apk",
+                    sizeBytes = 18_000_000,
+                    sha256 = "a".repeat(64),
+                    downloadUrl = "https://github.com/example/LetsCode-v4.4.1.apk",
+                ),
+                "armeabi-v7a" to UpdateVariant(
+                    fileName = "LetsCode-v4.4.1-arm32.apk",
+                    sizeBytes = 12_500_000,
+                    sha256 = "b".repeat(64),
+                    downloadUrl = "https://github.com/example/LetsCode-v4.4.1-arm32.apk",
+                ),
+            ),
+        )
+        val arm32 = UpdateLogic.resolveForAbi(release, "armeabi-v7a")
+        assertEquals("LetsCode-v4.4.1-arm32.apk", arm32.fileName)
+        assertEquals(12_500_000L, arm32.sizeBytes)
+        assertEquals("b".repeat(64), arm32.sha256)
+        assertEquals("https://github.com/example/LetsCode-v4.4.1-arm32.apk", UpdateLogic.downloadUrl(arm32))
+        val arm64 = UpdateLogic.resolveForAbi(release, "arm64-v8a")
+        assertEquals("LetsCode-v4.4.1.apk", arm64.fileName)
+        assertEquals(18_000_000L, arm64.sizeBytes)
+        assertEquals("a".repeat(64), arm64.sha256)
+    }
+
+    @Test
+    fun resolveForAbiRejectsFeedWithoutMatchingVariant() {
+        val variantFeed = UpdateRelease(version = "4.4.1", build = 21, variants = mapOf("arm64-v8a" to UpdateVariant(fileName = "arm64.apk")))
+        try {
+            UpdateLogic.resolveForAbi(variantFeed, "armeabi-v7a")
+            fail("Expected a missing-variant error")
+        } catch (e: IOException) {
+            assertTrue(e.message.orEmpty().contains("armeabi-v7a"))
+        }
+        // Legacy single-APK feeds without `variants` keep working unchanged.
+        val legacy = UpdateRelease(version = "4.4.0", build = 20, fileName = "LetsCode-v4.4.0.apk", sha256 = "c".repeat(64))
+        val resolved = UpdateLogic.resolveForAbi(legacy, "arm64-v8a")
+        assertEquals("LetsCode-v4.4.0.apk", resolved.fileName)
+        assertEquals("c".repeat(64), resolved.sha256)
+    }
+
+    @Test
+    fun parseReleaseReadsPerAbiVariantsFromJson() {
+        val json = """
+            {
+              "version": "4.4.1",
+              "build": 21,
+              "fileName": "LetsCode-v4.4.1.apk",
+              "sizeBytes": 18000000,
+              "sha256": "${"a".repeat(64)}",
+              "downloadUrl": "https://github.com/example/LetsCode-v4.4.1.apk",
+              "variants": {
+                "armeabi-v7a": {
+                  "fileName": "LetsCode-v4.4.1-arm32.apk",
+                  "sizeBytes": 12500000,
+                  "sha256": "${"b".repeat(64)}",
+                  "downloadUrl": "https://github.com/example/LetsCode-v4.4.1-arm32.apk"
+                }
+              }
+            }
+        """.trimIndent()
+        val release = UpdateLogic.parseRelease(json)
+        assertEquals(1, release.variants.size)
+        val arm32 = UpdateLogic.resolveForAbi(release, "armeabi-v7a")
+        assertEquals("LetsCode-v4.4.1-arm32.apk", arm32.fileName)
+        assertEquals(12_500_000L, arm32.sizeBytes)
+        assertTrue(UpdateLogic.downloadUrl(arm32).endsWith("arm32.apk"))
     }
 
     @Test

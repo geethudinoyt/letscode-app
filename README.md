@@ -1,14 +1,15 @@
 # Let's Code — HackNite 2026
 
-The official Android companion app and shared backend for **HackNite 2026** participants. The download page is a **fully static site on Cloudflare Pages** (`https://letscode-app-site.pages.dev/`, served from `docs/`) with a **GitHub Pages mirror** (`https://geethudinoyt.github.io/letscode-app/`). It uses no Worker in the download path: buttons link straight to the GitHub Release asset, `/download/LetsCode.apk` is a static 302 redirect, and the update feed is a plain `release.json` file.
+The official Android companion app and shared backend for **HackNite 2026** participants. The download page is a **fully static site on Cloudflare Pages** (`https://letscode-app-site.pages.dev/`, served from `docs/`) with a **GitHub Pages mirror** (`https://geethudinoyt.github.io/letscode-app/`). It uses no Worker in the download path: buttons link straight to the GitHub Release assets, `/download/LetsCode.apk` (64-bit) and `/download/LetsCode-arm32.apk` (32-bit ARM) are static 302 redirects, and the update feed is a plain `release.json` file listing both APK variants.
 **MIT licensed** — free to reuse, remix and redistribute as an event template (see [`LICENSE`](LICENSE)).
 
 > **Download page (static, Cloudflare Pages):** https://letscode-app-site.pages.dev/  
 > **Mirror (GitHub Pages):** https://geethudinoyt.github.io/letscode-app/  
-> **Direct APK:** https://letscode-app-site.pages.dev/download/LetsCode.apk (302 → GitHub Release asset)  
+> **Direct APK (64-bit ARM, 18.0 MB):** https://letscode-app-site.pages.dev/download/LetsCode.apk (302 → GitHub Release asset)  
+> **Direct APK (32-bit ARM, 12.7 MB, Galaxy M13 4G & similar):** https://letscode-app-site.pages.dev/download/LetsCode-arm32.apk (302 → GitHub Release asset)  
 > **Static update feed:** https://letscode-app-site.pages.dev/release.json  
 > **Participant handbook:** https://letscode-app-site.pages.dev/HackNite-2026-Handbook.pdf (PDF) · https://github.com/geethudinoyt/letscode-app/blob/main/HackNite-2026-Handbook.txt (TXT)  
-> **Current release:** [v4.4.0 - in-app auto update: automatic checks, verified download, one-tap installer](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.0)  
+> **Current release:** [v4.4.1 — 32-bit ARM APK for Galaxy M13 & architecture-aware auto update](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.1)  
 > **Legacy Worker URL:** https://letscode-app.djalokyt27.workers.dev/ (retained only as a legacy mirror; Cloudflare Workers free plan is limited by total requests, so the site no longer depends on it)  
 > **Organizer Control Room:** https://letscode-buddy.djalokyt27.workers.dev/
 
@@ -36,21 +37,30 @@ Version 4.3.0 brings the **dark original vibe back to the download page** — an
 
 Version 4.4.0 adds **in-app auto update**. The app checks the official release feed shortly after launch and when you come back after 30+ minutes (with a raw-GitHub fallback if the Worker is rate-limited), throttled and controllable with an **Automatic update checks** switch. When a newer build exists, Home shows an update banner with version, size and live download progress; tapping opens the new **App update** screen with installed vs latest pills, release notes, Check for updates, Download update and Install update. Downloads go over HTTPS to a private cache folder, are hashed with SHA-256 and checked for exact byte size, and bad/partial files are deleted. Android's own installer is always used: if "install unknown apps" is not yet allowed, the app opens the one-time permission screen and resumes the installer automatically on return. Adds `REQUEST_INSTALL_PACKAGES` and 10 new UpdateManager tests (108 total).
 
-## Download v4.4.0 core APK
+Version 4.4.1 adds a **separate 32-bit ARM (`armeabi-v7a`) APK** for phones that run a 32-bit Android userland even on a 64-bit chip — most notably the **Samsung Galaxy M13 4G (SM-M135F, Exynos 850)**, Galaxy A13/A04s/F13/M12 and other entry devices that reject the arm64 APK with "App not compatible". The 12.7 MB build is produced by the `release32` Gradle build type (same package name, signing key and feature set, `abiFilters = armeabi-v7a`). Auto update becomes **architecture-aware**: `release.json` now carries `variants` for `arm64-v8a` and `armeabi-v7a` (top-level fields remain arm64 for compatibility with older builds), and each APK resolves, downloads and SHA-256-verifies the asset built for its own CPU. New builds check the static feed at `letscode-app-site.pages.dev/release.json` first, with the raw-GitHub `release.json` fallback and no Worker quota in the path. The optional 2.5 GB offline Gemma model stays arm64-only: on 32-bit phones the app explains that clearly instead of failing, while cloud AI, AI Bridge and every built-in coaching tool keep working. Tests: **111 unit + Robolectric tests, 0 failures** (adds per-ABI variant resolution, missing-variant rejection, legacy-feed compatibility and variant JSON parsing).
 
-| | |
-| --- | --- |
-| File | `LetsCode-v4.4.0.apk` (attached to the GitHub Release) |
-| Size | 18.0 MB (18,889,812 bytes) |
-| Requires | Android 8.0+ (minSdk 26), arm64-v8a phones |
-| Version | 4.4.0, build 20 (versionCode 20) |
-| SHA-256 | `8660beb25f05c2656d54958b7022b64da719a76a8a72eae2d88b9660819c37bf` |
+## Download v4.4.1 core APKs
 
-Install directly on an Android phone from the download page, or:
+Both APKs are version **4.4.1, build 21 (versionCode 21)**, require **Android 8.0+ (minSdk 26)**, use package `com.letscode.buddy` and install side by side only with the same variant.
+
+| Variant | File | Size | CPU ABI | SHA-256 |
+| --- | --- | --- | --- | --- |
+| 64-bit ARM (modern phones) | `LetsCode-v4.4.1.apk` | 18.0 MB (18,892,560 bytes) | `arm64-v8a` | `510e5e8840bb2578cace31ef0ff0f9abf8c19078a7d523437e288914a6f3c6e6` |
+| 32-bit ARM (Galaxy M13 4G, A13, A04s, F13, M12) | `LetsCode-v4.4.1-arm32.apk` | 12.7 MB (13,333,560 bytes) | `armeabi-v7a` | `dc41403466c26abc26cd9b190f440326e028ee3c33daa3a96d8846244c5f635f` |
+
+Both files are attached to the [v4.4.1 GitHub Release](https://github.com/geethudinoyt/letscode-app/releases/tag/v4.4.1). Install directly from the download page, or:
 
 ```powershell
-adb install -r LetsCode-v4.4.0.apk
+adb install -r LetsCode-v4.4.1.apk        # 64-bit ARM phone (or arm64 emulator)
+adb install -r LetsCode-v4.4.1-arm32.apk  # 32-bit ARM phone such as Galaxy M13 4G
 ```
+
+### Which APK does my phone need?
+
+- **Most modern Android phones (2018+ flagship/mid-range)** run a 64-bit userland → install the 18.0 MB `LetsCode-v4.4.1.apk` (`arm64-v8a`).
+- **Samsung Galaxy M13 4G (SM-M135F / Exynos 850), Galaxy A13, A04s, F13, M12 and other 32-bit-only phones** → install the 12.7 MB `LetsCode-v4.4.1-arm32.apk` (`armeabi-v7a`). If the phone rejects the main APK with "App not compatible" / "not installed", it needs this 32-bit APK.
+- **Galaxy M13 5G (Dimensity 700)** has a 64-bit userland and uses the arm64 APK. Only Intel/AMD x86 Android tablets and emulators are unsupported by both release APKs; use the all-ABI debug build for emulators.
+- Both APKs share the same package name, so switching from the arm64 build to the arm32 build on a 32-bit phone requires uninstalling the old APK once; after that, auto update keeps the correct architecture automatically.
 
 ### Why is the core APK so much smaller?
 
@@ -59,17 +69,23 @@ adb install -r LetsCode-v4.4.0.apk
   calls, alarms, the autopilot and handbook health all work without it; handbook Q&A uses the free
   cloud Worker when online.
 - **One model runtime instead of two** — the MediaPipe runtime (used only by the old Qwen 0.5B Lite
-  fallback) was removed; the modern LiteRT-LM runtime for Gemma stays.
-- **R8 minified + resource-shrunk release build**, signed for direct install (the debug build was
-  ~194 MB of unminified code and resources).
-- **arm64-v8a only** (modern Android phones) with **compressed native libraries** in the APK.
+  fallback) was removed; the modern LiteRT-LM runtime for Gemma stays in the arm64 APK.
+- **R8 minified + resource-shrunk release build**, signed for direct install (the debug build is
+  ~56 MB of unminified code and resources).
+- **One ABI per release APK** with **compressed native libraries**: the arm64 APK ships only
+  `arm64-v8a`; the arm32 APK ships only `armeabi-v7a` (12.7 MB, with no `liblitertlm_jni.so`, because
+  the optional offline Gemma model needs 64-bit and is disabled with a clear message on 32-bit phones).
 
 The debug/emulator build (all ABIs) is still available for development and tests.
 
 ## Features
 
-- **In-app auto update (v4.4.0)** — automatic background checks on launch/resume (30-min throttle, toggle in App update, Worker feed + raw GitHub `release.json` fallback), Home update banner with live progress, dedicated App update screen with installed/latest pills and feed release notes, HTTPS download with SHA-256 + byte-size verification and `.part` cleanup, then Android's package installer via FileProvider with automatic resume after the one-time install-permission page.
-- **Update test coverage (v4.4.0)** — 10 new UpdateManager tests (feed parsing, build comparison, path-safe file names, verified download + progress, checksum mismatch cleanup, incomplete file, HTTP errors, HTTPS enforcement, size formatting) and the UiSmokeTest App update screen walkthrough — 108 tests, 0 failures.
+- **Two ARM release APKs + architecture-aware auto update (v4.4.1)** — separate signed `arm64-v8a` (18.0 MB) and `armeabi-v7a` (12.7 MB) builds; `release.json` `variants` map for both ABIs; `UpdateManager` selects the matching variant from `BuildConfig.APK_ABI`, verifies its own SHA-256/size and falls back to legacy single-APK feeds when `variants` is absent; static Pages feed `letscode-app-site.pages.dev/release.json` with raw-GitHub fallback.
+- **32-bit safety guard (v4.4.1)** — `LlmEngine` and `ModelManager` check `Build.SUPPORTED_ABIS` for `arm64-v8a` before loading or downloading the optional Gemma model, so the 32-bit APK starts cleanly and shows a plain "needs a 64-bit phone" message instead of hitting a missing native library; cloud AI, AI Bridge and all built-in tools remain available.
+- **v4.4.1 tests** — 111 unit + Robolectric tests, 0 failures; new `UpdateManagerTest` cases cover selecting the arm32 variant, arm64 variant, rejecting a variant feed without the device ABI, keeping legacy feeds working, and parsing per-ABI variants from JSON.
+- **Static dual-APK download site (v4.4.1)** — Cloudflare Pages (`docs/`) and GitHub Pages mirror show two download cards (18.0 MB ARM64 + 12.7 MB 32-bit ARM) with separate SHA-256 copy buttons, Galaxy M13 compatibility FAQ, 13 FAQs total, release notes, direct GitHub Release buttons and static 302 redirects for both APKs (legacy Worker URL retained only as a fallback mirror).
+- **In-app auto update (v4.4.0)** — automatic background checks on launch/resume (30-min throttle, toggle in App update, static Pages feed + raw GitHub `release.json` fallback), Home update banner with live progress, dedicated App update screen with installed/latest pills and feed release notes, HTTPS download with SHA-256 + byte-size verification and `.part` cleanup, then Android's package installer via FileProvider with automatic resume after the one-time install-permission page.
+- **Update test coverage (v4.4.0)** — 10 UpdateManager tests (feed parsing, build comparison, path-safe file names, verified download + progress, checksum mismatch cleanup, incomplete file, HTTP errors, HTTPS enforcement, size formatting) and the UiSmokeTest App update screen walkthrough — 108 tests at v4.4.0, 111 at v4.4.1, 0 failures.
 - **AI Bridge front and center (v4.3.0)** — highlighted APP CONNECTOR / AI Bridge card directly below Do this next on Home with live/guest/setup status, endpoint chip and one-tap open; redesigned connector screen with pinned header, live hero, copyable Base URL/key/model, test-request result box, 3-step guide, 2×2 snippet tabs, Kilo account card and notes. Verified end to end on the emulator (GET /v1/models, POST /v1/chat/completions → “bridge ok”, in-app HTTP 200).
 - **Old-vibe handcrafted site + UI polish (v4.3.0)** — full-bleed hero with gradient headline and four floating insight cards, 4-item pro strip, How it works grid, 14 annotated screenshot cards (kicker + title + explanation), AI Bridge terminal split with code snippet and overlapping phone shot, expanded bento feature grid, gradient download card with checksum, 10 FAQs and release notes; Home Ask Buddy single pill; Plan next-call description wraps in full; Settings overview shows only categories and detail screens lose skipped-item spacing; pinned Back arrows stay put.
 - **Help & how-to + friendlier permissions + app-store style site (v4.2.0)** — Settings → Help & how-to opens a 30-second guide and plain-language cards for Ask Buddy, Call Buddy, Hackathon HQ, submission, handbook vs general AI, calls/quiet hours, where everything lives, and privacy/offline use/permissions; the first-run permission screen now says "Almost done — Let Buddy reach you" and explains skipping for now; the download site is a calm, light official-store layout with facts strip, screenshot carousel, feature cards, What's new, Data safety, HACKNITE spotlight, install steps, checksum panel and FAQ.
@@ -205,20 +221,22 @@ wrapper `gradle-8.14.3` is included.
 ```powershell
 cd LetsCode
 # local.properties should point at your Android SDK (not committed)
-./gradlew :app:testDebugUnitTest          # 79 unit + Robolectric tests
+./gradlew :app:testDebugUnitTest          # 111 unit + Robolectric tests
 ./gradlew :app:assembleDebug              # dev/emulator APK (all ABIs)
-./gradlew :app:assembleRelease            # lightweight core APK (arm64-v8a, R8, signed with debug key)
+./gradlew :app:assembleRelease            # 64-bit ARM release APK (arm64-v8a, R8, signed with debug key)
+./gradlew :app:assembleRelease32          # 32-bit ARM release APK (armeabi-v7a, R8, signed with debug key)
 ```
 
-Outputs: `LetsCode/app/build/outputs/apk/debug/app-debug.apk` and
-`LetsCode/app/build/outputs/apk/release/app-release.apk`.
+Outputs: `LetsCode/app/build/outputs/apk/debug/app-debug.apk`,
+`LetsCode/app/build/outputs/apk/release/app-release.apk` (publish as `LetsCode-v4.4.1.apk`) and
+`LetsCode/app/build/outputs/apk/release32/app-release32.apk` (publish as `LetsCode-v4.4.1-arm32.apk`).
 
 Tests cover the handbook/chunker/prompt pipeline, schedules, text guard, AI Bridge loopback server,
 grouped/ongoing/missed-call notifications, the Buddy Agent parser (50+ phrasings), the autopilot
 timeline generator, the agent lifecycle in chat/calls, time-zone offsets/sanitization and
 zone-aware plan regeneration, the handbook health analyzer, async Q&A processing (answer, gap
 recording, retry, failure), and Robolectric UI/integration flows. Current result:
-**79 tests, 0 failures**.
+**111 tests, 0 failures**.
 
 ## Deploy the Workers
 
@@ -246,21 +264,17 @@ npm install
 npx wrangler deploy
 ```
 
-Live at https://letscode-app.djalokyt27.workers.dev/. The Worker serves the landing page and
-redirects `/download/LetsCode.apk` to the GitHub Release APK asset (APKs are too large for
-Cloudflare's 25 MiB per-asset limit). Update `RELEASE` in `src/index.js` and the version/checksum
-text in `public/index.html` when publishing a new APK.
+Live at https://letscode-app.djalokyt27.workers.dev/ (legacy mirror only — the primary download site is the static Cloudflare Pages site at https://letscode-app-site.pages.dev/, served from `docs/`). The Worker serves the landing page and redirects `/download/LetsCode.apk` and `/download/LetsCode-arm32.apk` to the matching GitHub Release APK assets (APKs are too large for Cloudflare's 25 MiB per-asset limit). Update `RELEASE` in `src/index.js` and the version/checksum text in `public/index.html` when publishing a new APK.
+
+The primary static site is built from `letscode-app-site/public/` into `docs/`; buttons link straight to GitHub Release assets, `docs/_redirects` provides `/download/LetsCode.apk` (arm64) and `/download/LetsCode-arm32.apk` (arm32) 302 redirects for Cloudflare Pages, and `docs/release.json` is the static update feed.
 
 ## Publishing a release
 
-1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, rebuild and run tests.
-2. Build the lightweight core APK with `./gradlew :app:assembleRelease` (signed with the debug key
-   for direct install) and verify its size and SHA-256.
-3. Create a GitHub Release and upload the APK as an asset (e.g. `LetsCode-v3.2.0.apk`).
-4. Update `RELEASE` in `letscode-app-site/src/index.js` and the visible version / SHA-256 /
-   download links in `letscode-app-site/public/index.html`; deploy the site Worker.
-5. Verify the branded download redirects to the asset and the full downloaded file matches the
-   published SHA-256.
+1. Bump `versionCode` / `versionName` in `LetsCode/app/build.gradle.kts`, set `APK_ABI` for the default (`arm64-v8a`) release, keep `release32` overriding it to `armeabi-v7a`, rebuild and run tests.
+2. Build both lightweight release APKs with `./gradlew :app:assembleRelease :app:assembleRelease32` (signed with the debug key for direct install) and verify each APK's ABI (`aapt2 dump badging` → `native-code`), size and SHA-256.
+3. Create a GitHub Release and upload both assets: `LetsCode-vX.Y.Z.apk` (arm64) and `LetsCode-vX.Y.Z-arm32.apk` (arm32).
+4. Update `release.json` (`fileName`/`sizeBytes`/`sha256`/`downloadUrl` at top level for arm64 plus both entries under `variants`), then update `letscode-app-site/public/index.html`, `public/app.js`, `src/index.js` and rebuild/deploy `docs/` to Cloudflare Pages and push the repo so GitHub Pages updates. If you use the legacy Worker, deploy it too.
+5. Verify the branded download redirects (`/download/LetsCode.apk` and `/download/LetsCode-arm32.apk`) reach the correct assets, `/release.json` lists both variants, and each full downloaded file matches its published SHA-256.
 
 ## License
 

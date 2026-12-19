@@ -1,18 +1,45 @@
+const ARM64 = {
+  fileName: "LetsCode-v4.4.1.apk",
+  sizeBytes: 18892560,
+  sha256: "510e5e8840bb2578cace31ef0ff0f9abf8c19078a7d523437e288914a6f3c6e6",
+  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.1/LetsCode-v4.4.1.apk",
+  minAndroid: "8.0",
+};
+const ARM32 = {
+  fileName: "LetsCode-v4.4.1-arm32.apk",
+  sizeBytes: 13333560,
+  sha256: "dc41403466c26abc26cd9b190f440326e028ee3c33daa3a96d8846244c5f635f",
+  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.1/LetsCode-v4.4.1-arm32.apk",
+  minAndroid: "8.0",
+};
 const RELEASE = {
   name: "Let's Code",
-  version: "4.1.0",
-  build: 17,
-  fileName: "LetsCode-v4.1.0.apk",
-  sizeBytes: 18863224,
-  minAndroid: "8.0",
-  sha256: "238157eb30587a35c7e1a8cb14e109d120d020a20f483dec11328451a8f52edb",
-  downloadUrl: "https://github.com/geethudinoyt/letscode-app/releases/download/v4.1.0/LetsCode-v4.1.0.apk",
+  version: "4.4.1",
+  build: 21,
+  ...ARM64,
+  variants: {
+    "arm64-v8a": ARM64,
+    "armeabi-v7a": ARM32,
+  },
+  releaseNotes: [
+    "32-bit ARM support: a separate lightweight armeabi-v7a APK now runs on 32-bit Android 8+ phones, including the Samsung Galaxy M13 (SM-M135F, Exynos 850).",
+    "Architecture-aware auto update: each APK downloads the variant built for its own CPU, verified with SHA-256 and installed through Android's installer.",
+    "Auto update checks now use the static feed at letscode-app-site.pages.dev/release.json with a raw GitHub fallback — no Worker quota.",
+    "The optional 2.5 GB offline Gemma model remains for 64-bit arm64 phones; on 32-bit phones cloud AI, AI Bridge and all built-in coaching still work.",
+    "Kept from 4.4.0: in-app auto update, Home update banner, App update screen, AI Bridge connector, Help & how-to and the handcrafted dark site.",
+  ],
 };
 
 const DOWNLOAD_PATHS = new Set([
   "/download",
   "/download/",
   "/download/LetsCode.apk",
+  "/download/LetsCode-arm32.apk",
+  "/download/LetsCode-v4.4.1.apk",
+  "/download/LetsCode-v4.4.1-arm32.apk",
+  "/download/LetsCode-v4.4.0.apk",
+  "/download/LetsCode-v4.3.0.apk",
+  "/download/LetsCode-v4.2.0.apk",
   "/download/LetsCode-v4.1.0.apk",
   "/download/LetsCode-v4.0.0.apk",
   "/download/LetsCode-v3.2.0.apk",
@@ -62,12 +89,13 @@ export default {
           headers: { allow: "GET, HEAD" },
         });
       }
-      // The 17 MB release APK is hosted as a GitHub Release asset (clean filename, range requests,
-      // reliable bandwidth). Redirecting keeps this Worker fast and free.
+      // Release APKs are hosted as GitHub Release assets (clean filename, range requests,
+      // reliable bandwidth). Pick the 32-bit ARM asset for arm32 download paths.
+      const wantsArm32 = url.pathname.toLowerCase().includes("arm32");
       return new Response(null, {
         status: 302,
         headers: {
-          location: RELEASE.downloadUrl,
+          location: wantsArm32 ? RELEASE.variants["armeabi-v7a"].downloadUrl : RELEASE.downloadUrl,
           "cache-control": "no-store",
           "referrer-policy": "no-referrer",
           "x-release-version": RELEASE.version,

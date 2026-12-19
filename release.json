@@ -1,20 +1,36 @@
 {
   "name": "Let's Code",
-  "version": "4.4.0",
-  "build": 20,
-  "fileName": "LetsCode-v4.4.0.apk",
-  "sizeBytes": 18889812,
+  "version": "4.4.1",
+  "build": 21,
+  "fileName": "LetsCode-v4.4.1.apk",
+  "sizeBytes": 18892560,
   "minAndroid": "8.0",
-  "sha256": "8660beb25f05c2656d54958b7022b64da719a76a8a72eae2d88b9660819c37bf",
-  "downloadUrl": "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.0/LetsCode-v4.4.0.apk",
+  "sha256": "510e5e8840bb2578cace31ef0ff0f9abf8c19078a7d523437e288914a6f3c6e6",
+  "downloadUrl": "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.1/LetsCode-v4.4.1.apk",
+  "variants": {
+    "arm64-v8a": {
+      "fileName": "LetsCode-v4.4.1.apk",
+      "sizeBytes": 18892560,
+      "sha256": "510e5e8840bb2578cace31ef0ff0f9abf8c19078a7d523437e288914a6f3c6e6",
+      "downloadUrl": "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.1/LetsCode-v4.4.1.apk",
+      "minAndroid": "8.0"
+    },
+    "armeabi-v7a": {
+      "fileName": "LetsCode-v4.4.1-arm32.apk",
+      "sizeBytes": 13333560,
+      "sha256": "dc41403466c26abc26cd9b190f440326e028ee3c33daa3a96d8846244c5f635f",
+      "downloadUrl": "https://github.com/geethudinoyt/letscode-app/releases/download/v4.4.1/LetsCode-v4.4.1-arm32.apk",
+      "minAndroid": "8.0"
+    }
+  },
   "releaseNotes": [
-    "In-app auto update: Let's Code checks the official release feed automatically when it opens and when you come back after 30+ minutes.",
-    "New App update screen: see installed vs latest build, download with live progress, verify SHA-256, then open Android's installer in one tap.",
-    "A Home update banner appears as soon as a newer version is found, and Settings has a new App update category with automatic checks on by default.",
-    "Smooth install permission hand-off: allow installs from Let's Code once, come back, and the installer opens automatically. Your data stays after updating.",
-    "Kept from 4.3.0: AI Bridge elevated as a core connector, smoother Home and Plan, and the handcrafted dark download page."
+    "32-bit ARM support: a separate lightweight armeabi-v7a APK now runs on 32-bit Android 8+ phones, including the Samsung Galaxy M13 (SM-M135F, Exynos 850).",
+    "Architecture-aware auto update: each APK downloads the variant built for its own CPU, still verified with SHA-256 and installed through Android's installer.",
+    "Auto update checks now use the static feed at letscode-app-site.pages.dev/release.json with a raw GitHub fallback — no Worker quota.",
+    "The optional 2.5 GB offline Gemma model remains for 64-bit arm64 phones; on 32-bit phones the app shows a clear note and cloud AI, AI Bridge and all built-in coaching still work.",
+    "Everything from 4.4.0 kept: in-app auto update, Home update banner, App update screen, AI Bridge connector, Help & how-to and the handcrafted dark site."
   ],
   "downloadEndpoint": "https://letscode-app-site.pages.dev/download/LetsCode.apk",
-  "generatedAt": "2026-12-18T16:50:00.000Z",
-  "siteUrl": "https://letscode-app-site.pages.dev/"
+  "siteUrl": "https://letscode-app-site.pages.dev/",
+  "generatedAt": "2026-12-19T06:30:00.000Z"
 }

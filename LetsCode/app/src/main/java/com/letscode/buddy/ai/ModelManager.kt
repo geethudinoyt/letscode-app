@@ -1,6 +1,7 @@
 package com.letscode.buddy.ai
 
 import android.content.Context
+import android.os.Build
 import android.os.StatFs
 import com.letscode.buddy.BuildConfig
 import com.letscode.buddy.core.ModelIds
@@ -174,6 +175,18 @@ class ModelManager private constructor(context: Context) {
         if (jobs[spec.id]?.isActive == true) return
         if (isReady(spec)) {
             setState(spec.id, ModelState.Ready)
+            return
+        }
+        // LiteRT-LM native libraries are only shipped in the arm64-v8a APK. On 32-bit phones
+        // (for example Galaxy M13 4G) keep the app fully usable with cloud AI + built-in tools.
+        if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) {
+            setState(
+                spec.id,
+                ModelState.Error(
+                    "The optional offline Gemma model needs a 64-bit (arm64) phone. Cloud AI and every built-in coaching tool still work on this device.",
+                    0,
+                ),
+            )
             return
         }
         // Protect limited mobile data: wait for Wi-Fi unless the participant turned the limit off.

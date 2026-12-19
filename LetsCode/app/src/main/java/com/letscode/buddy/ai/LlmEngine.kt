@@ -1,6 +1,7 @@
 package com.letscode.buddy.ai
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -75,6 +76,11 @@ class LlmEngine(private val context: Context, private val modelProvider: () -> F
     }
 
     private suspend fun liteRtLmEngine(): Engine = withContext(Dispatchers.IO) {
+        if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) {
+            throw IllegalStateException(
+                "The optional offline Gemma model needs a 64-bit (arm64) phone. Cloud AI and every built-in coaching tool still work on this device.",
+            )
+        }
         loadMutex.withLock {
             val file = currentModel()
             val path = file.absolutePath

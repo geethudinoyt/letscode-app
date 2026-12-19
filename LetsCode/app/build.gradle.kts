@@ -14,12 +14,15 @@ android {
         applicationId = "com.letscode.buddy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "4.4.0"
+        versionCode = 21
+        versionName = "4.4.1"
         // Built-in Control Room: every install joins this Worker automatically (no pairing codes).
         buildConfigField("String", "DEFAULT_WORKER_URL", "\"https://letscode-buddy.djalokyt27.workers.dev\"")
-        buildConfigField("String", "UPDATE_FEED_URL", "\"https://letscode-app.djalokyt27.workers.dev/release.json\"")
+        // Both feeds are static files (Cloudflare Pages primary, raw GitHub fallback) — no Worker quota.
+        buildConfigField("String", "UPDATE_FEED_URL", "\"https://letscode-app-site.pages.dev/release.json\"")
         buildConfigField("String", "UPDATE_FEED_FALLBACK_URL", "\"https://raw.githubusercontent.com/geethudinoyt/letscode-app/main/release.json\"")
+        // Which APK variant this build is; the updater picks the matching entry from release.json variants.
+        buildConfigField("String", "APK_ABI", "\"arm64-v8a\"")
     }
 
     buildTypes {
@@ -41,6 +44,16 @@ android {
         }
         debug {
             isMinifyEnabled = false
+        }
+        // Separate lightweight APK for 32-bit-only ARM phones (armeabi-v7a) such as the Samsung
+        // Galaxy M13 (SM-M135F / Exynos 850), which runs a 32-bit Android userspace on a 64-bit chip.
+        create("release32") {
+            initWith(getByName("release"))
+            buildConfigField("String", "APK_ABI", "\"armeabi-v7a\"")
+            ndk {
+                abiFilters.clear()
+                abiFilters += listOf("armeabi-v7a")
+            }
         }
     }
 

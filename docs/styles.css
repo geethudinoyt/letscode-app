@@ -550,3 +550,27 @@ p code,li code,dd code{white-space:normal;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){
   .show-card{animation:none}
 }
+
+/* ================= v4.4.1 dual-APK (ARM64 + 32-bit ARM) ================= */
+.alt-apk-line{margin:-6px 0 18px;font-size:13.5px;line-height:1.6;color:var(--dim);position:relative;z-index:1}
+.alt-apk-line a{color:var(--lime);font-weight:600;border-bottom:1px solid rgba(201,247,58,.35)}
+.alt-apk-line a:hover{color:#e7ff9b}
+.download-stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.alt-download-card{position:relative;border-radius:26px;padding:23px 24px 21px;background:linear-gradient(160deg,rgba(29,24,52,.96),rgba(17,19,26,.97) 50%,rgba(18,36,33,.96));border:1px solid rgba(142,124,255,.34);box-shadow:0 22px 50px rgba(0,0,0,.28);overflow:hidden}
+.alt-download-card::before{content:'';position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(142,124,255,.14);filter:blur(60px);right:-70px;top:-90px;pointer-events:none}
+.alt-download-card > *{position:relative;z-index:1}
+.alt-download-card .download-badge{border-color:rgba(142,124,255,.36);color:#c7bcff}
+.alt-download-card h3{font-size:23px;letter-spacing:-.8px;margin-bottom:8px}
+.alt-download-card h3 span{color:#b6aaff;font-family:var(--mono);font-size:13px;letter-spacing:0;font-weight:500;margin-left:4px}
+.alt-download-card > p:not(.checksum-label):not(.mirror-line){font-size:13.3px;line-height:1.62;color:var(--dim);margin-bottom:15px}
+.alt-download-card .file-facts{margin-bottom:15px}
+.alt-download-card code{white-space:normal;overflow-wrap:anywhere}
+.alt-download-card .mirror-line{font-size:11.2px}
+@media (max-width:860px){
+  .download-stack{max-width:560px}
+}
+@media (max-width:600px){
+  .alt-download-card{padding:21px 19px 19px}
+  .alt-download-card h3{font-size:21px}
+  .alt-apk-line{font-size:12.8px;margin-top:-2px}
+}
