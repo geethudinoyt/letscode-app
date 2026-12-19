@@ -2,6 +2,7 @@
   "use strict";
 
   const RELEASE_FILE = "LetsCode-v4.4.1.apk";
+  const RELEASE_FILE_ARM32 = "LetsCode-v4.4.1-arm32.apk";
 
   // Sticky header gets a subtle border and shadow once the page scrolls.
   const header = document.querySelector(".site-header, .store-header");
@@ -70,7 +71,7 @@
         transform: "translate(-50%, 16px)",
         maxWidth: "calc(100vw - 32px)",
         padding: "11px 17px",
-        borderRadius: "999px",
+        borderRadius: "18px",
         background: "#c9f73a",
         color: "#101600",
         font: "600 13px/1.4 'Space Grotesk', system-ui, sans-serif",
@@ -134,7 +135,14 @@
   // Download feedback. The anchor itself is never prevented so the browser always starts the download.
   document.querySelectorAll("[data-download]").forEach((link) => {
     link.addEventListener("click", () => {
-      showToast("Starting download \u00b7 " + RELEASE_FILE);
+      const abi = (link.getAttribute("data-download") || "").toLowerCase();
+      const href = (link.getAttribute("href") || "").toLowerCase();
+      const isArm32 = abi === "armeabi-v7a" || abi === "arm32" || href.includes("arm32") || /32-bit/i.test(link.textContent || "");
+      showToast(
+        isArm32
+          ? "Starting 32-bit ARM download \u00b7 " + RELEASE_FILE_ARM32 + " (12.7 MB)"
+          : "Starting download \u00b7 " + RELEASE_FILE + " (18.0 MB)"
+      );
     });
   });
 })();
